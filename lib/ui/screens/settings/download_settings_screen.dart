@@ -57,7 +57,7 @@ class DownloadSettingsScreen extends ConsumerWidget {
     final imageCacheLimitMb = prefs.get(UserPreferences.imageCacheLimitMb);
     final concurrentCount = prefs.get(UserPreferences.downloadConcurrentCount);
     final customPath = prefs.get(UserPreferences.customDownloadPath);
-    final tvOfflineDownloads = prefs.get(UserPreferences.tvOfflineDownloads);
+    final tvOfflineDownloads = showsTvDownloadActions(prefs);
     final storage = ref.watch(storageUsedProvider);
     final l10n = AppLocalizations.of(context);
     final downloads = PlatformDetection.supportsOfflineDownloads;
@@ -79,8 +79,7 @@ class DownloadSettingsScreen extends ConsumerWidget {
                     title: Text(l10n.tvOfflineDownloads),
                     subtitle: Text(l10n.tvOfflineDownloadsSubtitle),
                     value: tvOfflineDownloads,
-                    onChanged: (v) =>
-                        prefs.set(UserPreferences.tvOfflineDownloads, v),
+                    onChanged: (v) => setTvDownloadActionsShown(prefs, v),
                   ),
                 ],
               ),
@@ -93,7 +92,9 @@ class DownloadSettingsScreen extends ConsumerWidget {
                     useSettingsIconShell: true,
                     leading: const Icon(Icons.high_quality),
                     title: Text(l10n.defaultDownloadQuality),
-                    subtitle: Text(_qualityLabel(qualityName)),
+                    subtitle: Text(
+                      DownloadQuality.fromName(qualityName).label(l10n),
+                    ),
                     onTap: () => showQualityPicker(context, prefs, qualityName),
                   ),
                 ],
@@ -273,14 +274,6 @@ class DownloadSettingsScreen extends ConsumerWidget {
     );
   }
 
-  String _qualityLabel(String name) {
-    return DownloadQuality.values
-            .where((q) => q.name == name)
-            .map((q) => q.label)
-            .firstOrNull ??
-        'Original';
-  }
-
   static void showQualityPicker(
     BuildContext context,
     UserPreferences prefs,
@@ -297,12 +290,8 @@ class DownloadSettingsScreen extends ConsumerWidget {
           DpadRadioListTile<String>(
             autofocus:
                 q.name == current || (!hasCurrent && q == values.first),
-            title: Text(q.label),
-            subtitle: Text(
-              q.isTranscoded
-                  ? '${q.estimatedSizePerHour} • ${q.encodingInfo}'
-                  : q.estimatedSizePerHour,
-            ),
+            title: Text(q.label(AppLocalizations.of(context))),
+            subtitle: Text(q.estimatedSizePerHour),
             value: q.name,
           ),
       ],
@@ -420,7 +409,12 @@ class DownloadSettingsScreen extends ConsumerWidget {
               if (v != null) onPicked(v);
               Navigator.pop(ctx);
             },
-            child: ListView(shrinkWrap: true, children: options),
+            // Not primary, so a list that fits leaves swipes to the sheet.
+            child: ListView(
+              primary: false,
+              shrinkWrap: true,
+              children: options,
+            ),
           ),
         ),
       ),
@@ -906,8 +900,8 @@ class _AutoDownloadSettingsState extends State<_AutoDownloadSettings> {
   ) {
     final preset = DownloadQuality.fromName(subscription.qualityPreset);
     final quality = AutoDownloadService.isForegroundOnly(preset)
-        ? '${preset.label} • ${l10n.autoDownloadForegroundOnly}'
-        : preset.label;
+        ? '${preset.label(l10n)} • ${l10n.autoDownloadForegroundOnly}'
+        : preset.label(l10n);
     final checkedAt = subscription.lastCheckedAt;
     if (checkedAt == null) return '$quality • ${l10n.autoDownloadNeverChecked}';
     final check = _checkLabel(
@@ -948,30 +942,19 @@ class _AutoDownloadSettingsState extends State<_AutoDownloadSettings> {
 
   void _pickKeepUnwatched(BuildContext context, int current) {
     final l10n = AppLocalizations.of(context);
-    showFocusRestoringModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: DpadRadioGroup<int>(
-          groupValue: current,
-          onChanged: (v) {
-            if (v != null) {
-              widget.prefs.set(UserPreferences.autoDownloadKeepUnwatched, v);
-            }
-            Navigator.pop(ctx);
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final n in _keepChoices)
-                DpadRadioListTile<int>(
-                  autofocus: n == current,
-                  title: Text(n == 0 ? l10n.autoDownloadKeepAll : '$n'),
-                  value: n,
-                ),
-            ],
+    DownloadSettingsScreen._showOptionSheet<int>(
+      context,
+      current: current,
+      onPicked: (v) =>
+          widget.prefs.set(UserPreferences.autoDownloadKeepUnwatched, v),
+      options: [
+        for (final n in _keepChoices)
+          DpadRadioListTile<int>(
+            autofocus: n == current,
+            title: Text(n == 0 ? l10n.autoDownloadKeepAll : '$n'),
+            value: n,
           ),
-        ),
-      ),
+      ],
     );
   }
 }
@@ -1007,28 +990,20 @@ void _pickDeleteAfter(
 }) {
   final l10n = AppLocalizations.of(context);
   final current = prefs.get(pref);
-  showFocusRestoringModalBottomSheet(
-    context: context,
-    builder: (ctx) => SafeArea(
-      child: DpadRadioGroup<int>(
-        groupValue: current,
-        onChanged: (v) {
-          Navigator.pop(ctx);
-          if (v == null || v == current) return;
-          unawaited(save != null ? save(v) : prefs.set(pref, v));
-        },
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final hours in choices)
-              DpadRadioListTile<int>(
-                autofocus: hours == current,
-                title: Text(_deleteAfterLabel(l10n, hours)),
-                value: hours,
-              ),
-          ],
+  DownloadSettingsScreen._showOptionSheet<int>(
+    context,
+    current: current,
+    onPicked: (v) {
+      if (v == current) return;
+      unawaited(save != null ? save(v) : prefs.set(pref, v));
+    },
+    options: [
+      for (final hours in choices)
+        DpadRadioListTile<int>(
+          autofocus: hours == current,
+          title: Text(_deleteAfterLabel(l10n, hours)),
+          value: hours,
         ),
-      ),
-    ),
+    ],
   );
 }

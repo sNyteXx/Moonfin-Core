@@ -22,9 +22,9 @@ enum ServerType {
   bool get supportsSubtitleDrop => this != ServerType.emby;
 
   /// Whether a user's avatar is at Jellyfin's `/Users/{id}/Images/Primary`
-  /// on this server. Silo's avatars come with the profile, so they are asked
-  /// for through the client's `ImageApi` instead.
-  bool get hasJellyfinUserImagePath => this != ServerType.silo;
+  /// on this server.
+  bool get hasJellyfinUserImagePath =>
+      this == ServerType.jellyfin || this == ServerType.emby;
 
   String get productName => switch (this) {
     ServerType.jellyfin => 'Jellyfin',

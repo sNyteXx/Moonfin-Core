@@ -8,9 +8,8 @@ import 'package:server_core/server_core.dart';
 
 import '../../../preference/user_preferences.dart';
 import '../../../util/game_artwork_cache.dart';
-import '../../../util/platform_detection.dart';
+import '../../screens/detail/detail_layout_metrics.dart';
 import '../bounded_network_image.dart';
-import '../media_card.dart';
 import '../../../data/services/retro_artwork/retro_artwork_activity_gate.dart';
 import '../../../data/services/retro_artwork/retro_artwork_data_source.dart';
 import '../../../data/services/retro_artwork/retro_artwork_transport.dart';
@@ -51,25 +50,16 @@ class GamePosterRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final prefs = GetIt.instance<UserPreferences>();
-    final isNeon = ThemeRegistry.active.id == ThemeRegistry.neonPulseId;
-    final focusColor = isNeon
-        ? ThemeRegistry.active.borders.focusBorder.color
-        : Color(prefs.get(UserPreferences.focusColor).colorValue);
-    final cardFocusExpansion = prefs.get(UserPreferences.cardFocusExpansion);
-    final isMobile = PlatformDetection.useMobileUi;
+    final focusColor =
+        Color(prefs.get(UserPreferences.focusColor).colorValue);
+    final edgeGlow = AppColorScheme.edgeGlow;
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     final maxImageHeight = cardWidth * RetroArtworkShape.portraitHeightRatio;
-    final upwardGrowth = cardFocusExpansion && !isMobile
-        ? maxImageHeight * (MediaCard.focusScale - 1.0)
-        : 0.0;
-    final itemSpacing = cardFocusExpansion && !isMobile
-        ? MediaCard.focusGap(cardWidth, minimum: 12.0)
-        : 12.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, detailRowHeadingGap),
           child: Row(
             children: [
               Expanded(
@@ -91,13 +81,13 @@ class GamePosterRail extends StatelessWidget {
           ),
         ),
         SizedBox(
-          height: maxImageHeight + 6 + 42 * textScale + upwardGrowth,
+          height: maxImageHeight + 6 + 42 * textScale + detailRowRingRoom,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             clipBehavior: Clip.none,
-            padding: EdgeInsets.fromLTRB(20, upwardGrowth, 20, 0),
+            padding: const EdgeInsets.fromLTRB(20, detailRowRingRoom, 20, 0),
             itemCount: games.length,
-            separatorBuilder: (_, _) => SizedBox(width: itemSpacing),
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, i) {
               final game = games[i];
               final reference = artworkDataSource?.imageFor(
@@ -150,8 +140,8 @@ class GamePosterRail extends StatelessWidget {
                 artworkSlotHeight: maxImageHeight,
                 autofocus: autofocusFirst && i == 0,
                 focusColor: focusColor,
-                cardFocusExpansion: cardFocusExpansion,
-                suppressFocusGlow: isNeon,
+                cardFocusExpansion: detailCardFocusExpansion,
+                suppressFocusGlow: edgeGlow,
                 cacheManager: gameArtworkCacheManagerForScope(artworkScope),
                 loadArtwork: reference != null,
                 onArtworkLoadFinished: () => artworkDataSource

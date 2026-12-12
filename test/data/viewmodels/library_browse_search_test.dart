@@ -68,6 +68,7 @@ class _FakeItemsApi implements ItemsApi {
     bool? isHd,
     bool? is4K,
     bool? is3D,
+    bool? enableUserData,
   }) async {
     pageRequests++;
     searchTerms.add(searchTerm);
@@ -155,6 +156,7 @@ class _IndexedItemsApi extends _FakeItemsApi implements LetterPositionApi {
     bool? isHd,
     bool? is4K,
     bool? is3D,
+    bool? enableUserData,
   }) async {
     final start = startIndex ?? 0;
     requests.add((start: start, limit: limit));
@@ -187,6 +189,9 @@ class _FakeClient implements MediaServerClient {
 
   @override
   String get baseUrl => 'http://server';
+
+  @override
+  ServerType get serverType => ServerType.jellyfin;
 
   @override
   String? get userId => 'user';
@@ -297,6 +302,19 @@ void main() {
       vm.setSearchQuery('canción');
 
       expect(_names(vm), <String>['Cancion']);
+    });
+
+    test('matches the shown name when the sort name is romanized', () async {
+      final api = _FakeItemsApi([
+        [_movie('구미호뎐1938', sortName: 'gumihodyeon0000001938')],
+      ]);
+      final vm = await _viewModel(api);
+      addTearDown(vm.dispose);
+      await vm.load();
+
+      vm.setSearchQuery('구미');
+
+      expect(_names(vm), <String>['구미호뎐1938']);
     });
 
     test('folds the sort name too', () async {

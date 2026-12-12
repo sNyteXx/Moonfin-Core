@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -18,6 +17,10 @@ import 'selector_builder.dart';
 /// card size.
 double modernImageHeight(PosterSize posterSize, double platformScale) =>
     posterSize.portraitHeight * platformScale;
+
+/// Room under a Modern poster that hasn't grown, for its title and one line.
+/// A phone keeps only this under a row until a tap grows one of its cards.
+const double modernLabelBudget = 50.0;
 
 /// Room under a Modern poster for the title, the metadata line, the ratings
 /// and three lines of overview. A phone gets no room from the lowest padding
@@ -63,43 +66,35 @@ double modernDetailsWidth({
   return (viewport - (cardStart - offset) - trailingInset).clamp(0.0, cap);
 }
 
-/// Which Modern card is grown: by touch, by mouse, or by a D-pad dwell. These
-/// are notifiers rather than widget state so a hover or a dwell settle only
-/// rebuilds the two cards that changed. Each card watches [listenable] through
+/// Which Modern card is grown: by touch, by mouse, or by focus. The first two
+/// are notifiers rather than widget state so a press or a hover only rebuilds
+/// the two cards that changed. Each card watches [listenable] through
 /// a selector and rebuilds when its own answer flips.
 class ModernCardExpansion {
-  static const _dwell = Duration(milliseconds: 70);
-
   final pressedKey = ValueNotifier<String?>(null);
   final hoveredKey = ValueNotifier<String?>(null);
-  final settledKey = ValueNotifier<String?>(null);
   late final Listenable listenable = Listenable.merge([
     pressedKey,
     hoveredKey,
-    settledKey,
   ]);
-  Timer? _dwellTimer;
 
   bool isExpanded(
     String key, {
     required bool isFocused,
     required bool isTouch,
-    required bool delayExpansion,
+    bool pointerLive = false,
   }) {
     if (isTouch) return pressedKey.value == key;
-    final isSettled = !delayExpansion || settledKey.value == key;
-    return hoveredKey.value == key || (isFocused && isSettled);
+    if (hoverElsewhere(key, pointerLive: pointerLive)) return false;
+    return hoveredKey.value == key || isFocused;
   }
 
-  /// Marks [key] as the focused card. With [delayExpansion] it waits out a
-  /// short dwell, so a held D-pad doesn't grow every card it passes.
-  void settle(String key, {required bool delayExpansion}) {
-    _dwellTimer?.cancel();
-    if (!delayExpansion) {
-      settledKey.value = key;
-      return;
-    }
-    _dwellTimer = Timer(_dwell, () => settledKey.value = key);
+  /// Whether a pointer in use is on some other card. That card takes the
+  /// growth from a focused one, or both would show their details over each
+  /// other.
+  bool hoverElsewhere(String key, {required bool pointerLive}) {
+    final hovered = hoveredKey.value;
+    return pointerLive && hovered != null && hovered != key;
   }
 
   /// A tap on a touch screen grows the card, and a second tap opens it.
@@ -120,10 +115,8 @@ class ModernCardExpansion {
   }
 
   void dispose() {
-    _dwellTimer?.cancel();
     pressedKey.dispose();
     hoveredKey.dispose();
-    settledKey.dispose();
   }
 }
 
@@ -142,8 +135,10 @@ double _smoothstep(double from, double to, double x) {
 }
 
 /// Rebuilds a Modern card as the row's glide or a mouse hover grows it, and
-/// hands [builder] how far it has grown. A hover only counts while the mouse
-/// is in use, so cards that glide under a parked pointer don't grow.
+/// hands [builder] how far it has grown and whether it shows as focused. A
+/// hover only counts while the mouse is in use, so cards that glide under a
+/// parked pointer don't grow. While it is in use, the hovered card is the only
+/// one grown.
 class ModernGlideBuilder extends StatelessWidget {
   const ModernGlideBuilder({
     super.key,
@@ -151,6 +146,7 @@ class ModernGlideBuilder extends StatelessWidget {
     required this.expansion,
     required this.cardKey,
     required this.index,
+    required this.isFocused,
     required this.prefs,
     required this.builder,
   });
@@ -159,28 +155,42 @@ class ModernGlideBuilder extends StatelessWidget {
   final ModernCardExpansion expansion;
   final String cardKey;
   final int index;
+  final bool isFocused;
   final UserPreferences prefs;
-  final Widget Function(BuildContext context, double open, bool hovered)
+  final Widget Function(BuildContext context, double open, bool highlighted)
       builder;
 
   @override
   Widget build(BuildContext context) {
     final pointerLive = InputModeTracker.pointerIsLive(context);
-    return SelectorBuilder<bool>(
+    final duration =
+        prefs.get(UserPreferences.modernCardTransitionSpeed).duration;
+    return SelectorBuilder<(bool, bool)>(
       listenable: expansion.hoveredKey,
-      select: () => expansion.hoveredKey.value == cardKey,
-      builder: (context, hovered) {
+      select: () => (
+        expansion.hoveredKey.value == cardKey,
+        expansion.hoverElsewhere(cardKey, pointerLive: pointerLive),
+      ),
+      builder: (context, state) {
+        final (hovered, elsewhere) = state;
         final hoverOpen = hovered && pointerLive;
         return TweenAnimationBuilder<double>(
           tween: Tween(end: hoverOpen ? 1.0 : 0.0),
-          duration:
-              prefs.get(UserPreferences.modernCardTransitionSpeed).duration,
+          duration: duration,
           curve: Curves.easeInOutCubic,
-          builder: (context, hover, _) => SelectorBuilder<double>(
-            listenable: glide,
-            select: () => glide.openness(index),
-            builder: (context, open) =>
-                builder(context, math.max(open, hover), hoverOpen),
+          builder: (context, hover, _) => TweenAnimationBuilder<double>(
+            tween: Tween(end: elsewhere ? 0.0 : 1.0),
+            duration: duration,
+            curve: Curves.easeInOutCubic,
+            builder: (context, keep, _) => SelectorBuilder<double>(
+              listenable: glide,
+              select: () => glide.openness(index),
+              builder: (context, open) => builder(
+                context,
+                math.max(open * keep, hover),
+                hoverOpen || (isFocused && !elsewhere),
+              ),
+            ),
           ),
         );
       },
@@ -317,12 +327,11 @@ class ModernCardDetails extends StatelessWidget {
       return SizedBox(width: cardWidth);
     }
 
-    final isNeon = ThemeRegistry.active.id == ThemeRegistry.neonPulseId;
     final baseStyle =
         Theme.of(context).textTheme.bodySmall ?? const TextStyle(fontSize: 12);
     final overviewStyle = baseStyle.copyWith(
-      color: isNeon
-          ? AppColorScheme.onSurface
+      color: AppColorScheme.accentTitles
+          ? AppColorScheme.accentSecondary
           : Theme.of(context).colorScheme.onSurface.withAlpha(180),
       shadows: const [Shadow(blurRadius: 4, color: Colors.black54)],
       height: 1.4,

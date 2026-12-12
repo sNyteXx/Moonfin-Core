@@ -5,6 +5,7 @@ import 'package:moonfin_design/moonfin_design.dart';
 
 import '../../../../data/models/media_bar_slide_item.dart';
 import '../../../util/platform_detection.dart';
+import '../../mixins/focus_state_mixin.dart';
 import '../focus/glass_focus_halo.dart';
 import '../offline_aware_image.dart';
 import 'media_bar_new_release_label.dart';
@@ -40,8 +41,7 @@ class AyaMediaBar extends StatefulWidget {
   static const _slideTransitionDuration = Duration(milliseconds: 420);
   static const _indicatorAnimationDuration = Duration(milliseconds: 280);
   static const _focusScaleDuration = Duration(milliseconds: 220);
-  static const _backdropDepthInDuration = Duration(milliseconds: 320);
-  static const _backdropDepthOutDuration = Duration(seconds: 8);
+  static const _backdropDepthDuration = Duration(milliseconds: 320);
 
   final List<MediaBarSlideItem> items;
   final int activeIndex;
@@ -204,20 +204,20 @@ class _AyaMediaBarState extends State<AyaMediaBar> {
 
     final borderColor = GlassFocusHalo.appleStyleActive
         ? Colors.white
-        : borders.focusBorder.color;
+        : userFocusColor();
 
     final showGlow = isHighlighted && borders.focusGlow.isNotEmpty;
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => _setHovered(true),
-      onExit: (_) => _setHovered(false),
-      child: AnimatedScale(
-        scale: shouldExpand ? AyaMediaBar._focusScale : 1.0,
-        duration: AyaMediaBar._focusScaleDuration,
-        curve: Curves.easeOutCubic,
-        child: Padding(
-          padding: widget.padding,
+    return AnimatedScale(
+      scale: shouldExpand ? AyaMediaBar._focusScale : 1.0,
+      duration: AyaMediaBar._focusScaleDuration,
+      curve: Curves.easeOutCubic,
+      child: Padding(
+        padding: widget.padding,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => _setHovered(true),
+          onExit: (_) => _setHovered(false),
           child: Stack(
             fit: StackFit.passthrough,
             clipBehavior: Clip.none,
@@ -319,8 +319,7 @@ class _AyaMediaBarState extends State<AyaMediaBar> {
       showContent: !_usesMobilePoster(context, item),
       highlighted: _isHighlighted,
       depthScale: AyaMediaBar._backdropDepthScale,
-      depthInDuration: AyaMediaBar._backdropDepthInDuration,
-      depthOutDuration: AyaMediaBar._backdropDepthOutDuration,
+      depthDuration: AyaMediaBar._backdropDepthDuration,
       transitionDuration: AyaMediaBar._slideTransitionDuration,
       slideScaleBegin: AyaMediaBar._slideScaleBegin,
       contentBuilder: (slideItem) {
@@ -405,36 +404,59 @@ class _AyaMediaBarState extends State<AyaMediaBar> {
     );
   }
 
-  Widget _buildIndicators() {
-    return Positioned(
-      top: AyaMediaBar._indicatorTopInset,
-      right: AyaMediaBar._indicatorRightInset,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: List.generate(widget.items.length, (index) {
-          final isActive = index == widget.activeIndex;
-
-          return AnimatedContainer(
-            duration: AyaMediaBar._indicatorAnimationDuration,
-            curve: Curves.easeOutCubic,
-            margin: const EdgeInsets.only(left: AyaMediaBar._indicatorSpacing),
-            width: isActive
-                ? AyaMediaBar._indicatorActiveWidth
-                : AyaMediaBar._indicatorInactiveWidth,
-            height: AyaMediaBar._indicatorHeight,
-            decoration: BoxDecoration(
-              color: isActive
-                  ? AppColorScheme.onSurface
-                  : AppColorScheme.onSurface.withValues(
-                      alpha: AyaMediaBar._indicatorInactiveOpacity,
-                    ),
-              borderRadius: AppRadius.circular(AyaMediaBar._indicatorHeight),
-            ),
-          );
-        }),
+  Widget _buildIndicators() => Positioned(
+    top: AyaMediaBar._indicatorTopInset,
+    left: AyaMediaBar._indicatorRightInset,
+    right: AyaMediaBar._indicatorRightInset,
+    child: Align(
+      alignment: Alignment.centerRight,
+      // A long slideshow on a phone shrinks its bars to fit.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: MediaBarIndicatorBars(
+          count: widget.items.length,
+          current: widget.activeIndex,
+        ),
       ),
-    );
-  }
+    ),
+  );
+}
+
+/// Aya's slim bars, one per slide, the current one longer.
+class MediaBarIndicatorBars extends StatelessWidget {
+  const MediaBarIndicatorBars({
+    super.key,
+    required this.count,
+    required this.current,
+  });
+
+  final int count;
+  final int current;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: AyaMediaBar._indicatorSpacing,
+    children: [
+      for (var i = 0; i < count; i++)
+        AnimatedContainer(
+          duration: AyaMediaBar._indicatorAnimationDuration,
+          curve: Curves.easeOutCubic,
+          width: i == current
+              ? AyaMediaBar._indicatorActiveWidth
+              : AyaMediaBar._indicatorInactiveWidth,
+          height: AyaMediaBar._indicatorHeight,
+          decoration: BoxDecoration(
+            color: i == current
+                ? AppColorScheme.onSurface
+                : AppColorScheme.onSurface.withValues(
+                    alpha: AyaMediaBar._indicatorInactiveOpacity,
+                  ),
+            borderRadius: AppRadius.circular(AyaMediaBar._indicatorHeight),
+          ),
+        ),
+    ],
+  );
 }
 
 class _AyaSlideVisual {
@@ -455,8 +477,7 @@ class _AyaSlideTransition extends StatefulWidget {
   final bool showContent;
   final bool highlighted;
   final double depthScale;
-  final Duration depthInDuration;
-  final Duration depthOutDuration;
+  final Duration depthDuration;
   final Duration transitionDuration;
   final double slideScaleBegin;
   final Widget Function(MediaBarSlideItem item) contentBuilder;
@@ -467,8 +488,7 @@ class _AyaSlideTransition extends StatefulWidget {
     required this.showContent,
     required this.highlighted,
     required this.depthScale,
-    required this.depthInDuration,
-    required this.depthOutDuration,
+    required this.depthDuration,
     required this.transitionDuration,
     required this.slideScaleBegin,
     required this.contentBuilder,
@@ -570,7 +590,13 @@ class _AyaSlideTransitionState extends State<_AyaSlideTransition>
 
     if (artworkUrl != null && artworkUrl.isNotEmpty) {
       try {
-        await precacheImage(offlineAwareImageProvider(artworkUrl), context);
+        await precacheImage(
+          ArtworkDecode.provider(
+            artworkUrl,
+            width: _ayaBackdropDecodeWidth(context),
+          ),
+          context,
+        );
       } catch (_) {}
     }
 
@@ -632,8 +658,7 @@ class _AyaSlideTransitionState extends State<_AyaSlideTransition>
           artworkUrl: slide.artworkUrl,
           highlighted: widget.highlighted,
           depthScale: widget.depthScale,
-          depthInDuration: widget.depthInDuration,
-          depthOutDuration: widget.depthOutDuration,
+          depthDuration: widget.depthDuration,
         ),
         if (slide.showContent) widget.contentBuilder(slide.item),
       ],
@@ -674,131 +699,49 @@ class _AyaSlideTransitionState extends State<_AyaSlideTransition>
   }
 }
 
-class _AyaBackdrop extends StatefulWidget {
+// The slide and its precache use one width so they share a single decode.
+int _ayaBackdropDecodeWidth(BuildContext context) => ArtworkDecode.widthFor(
+  MediaQuery.sizeOf(context).width,
+  MediaQuery.devicePixelRatioOf(context),
+  minWidth: 640,
+);
+
+class _AyaBackdrop extends StatelessWidget {
   final String? artworkUrl;
   final bool highlighted;
   final double depthScale;
-  final Duration depthInDuration;
-  final Duration depthOutDuration;
+  final Duration depthDuration;
 
   const _AyaBackdrop({
     super.key,
     required this.artworkUrl,
     required this.highlighted,
     required this.depthScale,
-    required this.depthInDuration,
-    required this.depthOutDuration,
+    required this.depthDuration,
   });
 
   @override
-  State<_AyaBackdrop> createState() => _AyaBackdropState();
-}
-
-class _AyaBackdropState extends State<_AyaBackdrop>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _depthController;
-
-  double get _scale {
-    return 1.0 + ((widget.depthScale - 1.0) * _depthController.value);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-
-    _depthController = AnimationController(
-      vsync: this,
-      value: widget.highlighted ? 1.0 : 0.0,
-    );
-
-    if (widget.highlighted) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !widget.highlighted) {
-          return;
-        }
-
-        unawaited(_retreatFromDepth());
-      });
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant _AyaBackdrop oldWidget) {
-    super.didUpdateWidget(oldWidget);
-
-    if (oldWidget.highlighted == widget.highlighted) {
-      return;
-    }
-
-    if (widget.highlighted) {
-      unawaited(_runDepthCycle());
-    } else {
-      _resetDepth();
-    }
-  }
-
-  @override
-  void dispose() {
-    _depthController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _runDepthCycle() async {
-    _depthController.stop();
-
-    await _depthController.animateTo(
-      1.0,
-      duration: widget.depthInDuration,
-      curve: Curves.easeOutCubic,
-    );
-
-    if (!mounted || !widget.highlighted) {
-      return;
-    }
-
-    await _depthController.animateBack(
-      0.0,
-      duration: widget.depthOutDuration,
-      curve: Curves.linear,
-    );
-  }
-
-  Future<void> _retreatFromDepth() async {
-    _depthController.stop();
-    _depthController.value = 1.0;
-
-    await _depthController.animateBack(
-      0.0,
-      duration: widget.depthOutDuration,
-      curve: Curves.linear,
-    );
-  }
-
-  void _resetDepth() {
-    _depthController.stop();
-    _depthController.value = 0.0;
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final artworkUrl = widget.artworkUrl;
+    final artworkUrl = this.artworkUrl;
 
     if (artworkUrl == null || artworkUrl.isEmpty) {
       return ColoredBox(color: AppColorScheme.background);
     }
 
-    return AnimatedBuilder(
-      animation: _depthController,
+    // The zoom holds while the bar is highlighted. A slow zoom resamples the
+    // picture every frame, which on a TV looks like the image jiggling.
+    return AnimatedScale(
+      scale: highlighted ? depthScale : 1.0,
+      duration: depthDuration,
+      curve: Curves.easeOutCubic,
       child: OfflineAwareImage(
         imageUrl: artworkUrl,
         fit: BoxFit.cover,
         alignment: Alignment.center,
         fadeInDuration: Duration.zero,
+        memCacheWidth: _ayaBackdropDecodeWidth(context),
         errorWidget: (_, _, _) => ColoredBox(color: AppColorScheme.background),
       ),
-      builder: (context, child) {
-        return Transform.scale(scale: _scale, child: child);
-      },
     );
   }
 }

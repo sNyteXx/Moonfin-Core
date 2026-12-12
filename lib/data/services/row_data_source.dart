@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:get_it/get_it.dart';
 import 'package:server_core/server_core.dart';
 import 'package:dio/dio.dart';
+import 'package:collection/collection.dart';
 
 import '../../preference/home_section_config.dart';
 import '../../preference/user_preferences.dart';
@@ -15,17 +16,19 @@ import '../models/home_row.dart';
 import '../utils/bounded_concurrency.dart';
 import '../utils/latest_media_row_normalizer.dart';
 import '../../util/parental_filter.dart';
+import '../../util/server_section_title.dart';
+import '../utils/aggregated_item_sort.dart';
 import '../utils/blocked_ratings.dart';
 import '../utils/genre_browse_utils.dart';
 import '../utils/next_up_cutoff.dart';
 import '../utils/next_up_enrichment.dart';
 import '../utils/playlist_utils.dart';
+import '../utils/studio_row_page.dart';
 import 'package:flutter/foundation.dart';
 import '../repositories/seerr_repository.dart';
 import '../repositories/user_views_repository.dart';
 import 'library_scope_service.dart';
 import '../../preference/seerr_preferences.dart';
-import '../viewmodels/seerr_discover_view_model.dart';
 import '../viewmodels/live_tv_guide_view_model.dart';
 import 'custom_external_lists_service.dart';
 import 'plugin_sync_service.dart';
@@ -69,7 +72,8 @@ class RowDataSource {
   static const _genreArtworkConcurrency = 6;
 
   static const _fields =
-      'DateCreated,Type,UserData,Overview,Genres,CommunityRating,CriticRating,'
+      'DateCreated,DateLastMediaAdded,Type,UserData,Overview,Genres,'
+      'CommunityRating,CriticRating,'
       'OfficialRating,RunTimeTicks,ProductionYear,SeriesName,'
       'ParentIndexNumber,IndexNumber,Status,ImageTags,BackdropImageTags,'
       'ParentBackdropItemId,ParentBackdropImageTags,ParentThumbItemId,'
@@ -340,12 +344,20 @@ class RowDataSource {
         return (
           response: retryResponse,
           raw: retryRaw,
-          items: normalize(retryRaw, wanted > _maxItems ? _maxItems : wanted),
+          items: await withSeriesDetails(
+            normalize(retryRaw, wanted > _maxItems ? _maxItems : wanted),
+            (_) => _client.itemsApi,
+          ),
           fetchLimit: _fullRowFetchLimit,
         );
       } catch (_) {}
     }
-    return (response: response, raw: raw, items: items, fetchLimit: fetchLimit);
+    return (
+      response: response,
+      raw: raw,
+      items: await withSeriesDetails(items, (_) => _client.itemsApi),
+      fetchLimit: fetchLimit,
+    );
   }
 
   /// The server may hold more while it filled the page it was asked for, until
@@ -454,13 +466,24 @@ class RowDataSource {
     );
   }
 
-  /// Latest items of [includeItemTypes] across every library, used to feed the
-  /// Android TV launcher channel rows where a single per library row does not
-  /// make sense.
+  LibraryScopeService? _ownLibraryScope;
+
+  /// The app's library scope, or one for this client in a background isolate,
+  /// which never registers it.
+  LibraryScopeService get _libraryScope =>
+      GetIt.instance.isRegistered<LibraryScopeService>()
+          ? GetIt.instance<LibraryScopeService>()
+          : _ownLibraryScope ??= LibraryScopeService(
+              _client,
+              UserViewsRepository(_client),
+            );
+
+  /// Latest items of [includeItemTypes] for launcher rows and widgets.
   Future<List<AggregatedItem>> loadLatestByType(
     String serverId,
     List<String> includeItemTypes, {
     int limit = _defaultLimit,
+    bool respectLibraryVisibility = false,
   }) async {
     final isTv =
         includeItemTypes.contains('Series') ||
@@ -472,14 +495,25 @@ class RowDataSource {
       maxLimit: _maxItems,
       hideWatched: hideWatched,
     );
-    final response = await _client.itemsApi.getLatestItems(
-      includeItemTypes: includeItemTypes,
-      limit: fetchLimit,
-      fields: _fields,
-      enableImageTypes: _imageTypes,
-      imageTypeLimit: _imageTypeLimit,
-    );
-    final items = _parseItems(response, serverId);
+    Future<Map<String, dynamic>> fetch(String? parentId) =>
+        _client.itemsApi.getLatestItems(
+          parentId: parentId,
+          includeItemTypes: includeItemTypes,
+          limit: fetchLimit,
+          fields: _fields,
+          enableImageTypes: _imageTypes,
+          imageTypeLimit: _imageTypeLimit,
+        );
+    final parentIds = respectLibraryVisibility
+        ? await _libraryScope.latestLibraryIds(includeItemTypes)
+        : null;
+    final responses = parentIds == null
+        ? [await fetch(null)]
+        : await mapBounded(parentIds, 3, fetch);
+    final items = mergeNewestFirst([
+      for (final response in responses)
+        if (response != null) _parseItems(response, serverId),
+    ], latestAddedDate);
     if (isTv) {
       return normalizeLatestMediaItems(
         items,
@@ -495,7 +529,7 @@ class RowDataSource {
         hideWatched: true,
       );
     }
-    return items;
+    return parentIds == null ? items : items.take(limit).toList();
   }
 
   /// Recently released items of [includeItemTypes] across every library, the
@@ -800,18 +834,23 @@ class RowDataSource {
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty)
         .toSet();
+    if (selectedSet.isEmpty) {
+      (sortBy, sortOrder) = unpickedStudioSort(sortBy, sortOrder);
+    }
 
+    // Pages are read by name, since Jellyfin's /Studios ignores any sort and
+    // the row is sorted here.
     Future<Map<String, dynamic>> fetchPage(int startIndex, int limit) async {
       try {
         return await _client.itemsApi.getStudios(
           parentId: parentId,
           userId: _client.userId,
-          sortBy: sortBy,
-          sortOrder: sortOrder,
+          sortBy: _defaultSortBy,
+          sortOrder: _defaultSortOrder,
           recursive: true,
           startIndex: startIndex,
           limit: limit,
-          fields: 'ItemCounts,PrimaryImageAspectRatio',
+          fields: 'ItemCounts,PrimaryImageAspectRatio,DateCreated,SortName',
         );
       } on DioException catch (e) {
         final statusCode = e.response?.statusCode ?? 0;
@@ -820,8 +859,8 @@ class RowDataSource {
         return _client.itemsApi.getStudios(
           parentId: parentId,
           userId: _client.userId,
-          sortBy: sortBy,
-          sortOrder: sortOrder,
+          sortBy: _defaultSortBy,
+          sortOrder: _defaultSortOrder,
           recursive: true,
           startIndex: startIndex,
           limit: limit,
@@ -831,19 +870,34 @@ class RowDataSource {
 
     final List<Map<String, dynamic>> items;
     if (selectedSet.isEmpty) {
-      final page = await fetchPage(0, _defaultLimit);
+      final page = await fetchStudioRowPage(
+        fetchPage,
+        sortBy: sortBy,
+        sortOrder: sortOrder,
+        limit: _defaultLimit,
+        pageSize: _studioPageSize,
+      );
       items = (page['Items'] as List? ?? []).cast<Map<String, dynamic>>();
     } else {
       items = await _collectStudios(selectedSet, fetchPage);
     }
 
-    return _buildRow(
+    final row = _buildRow(
       id: 'studios',
       title: rowTitle,
       response: {'Items': items},
       serverId: serverId,
       rowType: HomeRowType.studios,
     );
+    final sorted = sortAggregatedItems(
+      row.items,
+      sortBy: sortBy,
+      sortOrder: sortOrder,
+    );
+    final shown = selectedSet.isEmpty
+        ? sorted.take(_defaultLimit).toList()
+        : sorted;
+    return row.copyWith(items: shown, totalCount: shown.length);
   }
 
   /// Walks the studio list a page at a time until every id in [wanted] has
@@ -1098,6 +1152,8 @@ class RowDataSource {
             sortBy: sortBy,
             sortOrder: sortOrder,
             recursive: false,
+            // A playlist holds individual titles, not the collections they belong to.
+            collapseBoxSetItems: false,
             limit: _fullRowFetchLimit,
           );
     final row = _buildRow(
@@ -1563,31 +1619,33 @@ class RowDataSource {
     );
   }
 
-  static _ParsedStableId? _parseStableId(String id) {
+  /// The section Core and Moonbase write for a picked collection, playlist or
+  /// genre row.
+  static const _pickedSections = {
+    HomeSectionPluginSource.collections: 'collection',
+    HomeSectionPluginSource.playlists: 'playlist',
+    HomeSectionPluginSource.genres: 'genre',
+  };
+
+  /// A plugin row's source and the id it was saved with. A picked row's id is
+  /// everything after its section, since Silo's ids have colons of their own.
+  /// Any other row's is its last part.
+  static ({HomeSectionPluginSource source, String additionalData})?
+  _parseStableId(String id) {
     if (!id.startsWith('pluginDynamic:')) return null;
-    final lastColon = id.lastIndexOf(':');
-    if (lastColon < 0) return null;
-    final additionalData = id.substring(lastColon + 1);
-
-    final rest = id.substring(0, lastColon);
-    final secondLastColon = rest.lastIndexOf(':');
-    if (secondLastColon < 0) return null;
-    final section = rest.substring(secondLastColon + 1);
-
-    final rest2 = rest.substring(0, secondLastColon);
-    const prefix = 'pluginDynamic:';
-    if (rest2.length <= prefix.length) return null;
-    final sub = rest2.substring(prefix.length);
-    final sourceEnd = sub.indexOf(':');
+    final body = id.substring('pluginDynamic:'.length);
+    final sourceEnd = body.indexOf(':');
     if (sourceEnd < 0) return null;
-    final sourceName = sub.substring(0, sourceEnd);
-    final serverIdPart = sub.substring(sourceEnd + 1);
-
-    return _ParsedStableId(
-      source: HomeSectionPluginSource.fromSerialized(sourceName),
-      serverId: serverIdPart,
-      section: section,
-      additionalData: additionalData,
+    final source = HomeSectionPluginSource.fromSerialized(
+      body.substring(0, sourceEnd),
+    );
+    final section = _pickedSections[source];
+    final marker = section == null ? -1 : body.indexOf(':$section:', sourceEnd);
+    return (
+      source: source,
+      additionalData: marker < 0
+          ? body.substring(body.lastIndexOf(':') + 1)
+          : body.substring(marker + section!.length + 2),
     );
   }
 
@@ -1630,6 +1688,7 @@ class RowDataSource {
               sortBy: sortPref.apiValue,
               sortOrder: sortOrder,
               recursive: false,
+              collapseBoxSetItems: false,
               startIndex: currentOffset,
               limit: _defaultLimit,
             );
@@ -2056,6 +2115,7 @@ class RowDataSource {
     String? sortBy,
     String? sortOrder,
     bool? recursive,
+    bool? collapseBoxSetItems,
     int? startIndex,
     int? limit,
     bool? isFavorite,
@@ -2075,6 +2135,7 @@ class RowDataSource {
         sortBy: sortBy,
         sortOrder: sortOrder,
         recursive: recursive,
+        collapseBoxSetItems: collapseBoxSetItems,
         startIndex: startIndex,
         limit: limit,
         isFavorite: isFavorite,
@@ -2101,6 +2162,7 @@ class RowDataSource {
         sortBy: fallbackSort,
         sortOrder: sortOrder,
         recursive: recursive,
+        collapseBoxSetItems: collapseBoxSetItems,
         startIndex: startIndex,
         limit: limit,
         isFavorite: isFavorite,
@@ -2355,6 +2417,35 @@ class RowDataSource {
     }
   }
 
+  /// The server's own row a server row shows, to name it in the app's
+  /// language, read from the server's list of rows (kept for a while, so the
+  /// row's own load already fetched it). Null when the list can't be read or
+  /// no longer has the row, and the stored [fallback] title stays.
+  Future<ServerHomeSection?> _serverSection(
+    ServerHomeSectionsApi api,
+    String sectionId,
+    String fallback,
+  ) async {
+    try {
+      final sections = await api.getServerHomeSections();
+      final section = sections.firstWhereOrNull((s) => s.id == sectionId) ??
+          sections.firstWhereOrNull((s) => 'type:${s.kind}' == sectionId);
+      // Moonbase's admin defaults name a row by its kind ("type:<kind>"),
+      // the first row of that kind as the server reads it, and give it a
+      // name of their own. Only a row still under the server's own title
+      // takes the translation. Case is ignored, since Moonbase's stock names
+      // are the server's titles in sentence case ("Hidden gems").
+      if (section != null &&
+          (section.id == sectionId ||
+              section.title.toLowerCase() == fallback.toLowerCase())) {
+        return section;
+      }
+    } catch (e) {
+      debugPrint('[RowDataSource] Server row titles unavailable: $e');
+    }
+    return null;
+  }
+
   /// Loads items for a dynamic section provided by a third-party plugin or dynamic source.
   /// Dispatches on [pluginSource] so callers can mix HSS rows (server-driven
   /// REST endpoint) and other dynamic source rows (like collections, genres, or playlists).
@@ -2545,12 +2636,16 @@ class RowDataSource {
             rowType: HomeRowType.pluginDynamic,
           );
         }
-        final response = await (api as ServerHomeSectionsApi)
-            .getServerHomeSectionItems(section);
+        final serverApi = api as ServerHomeSectionsApi;
+        final response = await serverApi.getServerHomeSectionItems(section);
         final items = _parseItems(response, serverId);
+        final serverSection = await _serverSection(serverApi, section, title);
         return HomeRow(
           id: rowId,
-          title: title,
+          title: serverSection == null
+              ? title
+              : localizeServerSectionTitle(serverSection, _l10n),
+          serverSection: serverSection,
           rowType: HomeRowType.pluginDynamic,
           items: items,
           totalCount: items.length,
@@ -2588,8 +2683,7 @@ class RowDataSource {
     try {
       library = switch (_client.serverType) {
         ServerType.emby => await _matchOnEmby(wanted),
-        ServerType.jellyfin => await _matchOnJellyfin(wanted),
-        // Plex lists its items without their Guids, so it has no provider ids to match on.
+        ServerType.jellyfin || ServerType.plex => await _matchThroughIndex(wanted),
         _ => const {},
       };
     } catch (e) {
@@ -2658,6 +2752,7 @@ class RowDataSource {
         (batch) => _client.itemsApi.getItems(
           recursive: true,
           includeItemTypes: const ['Movie', 'Series'],
+          collapseBoxSetItems: false,
           anyProviderIdEquals: batch.join(','),
           // Bounds the answer from a server that ignores the filter.
           limit: batch.length * 2,
@@ -2666,9 +2761,9 @@ class RowDataSource {
         ),
       );
 
-  /// Jellyfin ignores a provider id filter and answers with the whole
-  /// library, so the titles are found in an index of it and fetched by id.
-  Future<Map<String, Map<String, dynamic>>> _matchOnJellyfin(Set<String> keys) async {
+  /// Jellyfin ignores a provider id filter and Plex has none, so the titles
+  /// are found in an index of the library and fetched by id.
+  Future<Map<String, Map<String, dynamic>>> _matchThroughIndex(Set<String> keys) async {
     final index = await _libraryIndexFor();
     final ids = {for (final key in keys) ?index[key]};
     return _libraryItemsByKey(
@@ -2705,6 +2800,8 @@ class RowDataSource {
       final response = await _client.itemsApi.getItems(
         recursive: true,
         includeItemTypes: const ['Movie', 'Series'],
+        // Keep movies inside collections visible so their provider ids enter the index.
+        collapseBoxSetItems: false,
         fields: 'ProviderIds',
         imageTypeLimit: 0,
         startIndex: start,
@@ -3253,6 +3350,7 @@ class RowDataSource {
                 recursive: true,
                 limit: 40,
                 fields: 'Genres,Tags,People,UserData,OfficialRating,ProductionYear,CommunityRating,Studios',
+                enableTotalRecordCount: false,
               ),
             );
             final items = [
@@ -3289,6 +3387,7 @@ class RowDataSource {
                 recursive: true,
                 limit: 40,
                 fields: 'Genres,Tags,People,UserData,OfficialRating,ProductionYear,CommunityRating,Studios',
+                enableTotalRecordCount: false,
               ),
             );
             final items = [
@@ -3330,6 +3429,7 @@ class RowDataSource {
                 recursive: true,
                 limit: 40,
                 fields: 'Genres,Tags,People,UserData,OfficialRating,ProductionYear,CommunityRating,Studios',
+                enableTotalRecordCount: false,
               ),
             );
             final items = [
@@ -3409,6 +3509,7 @@ class RowDataSource {
                 sortBy: 'ProductionYear,SortName',
                 sortOrder: 'Descending',
                 fields: 'Genres,Tags,People,UserData,OfficialRating,ProductionYear,CommunityRating,Studios',
+                enableTotalRecordCount: false,
               ),
             );
             items = [
@@ -3503,7 +3604,7 @@ class RowDataSource {
             }
           }
         } catch (e) {
-          print('[RowDataSource] Failed to resolve TMDB ID for online recommendations: $e');
+          debugPrint('[RowDataSource] Failed to resolve TMDB ID for online recommendations: $e');
         }
       }
 
@@ -3527,13 +3628,7 @@ class RowDataSource {
 
               final filtered = page.results.where((item) {
                 if (item.isBlacklisted) return false;
-                if (blockNsfw) {
-                  if (item.adult) return false;
-                  final text = '${item.displayTitle} ${item.overview ?? ''}';
-                  if (SeerrDiscoverViewModel.nsfwPatterns.any((p) => p.hasMatch(text))) {
-                    return false;
-                  }
-                }
+                if (blockNsfw && item.isNsfw) return false;
                 return true;
               }).toList();
 
@@ -3549,6 +3644,7 @@ class RowDataSource {
                     'BackdropPath': item.backdropPath ?? '',
                     'ProductionYear': _extractYear(item.releaseDate ?? item.firstAirDate),
                     'SeerrMediaType': item.mediaType,
+                    'SeerrStatus': item.mediaInfo?.status,
                   },
                 );
               }).take(limit).toList();
@@ -3614,7 +3710,7 @@ class RowDataSource {
                 }).take(limit).toList();
               }
             } catch (e) {
-              print('[RowDataSource] Direct TMDB recommendation query failed: $e');
+              debugPrint('[RowDataSource] Direct TMDB recommendation query failed: $e');
             }
           }
         }
@@ -4096,18 +4192,4 @@ class RowDataSource {
 
     return false;
   }
-}
-
-class _ParsedStableId {
-  final HomeSectionPluginSource source;
-  final String serverId;
-  final String section;
-  final String additionalData;
-
-  _ParsedStableId({
-    required this.source,
-    required this.serverId,
-    required this.section,
-    required this.additionalData,
-  });
 }

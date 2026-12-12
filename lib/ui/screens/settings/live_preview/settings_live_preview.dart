@@ -217,10 +217,15 @@ Widget _libraryScene(String? focusedKey) => Builder(
   },
 );
 
-/// The player lays out landscape even on a phone, where playback rotates. A TV
-/// is landscape already, so it shares the other scenes' canvas.
+/// The player lays out landscape even with the phone interface, where
+/// playback rotates, so a phone or tablet gets its own screen on its side. A
+/// TV is landscape already, so it shares the other scenes' canvas.
 Size get _playerDesignSize {
   if (PlatformDetection.useLeanbackUi) return setupPreviewSize();
+  if (PlatformDetection.isMobile) {
+    final screen = setupPreviewSize();
+    return Size(screen.longestSide, screen.shortestSide);
+  }
   if (PlatformDetection.useMobileUi) return const Size(844, 390);
   return const Size(1280, 800);
 }
@@ -362,9 +367,10 @@ class _SettingsLivePreviewState extends State<SettingsLivePreview> {
         'homeRowsShowRatingLabels' ||
         'homeRowsShowRatingBadges' => Builder(
           builder: (context) => homeRowsPreview(
-            modern:
-                previewValue(context, UserPreferences.homeRowsStyle) ==
-                HomeRowsStyle.v2,
+            modern: previewValue(
+              context,
+              UserPreferences.homeRowsStyle,
+            ).usesModernCards,
           ),
         ),
         'pref_bottom_navbar_style' => Builder(
@@ -395,11 +401,7 @@ class _SettingsLivePreviewState extends State<SettingsLivePreview> {
         'focus_color' => settingsHomePreview(focusCard: true),
         _ => settingsHomePreview(),
       },
-      SettingsPreviewScene.details => Builder(
-        builder: (context) => detailStylePreview(
-          previewValue(context, UserPreferences.detailScreenStyle),
-        ),
-      ),
+      SettingsPreviewScene.details => Builder(builder: detailPagePreview),
       SettingsPreviewScene.player => SettingsPlayerPreview(focusedKey: key),
       SettingsPreviewScene.search => const SettingsSearchPreview(),
       SettingsPreviewScene.calendar => SettingsCalendarPreview(
@@ -517,7 +519,10 @@ class SettingsPreviewInspector extends StatelessWidget {
     final controller = SettingsPreviewScope.maybeOf(context);
     if (controller == null) return const SizedBox.shrink();
     return ListenableBuilder(
-      listenable: _previewListenable(controller),
+      listenable: Listenable.merge([
+        _previewListenable(controller),
+        controller.focusedListenable,
+      ]),
       builder: (context, _) => _build(context, controller),
     );
   }
@@ -751,7 +756,15 @@ const _sampleOutro = MediaSegment(
 class SettingsPlayerPreview extends StatelessWidget {
   final String? focusedKey;
 
-  const SettingsPlayerPreview({super.key, this.focusedKey});
+  /// Plays the sample title as itself, with its own name and its own stills
+  /// for trickplay, where the settings screen shows a stand-in episode.
+  final bool asItem;
+
+  const SettingsPlayerPreview({
+    super.key,
+    this.focusedKey,
+    this.asItem = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -828,12 +841,16 @@ class SettingsPlayerPreview extends StatelessWidget {
         upNext &&
         airDate &&
         previewValue(context, UserPreferences.showNextAirDate);
-    // The player hides its controls when the card comes up.
-    final controls =
-        moment != _PlayerMoment.watching && !upNextCard && !airDateCard;
     final paused =
         moment == _PlayerMoment.paused &&
         previewValue(context, UserPreferences.showDescriptionOnPause);
+    // The player hides its controls when a card or the paused description
+    // comes up.
+    final controls =
+        moment != _PlayerMoment.watching &&
+        !upNextCard &&
+        !airDateCard &&
+        !paused;
     final subtitles =
         !paused &&
         previewValue(context, UserPreferences.subtitleMode) != SubtitleMode.none;
@@ -848,13 +865,20 @@ class SettingsPlayerPreview extends StatelessWidget {
       _ => const Duration(minutes: 4, seconds: 12),
     };
 
-    TextStyle text(double size, {FontWeight weight = FontWeight.w500}) =>
-        TextStyle(
-          fontSize: size * u,
-          fontWeight: weight,
-          color: Colors.white,
-          shadows: const [Shadow(blurRadius: 6, color: Colors.black)],
-        );
+    // The paused description scales by height and ignores text scaling as the
+    // player sizes it. Only a phone's wide screen sets it apart from the rest.
+    final pausedUnit = size.shortestSide / 540;
+
+    TextStyle text(
+      double size, {
+      FontWeight weight = FontWeight.w500,
+      double? unit,
+    }) => TextStyle(
+      fontSize: size * (unit ?? u),
+      fontWeight: weight,
+      color: Colors.white,
+      shadows: const [Shadow(blurRadius: 6, color: Colors.black)],
+    );
 
     return _designCanvas(
       size,
@@ -904,6 +928,7 @@ class SettingsPlayerPreview extends StatelessWidget {
                         child: _sampleTrickplayFrame(
                           _trickplayFrameAt(context, _trickplaySeek),
                           large: true,
+                          still: asItem ? item?.backdropUrl : null,
                         ),
                       ),
                     ),
@@ -921,31 +946,44 @@ class SettingsPlayerPreview extends StatelessWidget {
                   ),
                 ),
                 Positioned(
-                  left: 48 * u,
-                  top: 110 * u,
-                  width: 460 * u,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.paused.toUpperCase(),
-                        style: text(13, weight: FontWeight.w700),
-                      ),
-                      SizedBox(height: 8 * u),
-                      Text(
-                        item?.title ?? '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text(32, weight: FontWeight.w700),
-                      ),
-                      SizedBox(height: 8 * u),
-                      Text(
-                        item?.overview ?? '',
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
-                        style: text(15).copyWith(height: 1.4),
-                      ),
-                    ],
+                  left: 48 * pausedUnit,
+                  top: 110 * pausedUnit,
+                  width: 460 * pausedUnit,
+                  child: MediaQuery.withNoTextScaling(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.paused.toUpperCase(),
+                          style: text(
+                            13,
+                            weight: FontWeight.w700,
+                            unit: pausedUnit,
+                          ),
+                        ),
+                        SizedBox(height: 8 * pausedUnit),
+                        Text(
+                          item?.title ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text(
+                            32,
+                            weight: FontWeight.w700,
+                            unit: pausedUnit,
+                          ),
+                        ),
+                        SizedBox(height: 8 * pausedUnit),
+                        Text(
+                          item?.overview ?? '',
+                          maxLines: 8,
+                          overflow: TextOverflow.ellipsis,
+                          style: text(
+                            15,
+                            unit: pausedUnit,
+                          ).copyWith(height: 1.4),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -961,6 +999,7 @@ class SettingsPlayerPreview extends StatelessWidget {
                       focusedKey !=
                           UserPreferences.trickPlayPauseWhileScrubbing.key,
                   trickplay: trickplay,
+                  asItem: asItem,
                 ),
               if (skipSegment != null)
                 SkipSegmentOverlay(
@@ -1163,6 +1202,7 @@ class _PlayerControls extends StatelessWidget {
   final bool playing;
   final bool seeking;
   final TrickplayMode trickplay;
+  final bool asItem;
 
   const _PlayerControls({
     required this.item,
@@ -1170,6 +1210,7 @@ class _PlayerControls extends StatelessWidget {
     required this.playing,
     required this.seeking,
     required this.trickplay,
+    required this.asItem,
   });
 
   static bool _docked(BuildContext context) =>
@@ -1377,7 +1418,11 @@ class _PlayerControls extends StatelessWidget {
       fontWeight: FontWeight.w600,
     );
     final series = item?.title;
-    final episode = 'S1:E3 - ${l10n.episodeNumber(3)}';
+    // A title played as itself is a movie unless it's a series, and the
+    // player names a movie by its title alone.
+    final episode = asItem && item != null && item!.itemType != 'Series'
+        ? null
+        : 'S1:E3 - ${l10n.episodeNumber(3)}';
     Widget titleLine(String text, TextStyle style) =>
         Text(text, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
     final title = Column(
@@ -1387,11 +1432,12 @@ class _PlayerControls extends StatelessWidget {
         if (item?.logoUrl case final logo?) ...[
           PlayerLogo(
             image: offlineAwareImageProvider(logo),
-            errorBuilder: (_, _, _) => titleLine(series ?? episode, titleStyle),
+            errorBuilder: (_, _, _) =>
+                titleLine(series ?? episode ?? '', titleStyle),
           ),
-          titleLine(episode, titleStyle),
+          if (episode != null) titleLine(episode, titleStyle),
         ] else ...[
-          if (series != null)
+          if (series != null && episode != null)
             titleLine(
               series,
               const TextStyle(
@@ -1399,7 +1445,7 @@ class _PlayerControls extends StatelessWidget {
                 fontSize: AppTypography.fontSizeSm,
               ),
             ),
-          titleLine(episode, titleStyle),
+          titleLine(episode ?? series ?? '', titleStyle),
         ],
       ],
     );
@@ -1472,6 +1518,7 @@ class _PlayerControls extends StatelessWidget {
                       ),
                       child: _TrickplaySeekThumbs(
                         mode: trickplay,
+                        still: asItem ? item?.backdropUrl : null,
                         trackWidth: constraints.maxWidth,
                         heightBudget:
                             MediaQuery.sizeOf(context).height -
@@ -1544,11 +1591,13 @@ int _trickplayStepMs(BuildContext context) =>
 /// player's own planner on a track [trackWidth] wide.
 class _TrickplaySeekThumbs extends StatelessWidget {
   final TrickplayMode mode;
+  final String? still;
   final double trackWidth;
   final double heightBudget;
 
   const _TrickplaySeekThumbs({
     required this.mode,
+    required this.still,
     required this.trackWidth,
     required this.heightBudget,
   });
@@ -1594,7 +1643,10 @@ class _TrickplaySeekThumbs extends StatelessWidget {
           final target = plan.slotsByIndex[slot]?.targetPosition;
           return target == null
               ? null
-              : _sampleTrickplayFrame(_trickplayFrameAt(context, target));
+              : _sampleTrickplayFrame(
+                  _trickplayFrameAt(context, target),
+                  still: still,
+                );
         },
       ),
     );
@@ -1627,8 +1679,18 @@ double _pseudoRandom(int seed) {
 }
 
 /// A stand-in trickplay frame: the logo jumping around a black frame every few
-/// shots, numbered so a strip reads as consecutive frames.
-Widget _sampleTrickplayFrame(int index, {bool large = false}) {
+/// shots, numbered so a strip reads as consecutive frames. With a [still] from
+/// the title, each frame shows a different part of it instead.
+Widget _sampleTrickplayFrame(int index, {bool large = false, String? still}) {
+  if (still != null) {
+    return ClipRect(
+      child: Transform.scale(
+        scale: 1.6,
+        alignment: Alignment(math.sin(index * 0.7), math.cos(index * 0.4) / 2),
+        child: _art(still),
+      ),
+    );
+  }
   final shot = index ~/ _trickplayShotLength;
   const wiggle = 0.08;
   final bounceX =

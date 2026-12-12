@@ -222,6 +222,7 @@ class FakeJellyfin implements ItemsApi {
     bool? isHd,
     bool? is4K,
     bool? is3D,
+    bool? enableUserData,
   }) async {
     calls.add(
       FakeCall('getItems', {
@@ -232,6 +233,7 @@ class FakeJellyfin implements ItemsApi {
         'limit': limit,
         'fields': fields,
         'searchTerm': searchTerm,
+        'enableUserData': enableUserData,
         'filters': filters,
         'includeItemTypes': includeItemTypes,
       }),
@@ -495,6 +497,19 @@ class FakeJellyfin implements ItemsApi {
       for (final item in _all)
         if (item['PartOfId'] == itemId) _out(item, null),
     ];
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> searchRemoteSubtitles(
+    String itemId, {
+    required String language,
+    bool? isPerfectMatch,
+    String? mediaSourceId,
+  }) async {
+    calls.add(
+      FakeCall('searchRemoteSubtitles', {'mediaSourceId': mediaSourceId}),
+    );
+    return const [];
   }
 
   @override

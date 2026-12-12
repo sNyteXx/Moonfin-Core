@@ -218,6 +218,7 @@ class VisibilityItemsApi implements ItemsApi {
     bool? isHd,
     bool? is4K,
     bool? is3D,
+    bool? enableUserData,
   }) async {
     final service = await _activeService();
     final effectiveFields = service == null ? fields : _withTags(fields);
@@ -266,6 +267,7 @@ class VisibilityItemsApi implements ItemsApi {
       isHd: isHd,
       is4K: is4K,
       is3D: is3D,
+      enableUserData: enableUserData,
     );
     if (service == null) return call(startIndex, limit);
 
@@ -317,6 +319,7 @@ class VisibilityItemsApi implements ItemsApi {
       'isHd': isHd,
       'is4K': is4K,
       'is3D': is3D,
+      'enableUserData': enableUserData,
       'allow': _context.enteredVaults.join(','),
     }, service.generation);
     return _pager.page(
@@ -861,10 +864,12 @@ class VisibilityItemsApi implements ItemsApi {
     String itemId, {
     required String language,
     bool? isPerfectMatch,
+    String? mediaSourceId,
   }) => _inner.searchRemoteSubtitles(
     itemId,
     language: language,
     isPerfectMatch: isPerfectMatch,
+    mediaSourceId: mediaSourceId,
   );
 
   @override

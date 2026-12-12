@@ -58,9 +58,12 @@ import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.TimestampAdjuster
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.decoder.av1.Dav1dLibrary
 import androidx.media3.decoder.av1.Libdav1dVideoRenderer
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
@@ -71,9 +74,13 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.analytics.PlaybackStatsListener
+import androidx.media3.exoplayer.upstream.DefaultAllocator
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
 import androidx.media3.exoplayer.hls.HlsMediaSource
@@ -113,6 +120,7 @@ import io.github.peerless2012.ass.media.type.AssRenderType
 import java.io.File
 import java.nio.ByteBuffer
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
 import org.moonfin.nativevideo.iec.Iec61937AudioOutputProvider
@@ -139,15 +147,35 @@ import org.moonfin.nativevideo.subtitle.syncDelaysPayload
 import org.moonfin.nativevideo.subtitle.withEdges
 import org.moonfin.nativevideo.ts.withHdmvTsSupport
 
+/**
+ * Media3's stock AudioTrack output with DTS-HD passthrough tracks sized like
+ * the other bitstreams. When a DTS-HD stream has no bitrate, as in MKV, Media3
+ * sizes its track for a full second at the format's 18 Mbps peak, a 2.25 MB
+ * buffer meant for DTS Express streams. Android only starts a track once its
+ * buffer is full, and a high bitrate remux can't load that much DTS-HD MA
+ * ahead inside the byte budget, so the picture freezes on the first frame.
+ */
+@UnstableApi
+internal fun stockAudioOutputProvider(context: Context): AudioTrackAudioOutputProvider =
+    AudioTrackAudioOutputProvider.Builder(context)
+        .setAudioTrackBufferSizeProvider(
+            DefaultAudioTrackBufferSizeProvider.Builder()
+                .setDtshdBufferMultiplicationFactor(1)
+                .build(),
+        )
+        .build()
+
 @OptIn(ExperimentalApi::class)
 private class MoonfinRenderersFactory(
     context: Context,
     private val audioDelayProcessor: AdjustableAudioDelayProcessor,
     private val channelMixingProcessor: ChannelMixingAudioProcessor,
+    private val nightModeProcessor: NightModeCompressor,
     private val preferSoftwareAv1Renderer: Boolean,
     private val passthroughPolicy: AudioPassthroughPolicy,
     private val stereoDownmixRequested: () -> Boolean,
     private val onPassthroughRecoveryNeeded: (String) -> Unit,
+    private val onAudioOutputKind: (Boolean) -> Unit,
     private val iecOutputProvider: Iec61937AudioOutputProvider?,
     private val onPacedReleaseForAdapter: (() -> ((Long, Long) -> Unit))? = null,
     private val isStartupCodecBlocked: () -> Boolean = { false },
@@ -263,8 +291,10 @@ private class MoonfinRenderersFactory(
                     // paths that own their own channel handling: bitstreamed
                     // audio skips the processor chain outright, and a requested
                     // downmix steers surround to the platform decoder rather
-                    // than to FFmpeg.
+                    // than to FFmpeg. Night Mode compresses what the
+                    // downmix hands it, so it sits between the two.
                     channelMixingProcessor,
+                    nightModeProcessor,
                     audioDelayProcessor,
                 ),
             )
@@ -272,9 +302,10 @@ private class MoonfinRenderersFactory(
             .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
         if (iecOutputProvider != null) {
             // App-side IEC 61937 packing for eligible bitstreams. Everything
-            // else routes to the stock provider inside, and when the provider
-            // is absent (the default) the builder chain above is untouched.
+            // else routes to the stock provider inside.
             sinkBuilder.setAudioOutputProvider(iecOutputProvider)
+        } else {
+            sinkBuilder.setAudioOutputProvider(stockAudioOutputProvider(context))
         }
         val sink = sinkBuilder.build()
         // Some TV HALs never resume a paused bitstream track and hand back a
@@ -292,10 +323,19 @@ private class MoonfinRenderersFactory(
         // Auto skips the policy veto so the platform's own format probe
         // stays authoritative. The recovery wrapper forwards every probe
         // call untouched, so it rides along in every mode.
-        if (passthroughPolicy.mode == PassthroughMode.AUTO) {
-            return recovering
+        val policed = if (passthroughPolicy.mode == PassthroughMode.AUTO) {
+            recovering
+        } else {
+            PassthroughPolicyAudioSink(recovering, passthroughPolicy)
         }
-        return PassthroughPolicyAudioSink(recovering, passthroughPolicy)
+        // Outermost, so it sees the format the renderer hands over: PCM after
+        // a decode, the encoded format when bitstreaming. Bitstreams skip the
+        // delay processor above, so the delay moves the clock for them instead.
+        return BitstreamDelayAudioSink(
+            policed,
+            delayUs = { audioDelayProcessor.bitstreamDelayUs() },
+            onOutputKind = onAudioOutputKind,
+        )
     }
 
     private fun buildAv1ExtensionRenderer(
@@ -521,8 +561,16 @@ private class AdjustableAudioDelayProcessor : BaseAudioProcessor() {
         private const val ZERO_CHUNK_BYTES = 4096
     }
 
+    // The delay the viewer dialed in for this playback.
     @Volatile
     private var requestedDelayMs: Int = 0
+
+    // The saved defaults for each output kind, added to the delay above.
+    @Volatile
+    private var pcmBaseDelayMs: Int = 0
+
+    @Volatile
+    private var bitstreamBaseDelayMs: Int = 0
 
     private var pendingTrimBytes: Int = 0
     private var pendingSilenceBytes: Int = 0
@@ -531,6 +579,20 @@ private class AdjustableAudioDelayProcessor : BaseAudioProcessor() {
     fun setDelayMs(delayMs: Long) {
         requestedDelayMs = delayMs.coerceIn(-MAX_DELAY_MS.toLong(), MAX_DELAY_MS.toLong()).toInt()
     }
+
+    fun setBaseDelaysMs(pcmMs: Long, bitstreamMs: Long) {
+        pcmBaseDelayMs = pcmMs.coerceIn(-MAX_DELAY_MS.toLong(), MAX_DELAY_MS.toLong()).toInt()
+        bitstreamBaseDelayMs =
+            bitstreamMs.coerceIn(-MAX_DELAY_MS.toLong(), MAX_DELAY_MS.toLong()).toInt()
+    }
+
+    /** The delay applied to decoded PCM: the saved default plus this playback's. */
+    private fun pcmDelayMs(): Int =
+        (requestedDelayMs + pcmBaseDelayMs).coerceIn(-MAX_DELAY_MS, MAX_DELAY_MS)
+
+    /** The passthrough delay, read by [BitstreamDelayAudioSink]. */
+    fun bitstreamDelayUs(): Long =
+        (requestedDelayMs + bitstreamBaseDelayMs).coerceIn(-MAX_DELAY_MS, MAX_DELAY_MS) * 1000L
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         return if (Util.isEncodingLinearPcm(inputAudioFormat.encoding)) {
@@ -592,14 +654,15 @@ private class AdjustableAudioDelayProcessor : BaseAudioProcessor() {
             return
         }
 
-        val delayFrames = (kotlin.math.abs(requestedDelayMs).toLong() * sampleRate) / 1000L
+        val delayMs = pcmDelayMs()
+        val delayFrames = (kotlin.math.abs(delayMs).toLong() * sampleRate) / 1000L
         val delayBytes = (delayFrames * bytesPerFrame.toLong())
             .coerceAtMost(Int.MAX_VALUE.toLong())
             .toInt()
 
-        if (requestedDelayMs > 0) {
+        if (delayMs > 0) {
             pendingSilenceBytes = delayBytes
-        } else if (requestedDelayMs < 0) {
+        } else if (delayMs < 0) {
             pendingTrimBytes = delayBytes
         }
     }
@@ -688,6 +751,20 @@ class Media3VideoView(
         private const val EXTERNAL_SUBTITLE_ID_BASE = 10000
         private const val RETIME_DEBOUNCE_MS = 300L
         private const val STREAMING_MAX_BUFFER_MS = 120_000
+        // Memory stops at the byte target long before this.
+        private const val WHOLE_VIDEO_BUFFER_MS = 6 * 60 * 60 * 1000
+        // A stream connection dropped without a reset (NAT, proxy, Wi-Fi) is
+        // only noticed when a blocked read gives up, and Media3 can't reopen
+        // it at the current position until then. Matches the mpv backend's
+        // network-timeout so playback reconnects before the buffer runs dry.
+        private const val HTTP_CONNECT_TIMEOUT_MS = 20_000
+        private const val HTTP_READ_TIMEOUT_MS = 20_000
+        // Rings a killed process left behind are cleared once per process.
+        private var bufferAheadDirCleared = false
+        // See scheduleVolumeRestoreNudge.
+        private const val RESUME_VOLUME_NUDGE_DELAY_MS = 250L
+        private const val RESUME_VOLUME_RESTORE_DELAY_MS = 80L
+        private const val RESUME_VOLUME_NUDGE_STEP = 0.01f
         // How long a television gets to blank, renegotiate the link and come
         // back before a failure stops counting as part of the mode switch.
         private const val DISPLAY_MODE_SWITCH_RECOVERY_MS = 10_000L
@@ -937,6 +1014,10 @@ class Media3VideoView(
     private var doviCompatMode = DoviCompatMode.fromWire(Media3Bridge.doviCompatMode())
     @Volatile
     private var stripDolbyVision = false
+    // The FEL fold reads this on the loading thread and waits for the
+    // player's own video decoder before it opens one of its own.
+    @Volatile
+    private var videoDecoderLive = false
     private var allowExternalAudioEffects = Media3Bridge.allowExternalAudioEffectsEnabled()
     private var frameRateSwitchingBehavior = Media3Bridge.frameRateSwitchingBehavior()
     private var passthroughMode = Media3Bridge.passthroughMode()
@@ -950,6 +1031,7 @@ class Media3VideoView(
     private var downmixToStereoPreference = Media3Bridge.downmixToStereoEnabled()
     private var decoderPreferenceDirty = false
     private val audioDelayProcessor = AdjustableAudioDelayProcessor()
+    private val nightModeProcessor = NightModeCompressor(Media3Bridge::nightModeEnabled)
     // Downmixes multichannel PCM (e.g. AAC 7.1) to stereo. Inactive (identity)
     // by default; enabled per-session after an AudioTrack init failure so a
     // device that cannot open a >2-channel PCM AudioTrack can still play.
@@ -1071,6 +1153,11 @@ class Media3VideoView(
     private var currentNormalizationGainDb: Float? = null
     private var currentContainer: String? = null
     private var currentIsLive = false
+    private var currentIsGrowingRecording = false
+    // Where a growing recording should play from, held until its playlist has
+    // loaded. The playlist has no start tag, and Media3 reads a start of 0 as no
+    // start at all, so it would open at the newest part.
+    private var growingRecordingStartMs: Long? = null
     private var currentIsPreview = false
     // The host only ever plays audio, and starting there saves a decoder
     // rebuild on its first source.
@@ -1102,6 +1189,13 @@ class Media3VideoView(
             pm.hasSystemFeature("amazon.hardware.fire_tv")
     }.getOrDefault(false)
     private var audioOffloadRetryAttemptedForCurrentSource = false
+    // The TCL G10 fades its passthrough decoder on pause and never undoes it
+    // on resume (#2261). Widen this if other TVs show the same thing.
+    private val fadesPassthroughOnPause =
+        Build.MANUFACTURER == "TCL" && Build.DEVICE == "G10"
+    private var resumeNudgeGeneration = 0
+    // Whether the open AudioTrack carries a bitstream rather than decoded PCM.
+    private var audioTrackIsPassthrough = false
     private var sessionTunnelingDisabled = Media3Bridge.sessionTunnelingDisabledEnabled()
     private var currentAudioIsBitstream = false
     // True while the active audio track is TrueHD/MLP, which must never run
@@ -1129,6 +1223,15 @@ class Media3VideoView(
         var writing = false
     }
     private var audioDelayMs = 0L
+
+    // The saved defaults from preferences, added to audioDelayMs.
+    private var audioDelayPcmBaseMs = 0L
+    private var audioDelayBitstreamBaseMs = 0L
+
+    // Whether the sink is being fed a bitstream, as the sink itself reports
+    // it. Decides which saved default the player UI shows.
+    @Volatile
+    private var audioOutputIsBitstream = false
     private var userVolumeBoostLevel = 0
     private var preferredAudioLanguage: String? = null
     private var preferredTextLanguage: String? = null
@@ -1263,6 +1366,15 @@ class Media3VideoView(
     }
 
     private val listener = object : Player.Listener {
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            val startMs = growingRecordingStartMs ?: return
+            if (timeline.isEmpty) return
+            val window = timeline.getWindow(player.currentMediaItemIndex, Timeline.Window())
+            if (window.isPlaceholder) return
+            growingRecordingStartMs = null
+            player.seekTo(clampToRecorded(startMs))
+        }
+
         override fun onCues(cueGroup: CueGroup) {
             val format = collectTracks(C.TRACK_TYPE_TEXT).firstOrNull {
                 trackSelector.isPrimaryTrackSelected(it.group, it.trackIndex)
@@ -1315,6 +1427,9 @@ class Media3VideoView(
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            // A rebuffer or a transient focus loss pauses the track without
+            // touching playWhenReady, so this keys off playback restarting.
+            if (isPlaying) scheduleVolumeRestoreNudge()
             emitState()
         }
 
@@ -1583,6 +1698,58 @@ class Media3VideoView(
         }
     }
 
+    // Live network and buffer numbers for the stats overlay, sent on each
+    // state tick. Bytes are counted per view so a muted preview's traffic
+    // doesn't land on the main player's graph.
+    private val networkBytes = AtomicLong()
+    private var activitySampleAtMs = 0L
+    private var activitySampleBytes = 0L
+    private var networkActivityBps: Long? = null
+    private var rebufferCount: Int? = null
+    private var activeAllocator: DefaultAllocator? = null
+    private var activeTargetBufferBytes = 0
+    private var streamingMaxBufferMs = DefaultLoadControl.DEFAULT_MAX_BUFFER_MS
+    // Seconds the current source asks to keep loaded ahead, 0 for the stock
+    // budget and BufferAheadPlan.WHOLE for the whole video.
+    private var bufferAheadSeconds = 0
+    private var loadControlBufferAheadSeconds = 0
+    private var currentSourceBitrate = 0L
+    private var bufferAheadSource: BufferAheadSource? = null
+    // One per player: it tracks sessions against a player's own timeline, so
+    // a reused one reports nothing after the player is rebuilt.
+    private lateinit var playbackStats: PlaybackStatsListener
+    private val networkByteCounter = object : TransferListener by Media3TransferLog {
+        override fun onBytesTransferred(
+            source: DataSource,
+            dataSpec: DataSpec,
+            isNetwork: Boolean,
+            bytesTransferred: Int,
+        ) {
+            if (isNetwork) networkBytes.addAndGet(bytesTransferred.toLong())
+        }
+    }
+
+    // Once a second on the view's own clock, so a reading isn't stretched or
+    // squeezed by when the tick lands. Media3's bandwidth estimate only moves
+    // when a download ends, and direct play is one download for the film.
+    private fun refreshNetworkStats() {
+        val now = SystemClock.elapsedRealtime()
+        val elapsedMs = now - activitySampleAtMs
+        if (elapsedMs < 1_000L) return
+        val bytes = networkBytes.get()
+        if (activitySampleAtMs != 0L) {
+            networkActivityBps = (bytes - activitySampleBytes) * 8_000L / elapsedMs
+        }
+        activitySampleAtMs = now
+        activitySampleBytes = bytes
+        rebufferCount = playbackStats.playbackStats?.totalRebufferCount
+    }
+
+    // Local files buffer to Media3's local playback limits, which this
+    // player leaves at their defaults.
+    private fun isLocalSource(): Boolean =
+        currentUrl?.let { parseUri(it).scheme in DefaultLoadControl.LOCAL_PLAYBACK_SCHEMES } == true
+
     private val analyticsListener = object : AnalyticsListener {
         override fun onVideoInputFormatChanged(
             eventTime: AnalyticsListener.EventTime,
@@ -1675,6 +1842,7 @@ class Media3VideoView(
             initializedTimestampMs: Long,
             initializationDurationMs: Long,
         ) {
+            videoDecoderLive = true
             Media3Bridge.emitEvent(
                 mapOf(
                     "event" to "videoDecoderInit",
@@ -1683,6 +1851,9 @@ class Media3VideoView(
             )
         }
 
+        override fun onVideoDecoderReleased(eventTime: AnalyticsListener.EventTime, decoderName: String) {
+            videoDecoderLive = false
+        }
 
         override fun onVideoFrameProcessingOffset(
             eventTime: AnalyticsListener.EventTime,
@@ -1730,6 +1901,7 @@ class Media3VideoView(
             audioTrackConfig: AudioSink.AudioTrackConfig,
         ) {
             audioTrackOpenedForSource = true
+            audioTrackIsPassthrough = !Util.isEncodingLinearPcm(audioTrackConfig.encoding)
             if (rateSession.startup.awaitingEvidence) {
                 // Defensive fail-closed path: this callback is too late to gate
                 // audio, so no new display request may follow it.
@@ -1886,6 +2058,7 @@ class Media3VideoView(
         lastPlaybackPositionMs = player.currentPosition
         isPlayerReleased = true
         isDisposed = true
+        releaseBufferAhead()
         cancelPendingRetime()
         cancelPendingAudioRekick()
         cancelResumeWedgeCheck()
@@ -1897,6 +2070,7 @@ class Media3VideoView(
         releaseAssOverlay()
         player.removeListener(listener)
         player.removeAnalyticsListener(analyticsListener)
+        player.removeAnalyticsListener(playbackStats)
         audioPipeline.release()
         player.clearVideoSurface()
         Media3SessionController.releaseForPlayer(player)
@@ -1969,24 +2143,38 @@ class Media3VideoView(
             .coerceAtMost(MAX_TARGET_BUFFER_BYTES)
             .coerceAtLeast(DefaultLoadControl.DEFAULT_MIN_BUFFER_SIZE.toLong())
             .toInt()
+        // The stock allocator, held so the stats overlay can read its fill.
+        val allocator = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
+        activeAllocator = allocator
         val builder = DefaultLoadControl.Builder()
+            .setAllocator(allocator)
             .setTargetBufferBytes(targetBufferBytes)
         // Low RAM boxes cant spare the stretched runway on top of decode
-        // buffers, so they keep the stock time budgets.
-        if (!isLowRamDevice) {
-            builder.setBufferDurationsMsForStreaming(
-                DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
-                STREAMING_MAX_BUFFER_MS,
-                DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
-                DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
-            )
+        // buffers, so they keep the stock time budgets. A buffer-ahead choice
+        // replaces the time budget. Memory still stops at the byte target and
+        // BufferAheadSource carries the rest on disk.
+        activeTargetBufferBytes = targetBufferBytes
+        val ahead = bufferAheadSeconds
+        loadControlBufferAheadSeconds = ahead
+        streamingMaxBufferMs = when {
+            ahead == BufferAheadPlan.WHOLE -> WHOLE_VIDEO_BUFFER_MS
+            ahead > 0 -> ahead * 1000
+            isLowRamDevice -> DefaultLoadControl.DEFAULT_MAX_BUFFER_MS
+            else -> STREAMING_MAX_BUFFER_MS
         }
+        builder.setBufferDurationsMsForStreaming(
+            if (ahead != 0) streamingMaxBufferMs else DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
+            streamingMaxBufferMs,
+            DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+            DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+        )
         Media3Bridge.emitEvent(
             mapOf(
                 "event" to "loadControl",
                 "targetBufferBytes" to targetBufferBytes,
                 "maxHeapBytes" to maxHeapBytes,
                 "lowRam" to isLowRamDevice,
+                "bufferAheadSeconds" to ahead,
             ),
         )
         return builder.build()
@@ -2362,6 +2550,54 @@ class Media3VideoView(
         }
     }
 
+    /**
+     * Re-applies the output volume shortly after passthrough playback starts.
+     *
+     * The TCL G10 keeps its offload decoder's gain faded out across a pause, so
+     * a plain resume plays silence even though the stream keeps advancing.
+     * Changing the volume while the stream is running makes AudioFlinger push a
+     * new volume to the output with the fade cleared, which restores the gain. That avoids rebuilding the stream, which is the other
+     * way to fix it but costs a visible loading flash. The step is 1% and lasts
+     * [RESUME_VOLUME_RESTORE_DELAY_MS], so it is inaudible.
+     */
+    private fun scheduleVolumeRestoreNudge() {
+        if (!fadesPassthroughOnPause || !audioTrackIsPassthrough) return
+        val generation = ++resumeNudgeGeneration
+        // A rebuilt player must not get a step it can never have restored.
+        val target = player
+        mainHandler.postDelayed({
+            if (generation != resumeNudgeGeneration ||
+                player !== target ||
+                isDisposed ||
+                isPlayerReleased ||
+                !player.isPlaying ||
+                // An audio switch in the delay can open a PCM track.
+                !audioTrackIsPassthrough
+            ) {
+                return@postDelayed
+            }
+            val volume = player.volume
+            if (volume <= 0f) return@postDelayed
+            val nudged = if (volume > 0.5f) {
+                volume - RESUME_VOLUME_NUDGE_STEP
+            } else {
+                volume + RESUME_VOLUME_NUDGE_STEP
+            }
+            player.volume = nudged
+            // A newer nudge must not skip this restore or the step sticks, and
+            // a volume the viewer set in between (a mute) must not be undone.
+            mainHandler.postDelayed({
+                if (player === target &&
+                    !isDisposed &&
+                    !isPlayerReleased &&
+                    player.volume == nudged
+                ) {
+                    player.volume = volume
+                }
+            }, RESUME_VOLUME_RESTORE_DELAY_MS)
+        }, RESUME_VOLUME_NUDGE_DELAY_MS)
+    }
+
     private fun completeRateStartup(
         sourceToken: Int,
         reason: String,
@@ -2691,6 +2927,8 @@ class Media3VideoView(
                 "formatSummary" to report.formatSummary,
                 "converterStatus" to DoviRpu.statusText(),
                 "detail" to report.detail,
+                "enhancementLayer" to report.enhancementLayer,
+                "fold" to report.fold,
             ),
         )
     }
@@ -2764,8 +3002,8 @@ class Media3VideoView(
             passthroughMode,
             passthroughCodecs,
         )
-        iecOutputProvider = if (passthroughOutput == "iec" && Build.VERSION.SDK_INT >= 24) {
-            Iec61937AudioOutputProvider(context)
+        iecOutputProvider = if (passthroughOutput != "platform" && Build.VERSION.SDK_INT >= 24) {
+            Iec61937AudioOutputProvider(context, trueHdOnly = passthroughOutput == "iec-truehd")
         } else {
             null
         }
@@ -2773,10 +3011,12 @@ class Media3VideoView(
             context = context,
             audioDelayProcessor = audioDelayProcessor,
             channelMixingProcessor = channelMixingProcessor,
+            nightModeProcessor = nightModeProcessor,
             preferSoftwareAv1Renderer = !hasHardwareAv1Decoder,
             passthroughPolicy = passthroughPolicy,
             stereoDownmixRequested = ::effectiveStereoDownmix,
             onPassthroughRecoveryNeeded = ::recoverPassthroughSilence,
+            onAudioOutputKind = ::onAudioOutputKind,
             iecOutputProvider = iecOutputProvider,
             onPacedReleaseForAdapter = if (role == "main") {
                 {
@@ -2808,15 +3048,14 @@ class Media3VideoView(
 
         httpDataSourceFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(120_000)
-            .setReadTimeoutMs(120_000)
+            .setConnectTimeoutMs(HTTP_CONNECT_TIMEOUT_MS)
+            .setReadTimeoutMs(HTTP_READ_TIMEOUT_MS)
         bootDataSourceFactory = DefaultDataSource.Factory(context, httpDataSourceFactory)
-            .setTransferListener(Media3TransferLog)
+            .setTransferListener(networkByteCounter)
         val assHandler = AssHandler(
             AssRenderType.OVERLAY_CANVAS,
             AssHandlerConfig(cacheSize = assCacheSizeMb()),
         )
-        registerAssFonts(assHandler)
         val assDialogue = AssDialogueQueue()
         // Tie extractor callbacks to this player, not a later replacement.
         val associatedAssOverlay = AtomicReference<MoonfinAssOverlayView?>()
@@ -2825,6 +3064,7 @@ class Media3VideoView(
         assParserFactory = MoonfinAssParserFactory(
             SupAwareSubtitleParserFactory(AssSubtitleParserFactory(assHandler)),
             assHandler,
+            registerFonts = { registerAssFonts(assHandler) },
         )
         // The DoVi wrapper sits outermost so it sees the extractors every
         // inner layer ends up producing.
@@ -2838,7 +3078,8 @@ class Media3VideoView(
             ),
             mode = { doviCompatMode },
             stripDolbyVision = { stripDolbyVision },
-            convertNal62 = DoviRpu::convertP7NalToP8,
+            converter = DoviRpu,
+            videoDecoderReady = { videoDecoderLive },
             onReport = ::onDoviCompatReport,
         )
         bootVideoExtractorsFactory = doviExtractorsFactory
@@ -2889,6 +3130,8 @@ class Media3VideoView(
                 }
                 it.addListener(listener)
                 it.addAnalyticsListener(analyticsListener)
+                playbackStats = PlaybackStatsListener(false, null)
+                it.addAnalyticsListener(playbackStats)
                 // The MediaSession attaches lazily in setSource() so muted
                 // previews never create one.
             }
@@ -3001,6 +3244,7 @@ class Media3VideoView(
         releaseAssOverlay()
         player.removeListener(listener)
         player.removeAnalyticsListener(analyticsListener)
+        player.removeAnalyticsListener(playbackStats)
         player.clearVideoSurface()
         Media3SessionController.releaseForPlayer(player)
         player.release()
@@ -3066,6 +3310,7 @@ class Media3VideoView(
         Media3SessionController.releaseForPlayer(player)
         player.stop()
         player.clearMediaItems()
+        releaseBufferAhead()
         disableCapabilityReselection()
         firstFrameCover.visibility = View.VISIBLE
         emitState()
@@ -3147,7 +3392,7 @@ class Media3VideoView(
                         else -> 0L
                     }
                     correctionProgress.reset()
-                    player.seekTo(positionMs)
+                    player.seekTo(clampToRecorded(positionMs))
                     emitState()
                     result.success(null)
                 }
@@ -3362,7 +3607,7 @@ class Media3VideoView(
                         else -> 0L
                     }
                     correctionProgress.reset()
-                    player.seekTo(positionMs)
+                    player.seekTo(clampToRecorded(positionMs))
                     emitState()
                 }
 
@@ -3573,6 +3818,16 @@ class Media3VideoView(
         currentAudioIsLossless =
             isLosslessAudioCodecName(args["audioCodec"]?.toString())
 
+        // Main video only. Live and server transcodes keep the stock buffer.
+        val transcode = inferStreamMimeType(url, nextContainer, nextMediaType) == MimeTypes.APPLICATION_M3U8
+        bufferAheadSeconds = if (role == "main" && !isAudio && !isPreview && args["isLive"] != true && !transcode) {
+            (args["bufferAheadSeconds"] as? Number)?.toInt() ?: 0
+        } else {
+            0
+        }
+        currentSourceBitrate = (args["sourceBitrate"] as? Number)?.toLong() ?: 0L
+        // The load control is built with the player, so a new choice needs one.
+        if (loadControlBufferAheadSeconds != bufferAheadSeconds) decoderPreferenceDirty = true
         if (SourceRebuildPolicy.shouldRebuild(
                 playerHasLoadedSource = playerHasLoadedSource,
                 mediaTypeChanged = mediaTypeChanged,
@@ -3619,6 +3874,7 @@ class Media3VideoView(
             ?.lowercase()
             ?.takeIf { it.isNotEmpty() }
         currentIsLive = args["isLive"] as? Boolean ?: false
+        currentIsGrowingRecording = args["declaredDurationMs"] is Number
         stripDolbyVision = args["stripDolbyVision"] as? Boolean ?: false
         currentIsPreview = isPreview
         audioOffloadRetryAttemptedForCurrentSource = false
@@ -3639,6 +3895,11 @@ class Media3VideoView(
         embeddedOffsetSource = null
         cancelPendingRetime()
         audioDelayMs = ((args["audioDelayMs"] as? Number)?.toLong() ?: 0L).coerceIn(-5000L, 5000L)
+        audioDelayPcmBaseMs =
+            ((args["audioDelayDecodedBaseMs"] as? Number)?.toLong() ?: 0L).coerceIn(-2000L, 2000L)
+        audioDelayBitstreamBaseMs =
+            ((args["audioDelayPassthroughBaseMs"] as? Number)?.toLong() ?: 0L).coerceIn(-2000L, 2000L)
+        audioDelayProcessor.setBaseDelaysMs(audioDelayPcmBaseMs, audioDelayBitstreamBaseMs)
         userVolumeBoostLevel = ((args["volumeBoostLevel"] as? Number)?.toInt() ?: 0).coerceIn(0, 10)
         preferredAudioLanguage = normalizeLanguageCode(args["preferredAudioLanguage"]?.toString())
         preferredTextLanguage = normalizeLanguageCode(args["preferredTextLanguage"]?.toString())
@@ -3978,6 +4239,7 @@ class Media3VideoView(
         lastPlaybackPositionMs = 0L
         player.stop()
         player.clearMediaItems()
+        releaseBufferAhead()
         disableCapabilityReselection()
         // A held start belongs to the source that just stopped. The display
         // itself is handed back a moment later, so a source that follows
@@ -4184,6 +4446,13 @@ class Media3VideoView(
                 // exception on some AVR chains. Tunneling is only a latency
                 // optimization, so drop it whenever a lossless track is active.
                 !currentAudioIsLossless &&
+                // A tunneled pipeline syncs video to audio in the platform,
+                // below the player clock that BitstreamDelayAudioSink shifts,
+                // so a passthrough delay would be silently ignored. It also
+                // requires audio processors to keep buffer durations, which
+                // the PCM delay breaks by trimming or padding. Keep tunneling
+                // off while either delay is in effect.
+                !audioDelayInEffect() &&
                 // App-side IEC packing writes PCM-shaped bursts that must
                 // never get HW_AV_SYNC headers, so tunneling stays off while
                 // the IEC output mode is live (it returns after the session
@@ -4363,13 +4632,23 @@ class Media3VideoView(
         }
     }
 
+    private fun audioDelayInEffect(): Boolean =
+        audioDelayMs + audioDelayPcmBaseMs != 0L ||
+            audioDelayMs + audioDelayBitstreamBaseMs != 0L
+
     private fun updateAudioDelay(arguments: Any?) {
         val nextDelayMs = parseDelayMs(arguments).coerceIn(-2000L, 2000L)
         if (audioDelayMs == nextDelayMs) {
             return
         }
+        val gateBefore = audioDelayInEffect()
         audioDelayMs = nextDelayMs
+        val tunnelingGateChanged = gateBefore != audioDelayInEffect()
         audioDelayProcessor.setDelayMs(nextDelayMs)
+        if (tunnelingGateChanged && player.currentMediaItem != null) {
+            // Moving off (or back to) zero flips the tunneling gate.
+            applyTrackSelectorForCurrentSource()
+        }
         // Trigger a buffer flush so the new delay takes effect immediately
         // rather than waiting for the next natural seek or track change.
         // Only do this when the player has an active, prepared item; skip
@@ -4617,8 +4896,20 @@ class Media3VideoView(
             syncDelaysPayload(
                 audioDelayMs = audioDelayMs,
                 subtitleDelayMs = manualSubtitleDelayMs,
+                audioDelayBaseMs = if (audioOutputIsBitstream) {
+                    audioDelayBitstreamBaseMs
+                } else {
+                    audioDelayPcmBaseMs
+                },
             ),
         )
+    }
+
+    // Called by the sink on the playback thread when it is configured.
+    private fun onAudioOutputKind(bitstream: Boolean) {
+        if (audioOutputIsBitstream == bitstream) return
+        audioOutputIsBitstream = bitstream
+        mainHandler.post { if (!isDisposed) emitSyncDelayState() }
     }
 
     private fun emitVolumeBoostState() {
@@ -5323,6 +5614,15 @@ class Media3VideoView(
         }
     }
 
+    // The newest segment of a growing recording may not be fetchable yet, so a
+    // seek stops 10 s short of what has been recorded so far.
+    private fun clampToRecorded(positionMs: Long): Long {
+        if (!currentIsGrowingRecording) return positionMs
+        val recordedMs = player.duration
+        if (recordedMs == C.TIME_UNSET) return positionMs
+        return positionMs.coerceIn(0L, (recordedMs - 10_000L).coerceAtLeast(0L))
+    }
+
     /**
      * The one place the current source is handed to the player, for the first
      * prepare and every re-prepare after it. Playback with no subtitle timing
@@ -5367,6 +5667,7 @@ class Media3VideoView(
             mediaItemBuilder.setMimeType(mimeType)
         }
         val mediaItem = mediaItemBuilder.build()
+        growingRecordingStartMs = if (currentIsGrowingRecording) startPositionMs else null
         val tree = sourceTreeFor(
             isLive = currentIsLive,
             isPreview = currentIsPreview,
@@ -5451,9 +5752,12 @@ class Media3VideoView(
         // Bind once on the application thread. A retired loader must never
         // borrow the next source's token when it eventually creates an extractor.
         val observations = streamObservationCallbacks()
+        // Also lets go of the last source's ring when this one has none.
+        val bufferAhead = bufferAheadFactory(mediaItem)
         if (!usesObservedHlsSource(mediaItem)) {
+            val upstream = bufferAhead ?: bootDataSourceFactory
             return DefaultMediaSourceFactory(
-                bootDataSourceFactory,
+                mediaItem.localConfiguration?.uri?.let { StartupPrefetch.wrap(it, upstream) } ?: upstream,
                 CadenceObservingExtractorsFactory(bootVideoExtractorsFactory) { observations },
             ).setSubtitleParserFactory(assParserFactory).createMediaSource(mediaItem)
         }
@@ -5468,6 +5772,40 @@ class Media3VideoView(
             SidecarSourceFactory.create(it, bootDataSourceFactory, assParserFactory)
         }
         return if (sidecars.isEmpty()) content else MergingMediaSource(content, *sidecars.toTypedArray())
+    }
+
+    // Only a file streamed whole gets the ring. A download is already on disk
+    // and an adaptive stream loads in segments.
+    private fun bufferAheadFactory(mediaItem: MediaItem): DataSource.Factory? {
+        val local = mediaItem.localConfiguration
+        val uri = local?.uri?.takeIf {
+            it.scheme?.startsWith("http") == true &&
+                Util.inferContentTypeForUriAndMimeType(it, local.mimeType) == C.CONTENT_TYPE_OTHER
+        }
+        if (bufferAheadSeconds == 0 || uri == null) {
+            releaseBufferAhead()
+            return null
+        }
+        bufferAheadSource?.takeIf { it.uri == uri && it.seconds == bufferAheadSeconds }?.let { return it }
+        releaseBufferAhead()
+        val dir = File(context.cacheDir, "buffer-ahead").apply { mkdirs() }
+        if (!bufferAheadDirCleared) {
+            bufferAheadDirCleared = true
+            dir.listFiles()?.forEach { it.delete() }
+        }
+        return BufferAheadSource(
+            bootDataSourceFactory,
+            dir,
+            uri,
+            bufferAheadSeconds,
+            currentSourceBitrate,
+            activeTargetBufferBytes.toLong(),
+        ).also { bufferAheadSource = it }
+    }
+
+    private fun releaseBufferAhead() {
+        bufferAheadSource?.close()
+        bufferAheadSource = null
     }
 
     private fun subtitleOffsetUs(): Long = manualSubtitleDelayMs * 1000L
@@ -6925,6 +7263,7 @@ class Media3VideoView(
     }
 
     private fun stateMap(): Map<String, Any?> {
+        refreshNetworkStats()
         val duration = player.duration
         val bufferedPosition = player.bufferedPosition
         val videoSize = player.videoSize
@@ -6958,6 +7297,15 @@ class Media3VideoView(
             // The rate a held start or correction is switching the display
             // for, so the player can say why nothing is playing yet.
             "displayMatchFps" to if (rateSession.hold != null) rateSession.appliedRateChoice?.fps?.toDouble() else null,
+            "networkActivityBps" to networkActivityBps,
+            "bufferedBytes" to activeAllocator?.totalBytesAllocated,
+            "targetBufferBytes" to activeTargetBufferBytes,
+            "maxBufferMs" to if (isLocalSource()) {
+                DefaultLoadControl.DEFAULT_MAX_BUFFER_FOR_LOCAL_PLAYBACK_MS
+            } else {
+                streamingMaxBufferMs
+            },
+            "rebuffers" to rebufferCount,
         )
     }
 

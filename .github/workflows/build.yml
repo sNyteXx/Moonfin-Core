@@ -69,10 +69,10 @@ concurrency:
 env:
   # checks.yml reads this line with sed, so keep it on one line in this
   # form.
-  FLUTTER_VERSION: '3.47.2'
+  FLUTTER_VERSION: '3.47.9'
   # A tag on the tvOS Flutter fork, built on the version above. Bump it with
   # FLUTTER_VERSION.
-  FLUTTER_TVOS_REF: 'v3.47.2-tvos.1.10.0'
+  FLUTTER_TVOS_REF: 'v3.47.9-tvos.1.11.5'
 
 jobs:
   # Decides which platform jobs run. Job-level if can't read env, so this one
@@ -142,21 +142,15 @@ jobs:
           print(out)
           EOF
 
-  # Android APK + AAB, with mobile and TV on their own runners
+  # Signing secrets live in the release environment, so tag and manual runs wait for
+  # approval and PR and merge queue builds run without them.
+
+  # Android APK + AAB, one package for phones, tablets and TVs
   android:
     needs: plan
     if: needs.plan.outputs.android == 'true'
-    name: android (${{ matrix.target }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: mobile
-            artifact: android
-            files: Moonfin_Android_v*.*
-          - target: tv
-            artifact: android-tv
-            files: Moonfin_AndroidTV_v*.*
+    environment: ${{ (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && 'release' || '' }}
+    name: android
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v5
@@ -236,18 +230,19 @@ jobs:
       - name: Build
         run: |
           chmod +x build-android.sh
-          ./build-android.sh ${{ matrix.target }}
+          ./build-android.sh
 
       - uses: actions/upload-artifact@v6
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.files }}
+          name: android
+          path: Moonfin_Android_v*.*
 
   # iOS: an unsigned IPA for releases, or a TestFlight upload. It builds with
   # the iOS 27 SDK so the app fills an iPhone Duo's screen and gets its hinge.
   ios:
     needs: plan
     if: needs.plan.outputs.ios == 'true'
+    environment: ${{ (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && 'release' || '' }}
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v5
@@ -338,7 +333,8 @@ jobs:
   macos:
     needs: plan
     if: needs.plan.outputs.macos == 'true'
-    runs-on: macos-26
+    environment: ${{ (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && 'release' || '' }}
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v5
 
@@ -346,8 +342,8 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
 
-      - name: Select Xcode 26.3
-        run: sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+      - name: Select Xcode 27.2
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
 
       # On PRs from forks the certificate secret is not available, so this
       # skips and build-macos.sh falls back to an ad-hoc signature.
@@ -422,13 +418,14 @@ jobs:
   tvos:
     needs: plan
     if: needs.plan.outputs.tvos == 'true'
-    runs-on: macos-26
+    environment: ${{ (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && 'release' || '' }}
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
 
-      - name: Select Xcode 26.3
-        run: sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+      - name: Select Xcode 27.2
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
 
       - name: Install tvOS platform
         run: |
@@ -597,6 +594,7 @@ jobs:
   windows:
     needs: plan
     if: needs.plan.outputs.windows == 'true'
+    environment: ${{ (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && 'release' || '' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -698,6 +696,7 @@ jobs:
   windows-arm64:
     needs: plan
     if: needs.plan.outputs.windows_arm64 == 'true'
+    environment: ${{ (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && 'release' || '' }}
     runs-on: windows-11-arm
     steps:
       - uses: actions/checkout@v5
@@ -832,10 +831,10 @@ jobs:
             artifact_prefix: Moonfin_Linux
           # glibc and libstdc++ are deliberately not bundled, so the build host
           # decides the oldest system the packages can run on. 24.04 puts that
-          # floor at glibc 2.38, newer than the Debian 12 base that Raspberry Pi
-          # OS and most other ARM64 boards run. 22.04 puts it at 2.35.
+          # floor at glibc 2.38 and gives it FFmpeg 6.1, the same as x64.
+          # Debian 12 (glibc 2.36) boards can use the Flatpak or Snap.
           - arch: arm64
-            runner: ubuntu-22.04-arm
+            runner: ubuntu-24.04-arm
             appimagetool_arch: aarch64
             artifact_prefix: Moonfin_LinuxARM64
     runs-on: ${{ matrix.runner }}
@@ -873,6 +872,31 @@ jobs:
             libfuse2 \
             zsync
 
+      # The packages bundle a newer libmpv than the distro's 0.37 (see
+      # scripts/ci/build-libmpv-linux.sh).
+      - uses: actions/cache@v5
+        id: libmpv-cache
+        with:
+          path: ${{ runner.temp }}/libmpv
+          # The script pins the versions and build options, so its hash is the key.
+          key: libmpv-${{ matrix.runner }}-${{ hashFiles('scripts/ci/build-libmpv-linux.sh') }}
+
+      - name: Build libmpv
+        env:
+          CACHE_HIT: ${{ steps.libmpv-cache.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          # Needed at runtime, so build-linux.sh can bundle it, even when the
+          # build itself comes from the cache.
+          sudo apt-get install -y libdisplay-info1
+          if [ "$CACHE_HIT" != 'true' ]; then
+            sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+            sudo apt-get update
+            sudo apt-get build-dep -y mpv libplacebo
+            sudo apt-get install -y libdisplay-info-dev
+            scripts/ci/build-libmpv-linux.sh "$RUNNER_TEMP/libmpv"
+          fi
+
       - name: Verify webkit2gtk availability
         run: |
           set -euo pipefail
@@ -897,6 +921,8 @@ jobs:
         run: sudo snap install snapcraft --classic
 
       - name: Build all Linux packages
+        env:
+          MOONFIN_LIBMPV_DIR: ${{ runner.temp }}/libmpv/lib
         run: |
           chmod +x build-linux.sh
           ./build-linux.sh all
@@ -906,9 +932,10 @@ jobs:
           PREFIX: ${{ matrix.artifact_prefix }}
         run: |
           set -euo pipefail
-          shopt -s nullglob
+          shopt -s nullglob extglob
           patterns=(
-            "${PREFIX}_v*.tar.gz"
+            "${PREFIX}_v!(*_system-libs).tar.gz"
+            "${PREFIX}_v*_system-libs.tar.gz"
             "${PREFIX}_v*.AppImage"
             "${PREFIX}_v*.AppImage.zsync"
             "${PREFIX}_v*.deb"
@@ -948,6 +975,30 @@ jobs:
             ${{ matrix.artifact_prefix }}_v*.flatpak
           if-no-files-found: error
 
+      # A snap can pack without errors and still fail to start.
+      - name: Launch the snap
+        env:
+          PREFIX: ${{ matrix.artifact_prefix }}
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y xvfb dbus-user-session
+          sudo snap install --dangerous "${PREFIX}"_v*.snap
+          # snap run needs the user's session bus for the app's systemd scope,
+          # and a runner only has one once its user lingers. The address has to
+          # be spelled out, since snapd moves XDG_RUNTIME_DIR inside the snap.
+          sudo loginctl enable-linger "$(id -un)"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          timeout 30 sh -c 'until [ -S "$XDG_RUNTIME_DIR/bus" ]; do sleep 1; done'
+          status=0
+          xvfb-run -a -s '-screen 0 1280x720x24' \
+            timeout 30 snap run moonfin > snap-launch.log 2>&1 || status=$?
+          if [ "$status" -ne 124 ]; then
+            cat snap-launch.log
+            echo "The snap quit with status $status before 30 seconds were up."
+            exit 1
+          fi
+
   # Web, built at the root base href so the artifact runs from any static server
   web:
     needs: plan
@@ -961,7 +1012,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
 
       - name: Build web
-        run: flutter build web --wasm --release
+        run: flutter build web --wasm --release --no-web-resources-cdn
 
       - uses: actions/upload-artifact@v6
         with:

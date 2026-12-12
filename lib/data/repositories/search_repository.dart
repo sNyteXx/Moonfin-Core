@@ -6,10 +6,13 @@ import '../utils/blocked_ratings.dart';
 class SearchRepository {
   final MediaServerClient _client;
 
+  // ProviderIds lets a title several servers hold fold into one result when
+  // libraries are merged.
   static const _searchFields =
       'Type,UserData,ProductionYear,SeriesName,ParentIndexNumber,IndexNumber,'
       'AlbumArtist,Album,ImageTags,BackdropImageTags,ParentBackdropItemId,'
-      'ParentBackdropImageTags,SeriesId,SeriesPrimaryImageTag,OfficialRating';
+      'ParentBackdropImageTags,SeriesId,SeriesPrimaryImageTag,OfficialRating,'
+      'ProviderIds';
 
   SearchRepository(this._client);
 
@@ -33,6 +36,7 @@ class SearchRepository {
       limit: filter.isActive ? limit * 4 : limit,
       recursive: true,
       fields: 'Type,OfficialRating',
+      enableTotalRecordCount: false,
     );
 
     final items = response['Items'] as List? ?? const [];
@@ -136,7 +140,8 @@ class SearchRepository {
   /// with no group are left out of the page, and when it still comes back
   /// full, each group that didn't get [perGroup] items is searched again on
   /// its own. The page names no types to include, since Jellyfin only finds
-  /// Live TV programs when it's asked for every type.
+  /// Live TV programs when it's asked for every type, and for the same reason
+  /// programs are never searched again on their own.
   Future<List<AggregatedItem>> searchGroups(
     String query,
     List<List<String>> groups, {
@@ -154,7 +159,8 @@ class SearchRepository {
     if (page.length < limit) return withoutBlockedItems(page);
     final refills = await Future.wait([
       for (final group in groups)
-        if (page.where((item) => group.contains(item.type)).length < perGroup)
+        if (!group.contains('Program') &&
+            page.where((item) => group.contains(item.type)).length < perGroup)
           _search(
             query,
             includeItemTypes: group,
@@ -189,6 +195,7 @@ class SearchRepository {
       recursive: true,
       fields: _searchFields,
       studios: studios,
+      enableTotalRecordCount: false,
     );
 
     final items = response['Items'] as List? ?? [];

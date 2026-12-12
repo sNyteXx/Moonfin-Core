@@ -1,15 +1,20 @@
+import 'dart:async';
+
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:server_core/server_core.dart';
 
 import '../../preference/user_preferences.dart';
+import '../../ui/widgets/mediabar/media_bar_layout.dart';
+import '../../util/image_fetch_priority.dart';
 import '../models/aggregated_item.dart';
-import '../models/bookshelf_detail.dart';
 import '../models/gallery_detail.dart';
 import '../models/media_bar_slide_item.dart';
 import '../models/media_bar_state.dart';
 import '../repositories/mdblist_repository.dart';
 import '../repositories/media_bar_repository.dart';
+import '../services/media_bar_cache_store.dart';
 import '../services/plugin_sync_service.dart';
 
 class MediaBarViewModel extends ChangeNotifier {
@@ -17,13 +22,12 @@ class MediaBarViewModel extends ChangeNotifier {
   final MdbListRepository _mdbListRepository;
   final UserPreferences _prefs;
   final MediaServerClient _client;
+  final MediaBarCacheStore _cache;
 
   MediaBarState _state = const MediaBarLoading();
   MediaBarState get state => _state;
 
   final _ratings = <String, Map<String, double>>{};
-  final _bookshelfDetails = <String, BookshelfDetail>{};
-  final _bookshelfDetailInFlight = <String>{};
   final _galleryDetails = <String, GalleryDetail>{};
   final _galleryDetailInFlight = <String>{};
   final _ratingsInFlight = <String>{};
@@ -37,6 +41,7 @@ class MediaBarViewModel extends ChangeNotifier {
   late String _lastContentType;
   late String _lastItemCount;
   late String _lastSources;
+  late bool _lastDrawsRatings;
   PluginSyncService? _sync;
   bool _lastPluginAvailable = false;
 
@@ -52,6 +57,7 @@ class MediaBarViewModel extends ChangeNotifier {
   Future<void> ensureRatings(String itemId) async {
     if (itemId.isEmpty) return;
     if (!_prefs.get(UserPreferences.mediaBarEnableAdditionalRatings)) return;
+    if (!drawnMediaBarStyle(_prefs).drawsRatings) return;
     if (_ratings.containsKey(itemId)) return;
     if (!_ratingsInFlight.add(itemId)) return;
     try {
@@ -63,32 +69,6 @@ class MediaBarViewModel extends ChangeNotifier {
       }
     } finally {
       _ratingsInFlight.remove(itemId);
-    }
-  }
-
-  BookshelfDetail? bookshelfDetailFor(String itemId) =>
-      _bookshelfDetails[itemId];
-
-  Future<void> ensureBookshelfDetail(String itemId) async {
-    if (itemId.isEmpty) return;
-    if (_bookshelfDetails.containsKey(itemId)) return;
-    if (_isExternal(itemId)) return;
-    if (!_bookshelfDetailInFlight.add(itemId)) return;
-
-    try {
-      final raw = await _client.itemsApi.getItem(itemId);
-      if (raw.isEmpty) return;
-      final aggregated = AggregatedItem(
-        id: itemId,
-        serverId: raw['ServerId']?.toString() ?? '',
-        rawData: raw,
-      );
-      _bookshelfDetails[itemId] = BookshelfDetail.fromItem(itemId, aggregated);
-      notifyListeners();
-    } catch (_) {
-      // Leave uncached so a later selection can retry.
-    } finally {
-      _bookshelfDetailInFlight.remove(itemId);
     }
   }
 
@@ -120,14 +100,16 @@ class MediaBarViewModel extends ChangeNotifier {
     this._repository,
     this._mdbListRepository,
     this._prefs,
-    this._client,
-  ) {
+    this._client, {
+    MediaBarCacheStore? cache,
+  }) : _cache = cache ?? MediaBarCacheStore() {
     _lastMode = UserPreferences.normalizeMediaBarMode(
-      _prefs.get(UserPreferences.mediaBarMode),
+      _prefs.effectiveMediaBarMode,
     );
     _lastContentType = _prefs.get(UserPreferences.mediaBarContentType);
     _lastItemCount = _prefs.get(UserPreferences.mediaBarItemCount);
     _lastSources = _sources();
+    _lastDrawsRatings = drawnMediaBarStyle(_prefs).drawsRatings;
     _prefs.addListener(_onPrefsChanged);
     if (GetIt.instance.isRegistered<PluginSyncService>()) {
       _sync = GetIt.instance<PluginSyncService>();
@@ -153,19 +135,31 @@ class MediaBarViewModel extends ChangeNotifier {
   String _sources() => [
     ...[
       UserPreferences.mediaBarSourceType,
+      UserPreferences.mediaBarSortOrder,
       UserPreferences.mediaBarLibraryIds,
       UserPreferences.mediaBarCollectionIds,
       UserPreferences.mediaBarExcludedGenres,
       UserPreferences.mediaBarExternalLists,
+      UserPreferences.blockedParentalRatings,
     ].map(_prefs.get),
     _prefs.get(UserPreferences.mediaBarNewReleaseBanner),
     _prefs.get(UserPreferences.mediaBarNewReleaseDays),
+    _prefs.get(UserPreferences.mediaBarNewReleaseKinds),
+    _prefs.get(UserPreferences.mediaBarNewMovieDays),
+    _prefs.get(UserPreferences.mediaBarNewMovieDetail),
+    _prefs.get(UserPreferences.mediaBarFollowedFirst),
     _prefs.get(UserPreferences.hideWatchedInRecentRows),
+    _prefs.get(UserPreferences.recentlyReleasedSeriesType),
   ].join('|');
 
   void _onPrefsChanged() {
+    // A theme's tree can take the bar over from a style that draws no ratings
+    // without anything reloading, so the slides look theirs up then.
+    final drawsRatings = drawnMediaBarStyle(_prefs).drawsRatings;
+    if (drawsRatings && !_lastDrawsRatings) _loadRatings(items);
+    _lastDrawsRatings = drawsRatings;
     final mode = UserPreferences.normalizeMediaBarMode(
-      _prefs.get(UserPreferences.mediaBarMode),
+      _prefs.effectiveMediaBarMode,
     );
     final contentType = _prefs.get(UserPreferences.mediaBarContentType);
     final itemCount = _prefs.get(UserPreferences.mediaBarItemCount);
@@ -204,23 +198,44 @@ class MediaBarViewModel extends ChangeNotifier {
     }
     _isLoading = true;
     final loadGeneration = ++_loadGeneration;
-    final previousReady = _state is MediaBarReady
+    var previousReady = _state is MediaBarReady
         ? _state as MediaBarReady
         : null;
-    _ratings.clear();
-    _bookshelfDetails.clear();
-    _bookshelfDetailInFlight.clear();
-    _galleryDetails.clear();
-    _galleryDetailInFlight.clear();
-    _ratingsInFlight.clear();
+    final cacheKey = _cacheKey();
     if (!preserveCurrent || previousReady == null) {
       _state = const MediaBarLoading();
       notifyListeners();
     }
 
+    final fresh = _repository.loadItems();
     try {
-      final nextState = await _repository.loadItems();
+      var fromCache = false;
+      if (previousReady == null) {
+        // The saved slides are read while the load runs. A load that fails
+        // first still reaches the await below.
+        fresh.ignore();
+        final cached = await _cache.read(cacheKey);
+        if (cached != null &&
+            loadGeneration == _loadGeneration &&
+            _state is MediaBarLoading) {
+          previousReady = MediaBarReady(cached);
+          _state = previousReady;
+          fromCache = true;
+          notifyListeners();
+          _keepLookupsFor(cached);
+          _loadRatings(cached);
+        }
+      }
+
+      final nextState = await fresh;
       if (loadGeneration != _loadGeneration || _reloadAfterLoad) return;
+
+      // A new random draw would swap the slide out from under the viewer, so
+      // it waits on disk for the next start instead.
+      if (fromCache && nextState is MediaBarReady && _isRandomSource) {
+        unawaited(_saveForNextStart(cacheKey, nextState.items));
+        return;
+      }
 
       if (nextState is MediaBarError &&
           previousReady != null &&
@@ -233,8 +248,9 @@ class MediaBarViewModel extends ChangeNotifier {
       notifyListeners();
 
       if (_state is MediaBarReady) {
+        _keepLookupsFor((_state as MediaBarReady).items);
         _loadRatings((_state as MediaBarReady).items);
-        _loadNewReleases((_state as MediaBarReady).items);
+        _loadNewReleases((_state as MediaBarReady).items, cacheKey);
       }
     } finally {
       _isLoading = false;
@@ -245,43 +261,94 @@ class MediaBarViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> _loadNewReleases(List<MediaBarSlideItem> items) async {
+  bool get _isRandomSource =>
+      _prefs.get(UserPreferences.mediaBarSourceType) ==
+      UserPreferences.mediaBarSourceRandom;
+
+  String _cacheKey() => [
+    _client.baseUrl,
+    _client.userId,
+    _lastMode,
+    _lastContentType,
+    _lastItemCount,
+    _lastSources,
+    _prefs.resolveDevicePerformanceTier().name,
+  ].join('|');
+
+  Future<List<MediaBarSlideItem>> _withNewReleases(
+    List<MediaBarSlideItem> items,
+  ) async {
     final releases = await _repository.loadNewReleases(items);
-    final state = _state;
-    if (releases.isEmpty ||
-        state is! MediaBarReady ||
-        !identical(state.items, items)) {
-      return;
-    }
-    _state = MediaBarReady([
+    if (releases.isEmpty) return items;
+    return [
       for (final item in items)
         if (releases[item.itemId] case final release?)
           item.withNewRelease(release)
         else
           item,
-    ]);
+    ];
+  }
+
+  Future<void> _loadNewReleases(
+    List<MediaBarSlideItem> items,
+    String cacheKey,
+  ) async {
+    final labeled = await _withNewReleases(items);
+    final state = _state;
+    if (state is! MediaBarReady || !identical(state.items, items)) return;
+    unawaited(_cache.write(cacheKey, labeled));
+    if (identical(labeled, items)) return;
+    _state = MediaBarReady(labeled, labelsOnly: true);
     notifyListeners();
   }
 
-  Future<void> _loadRatings(List<MediaBarSlideItem> items) async {
-    if (!_prefs.get(UserPreferences.mediaBarEnableAdditionalRatings)) return;
-
-    await Future.wait(
-      items.map((item) async {
-        if (item.tmdbId == null) return;
-        await _loadItemRatings(item);
-        if (_ratings.containsKey(item.itemId)) {
-          notifyListeners();
-        }
-      }),
-    );
+  Future<void> _saveForNextStart(
+    String cacheKey,
+    List<MediaBarSlideItem> items,
+  ) async {
+    try {
+      final labeled = await _withNewReleases(items);
+      await _cache.write(cacheKey, labeled);
+      final first = labeled.first;
+      // The next start opens on this slide, so its art is fetched to disk now
+      // rather than while someone waits for it.
+      for (final url in [
+        first.backdropUrl,
+        first.logoUrl,
+        first.posterUrl,
+        first.bannerUrl,
+      ]) {
+        if (url == null || !url.startsWith('http')) continue;
+        final manager = CachedNetworkImageProvider.defaultCacheManager;
+        final key = CachedNetworkImageProvider.cacheKeyFor?.call(url) ?? url;
+        if (await manager.getFileFromCache(key) != null) continue;
+        await manager.downloadFile(
+          url,
+          key: key,
+          authHeaders: artworkFetchHeaders(url, ImageFetchPriority.low),
+        );
+      }
+    } catch (_) {}
   }
+
+  /// Drops the ratings and details of slides [items] no longer holds, so a
+  /// reload keeps what the slides that stay already have.
+  void _keepLookupsFor(List<MediaBarSlideItem> items) {
+    final ids = {for (final item in items) item.itemId};
+    _ratings.removeWhere((id, _) => !ids.contains(id));
+    _galleryDetails.removeWhere((id, _) => !ids.contains(id));
+  }
+
+  Future<void> _loadRatings(List<MediaBarSlideItem> items) => Future.wait([
+    for (final item in items)
+      if (item.tmdbId != null) ensureRatings(item.itemId),
+  ]);
 
   Future<void> _loadItemRatings(MediaBarSlideItem item) async {
     try {
       final tmdbId = await _mdbListRepository.resolveTmdbId(
         itemId: item.itemId,
-        serverId: null,
+        serverId: item.serverId,
         knownTmdbId: item.tmdbId,
       );
       if (tmdbId == null) return;

@@ -1,3 +1,6 @@
+import 'package:collection/collection.dart';
+import 'package:server_core/server_core.dart';
+
 import '../../l10n/app_localizations.dart';
 import '../../preference/preference_constants.dart';
 import '../models/aggregated_item.dart';
@@ -101,6 +104,48 @@ bool isRawItemWatchedForRecentRow(Map<String, dynamic> rawData) {
 bool _isItemWatchedForRecentRow(AggregatedItem item) =>
     isRawItemWatchedForRecentRow(item.rawData);
 
+/// When something in [item] was last added. A show's own DateCreated is when
+/// it first arrived, so a new season only moves its DateLastMediaAdded.
+DateTime? latestAddedDate(AggregatedItem item) {
+  final created = item.dateCreated;
+  final lastAdded = parseServerDate(item.rawData['DateLastMediaAdded']);
+  if (created == null || lastAdded == null) return created ?? lastAdded;
+  return lastAdded.isAfter(created) ? lastAdded : created;
+}
+
+/// Several recent rows as one, newest first. Each row comes in its server's
+/// order, but a season card only carries the date it first arrived, so a card
+/// counts as no older than the cards after it in its own row. That way merging
+/// never reorders a row against itself.
+List<AggregatedItem> mergeNewestFirst(
+  Iterable<List<AggregatedItem>> rows,
+  DateTime? Function(AggregatedItem item) dateOf,
+) {
+  final dated = <(AggregatedItem, DateTime?)>[];
+  for (final row in rows) {
+    DateTime? newest;
+    final lifted = <(AggregatedItem, DateTime?)>[];
+    for (final item in row.reversed) {
+      final date = dateOf(item);
+      if (date != null && (newest == null || date.isAfter(newest))) {
+        newest = date;
+      }
+      lifted.add((item, newest));
+    }
+    dated.addAll(lifted.reversed);
+  }
+  mergeSort(
+    dated,
+    compare: (a, b) => switch ((a.$2, b.$2)) {
+      (final da?, final db?) => db.compareTo(da),
+      (_?, null) => -1,
+      (null, _?) => 1,
+      _ => 0,
+    },
+  );
+  return [for (final (item, _) in dated) item];
+}
+
 List<AggregatedItem> normalizeLatestMediaItems(
   List<AggregatedItem> items, {
   String? collectionType,
@@ -129,13 +174,80 @@ List<AggregatedItem> normalizeLatestMediaItems(
   return normalized.take(limit).toList();
 }
 
+/// Gives each series card built from an episode or season the show's own
+/// watched state, since an episode has no unwatched count and a season only
+/// counts its own episodes, and the show's provider ids, so the card folds
+/// with other servers' copies of the show. A failed lookup keeps the cards as
+/// they were.
+Future<List<AggregatedItem>> withSeriesDetails(
+  List<AggregatedItem> cards,
+  ItemsApi? Function(String serverId) itemsApiFor,
+) async {
+  // A card built from an episode or season keeps that item's SeriesId, while
+  // a show the server sent as a series already has its own counts.
+  final idsByServer = <String, List<String>>{};
+  for (final card in cards) {
+    if (card.type == 'Series' && card.seriesId == card.id) {
+      idsByServer.putIfAbsent(card.serverId, () => []).add(card.id);
+    }
+  }
+  final details = <String, Map<String, dynamic>>{};
+  await Future.wait([
+    for (final MapEntry(key: serverId, value: ids) in idsByServer.entries)
+      if (itemsApiFor(serverId) case final api?)
+        _seriesDetails(api, ids).then((found) {
+          for (final MapEntry(:key, :value) in found.entries) {
+            details['$serverId|$key'] = value;
+          }
+        }),
+  ]);
+  if (details.isEmpty) return cards;
+  return [
+    for (final card in cards)
+      if (details['${card.serverId}|${card.id}'] case final found?)
+        AggregatedItem(
+          id: card.id,
+          serverId: card.serverId,
+          rawData: {...card.rawData, ...found},
+        )
+      else
+        card,
+  ];
+}
+
+/// The user data and provider ids of each of the series [ids], by id, with
+/// only the fields the server sent.
+Future<Map<String, Map<String, dynamic>>> _seriesDetails(
+  ItemsApi api,
+  List<String> ids,
+) async {
+  try {
+    final response = await api
+        .getItems(ids: ids, fields: 'UserData,ProviderIds')
+        .timeout(const Duration(seconds: 6));
+    return {
+      for (final item in response['Items'] as List? ?? const [])
+        if (item is Map && item['Id'] != null)
+          item['Id'].toString(): {
+            if (item['UserData'] case final Map data)
+              'UserData': Map<String, dynamic>.from(data),
+            if (item['ProviderIds'] case final Map ids when ids.isNotEmpty)
+              'ProviderIds': Map<String, dynamic>.from(ids),
+          },
+    }..removeWhere((_, found) => found.isEmpty);
+  } catch (_) {
+    return const {};
+  }
+}
+
 List<AggregatedItem> _collapseLatestTvItems(List<AggregatedItem> items) {
   final collapsed = <AggregatedItem>[];
   final seenIds = <String>{};
 
   for (final item in items) {
     final normalized = _seriesCardForLatestTvItem(item) ?? item;
-    if (seenIds.add(normalized.id)) {
+    // By server too: a merged row mixes servers, which can share an id.
+    if (seenIds.add('${normalized.serverId}|${normalized.id}')) {
       collapsed.add(normalized);
     }
   }
@@ -164,6 +276,9 @@ AggregatedItem? _seriesCardForLatestTvItem(AggregatedItem item) {
   rawData['Name'] = seriesName;
   rawData.remove('IndexNumber');
   rawData.remove('ParentIndexNumber');
+  // The episode's or season's own ids would match a different title than the
+  // series when copies are folded across servers.
+  rawData.remove('ProviderIds');
 
   // A season's parent is the series so its tag fits the id set below, but an
   // episode's parent is the season and that tag would not match the series.
@@ -205,6 +320,17 @@ AggregatedItem? _seriesCardForLatestTvItem(AggregatedItem item) {
     imageTags['Thumb'] = seriesThumbImageTag;
   } else {
     imageTags.remove('Thumb');
+  }
+
+  // The show's logo comes as the parent logo, so it only fits when the
+  // parent is the series.
+  final seriesLogoImageTag = item.parentLogoItemId == seriesId
+      ? item.seriesLogoImageTag
+      : null;
+  if (seriesLogoImageTag != null && seriesLogoImageTag.isNotEmpty) {
+    imageTags['Logo'] = seriesLogoImageTag;
+  } else {
+    imageTags.remove('Logo');
   }
 
   rawData['ImageTags'] = imageTags;

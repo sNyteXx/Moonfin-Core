@@ -11,16 +11,21 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../preference/detail_section_layout.dart';
 import '../../../../preference/user_preferences.dart';
 import '../../../../util/platform_detection.dart';
+import '../../../widgets/baked_gradient.dart';
 import '../../../widgets/bottom_nav/bottom_navbar.dart';
-import '../../../widgets/fullscreen_backdrop_switcher.dart';
 import '../../../widgets/live_tv/incomplete_recording.dart';
 import '../../../widgets/logo_view.dart';
 import '../../../widgets/navigation_layout.dart';
 import '../../../widgets/rating_display.dart';
 import '../../../widgets/seerr/seerr_item_status.dart';
+import '../detail_hold.dart';
+import '../detail_backdrop.dart';
 import '../detail_layout_metrics.dart';
+import '../detail_logo.dart';
 import '../detail_page.dart';
 import '../item_detail_screen.dart';
+import '../../../../util/original_title.dart';
+import '../../../../util/overview_text.dart';
 
 /// The title centered over its backdrop, filling the first screen, with the
 /// buttons and ratings under it. Every other part of the page is a section
@@ -40,6 +45,7 @@ class PremiereDetailContent extends StatefulWidget {
   final bool actionsExpanded;
   final ValueChanged<bool> onActionsExpandedChanged;
   final ValueChanged<bool>? onToggleNavbar;
+  final ValueChanged<Duration>? onPlayFromChapter;
 
   const PremiereDetailContent({
     super.key,
@@ -53,6 +59,7 @@ class PremiereDetailContent extends StatefulWidget {
     required this.actionsExpanded,
     required this.onActionsExpandedChanged,
     this.onToggleNavbar,
+    this.onPlayFromChapter,
   });
 
   @override
@@ -75,6 +82,9 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
 
   @override
   ValueChanged<bool>? get pageNavbarToggle => widget.onToggleNavbar;
+
+  @override
+  ValueChanged<Duration>? get pagePlayFromChapter => widget.onPlayFromChapter;
 
   @override
   String sectionTitle(String title) => title.toUpperCase();
@@ -101,7 +111,8 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
   }
 
   void _enter(FocusNode? node) {
-    if (node?.context?.mounted == true) node!.requestFocus();
+    final target = node == null ? null : entryFor(node);
+    if (target?.context?.mounted == true) target!.requestFocus();
   }
 
   /// Back to whichever button was focused last, at the top of the page.
@@ -190,6 +201,55 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
     );
     final moreBelow = landscape && parts.isNotEmpty;
 
+    final foreground = Padding(
+      padding: landscape
+          ? side
+          : EdgeInsets.fromLTRB(20, heroHeight * 0.42, 20, 0),
+      child: landscape
+          ? SizedBox(
+              height: heroHeight,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Flexible(
+                    child: _buildHeroText(item, sections, landscape, size),
+                  ),
+                  const SizedBox(height: 22),
+                  _buildActions(landscape),
+                  if (ratings != null) ...[const SizedBox(height: 16), ratings],
+                  if (moreBelow)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: GestureDetector(
+                        onTap: () => _scrollPast(heroHeight),
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: Icon(
+                            Icons.keyboard_arrow_down,
+                            size: 30,
+                            color: AppColorScheme.onBackground.withValues(
+                              alpha: 0.65,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  SizedBox(
+                    height: moreBelow || PlatformDetection.isTV ? 12 : 40,
+                  ),
+                ],
+              ),
+            )
+          : Column(
+              children: [
+                _buildHeroText(item, sections, landscape, size),
+                const SizedBox(height: 18),
+                _buildActions(landscape),
+                if (ratings != null) ...[const SizedBox(height: 16), ratings],
+                ..._portraitOverview(item),
+              ],
+            ),
+    );
     final hero = Stack(
       children: [
         Positioned(
@@ -199,61 +259,7 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
           height: heroHeight,
           child: _buildBackdrop(item),
         ),
-        Padding(
-          padding: landscape
-              ? side
-              : EdgeInsets.fromLTRB(20, heroHeight * 0.42, 20, 0),
-          child: landscape
-              ? SizedBox(
-                  height: heroHeight,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Flexible(
-                        child: _buildHeroText(item, sections, landscape, size),
-                      ),
-                      const SizedBox(height: 22),
-                      _buildActions(landscape),
-                      if (ratings != null) ...[
-                        const SizedBox(height: 16),
-                        ratings,
-                      ],
-                      if (moreBelow)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: GestureDetector(
-                            onTap: () => _scrollPast(heroHeight),
-                            child: MouseRegion(
-                              cursor: SystemMouseCursors.click,
-                              child: Icon(
-                                Icons.keyboard_arrow_down,
-                                size: 30,
-                                color: AppColorScheme.onBackground.withValues(
-                                  alpha: 0.65,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      SizedBox(
-                        height: moreBelow || PlatformDetection.isTV ? 12 : 40,
-                      ),
-                    ],
-                  ),
-                )
-              : Column(
-                  children: [
-                    _buildHeroText(item, sections, landscape, size),
-                    const SizedBox(height: 18),
-                    _buildActions(landscape),
-                    if (ratings != null) ...[
-                      const SizedBox(height: 16),
-                      ratings,
-                    ],
-                    ..._portraitOverview(item),
-                  ],
-                ),
-        ),
+        if (landscape) DetailHold(child: foreground) else foreground,
       ],
     );
 
@@ -272,7 +278,7 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   side.left,
-                  landscape ? 24 : 16,
+                  detailRowGap(landscape: landscape),
                   side.right,
                   0,
                 ),
@@ -297,12 +303,7 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
   /// stays sharp, since it's the point of this style.
   Widget _buildBackdrop(AggregatedItem item) {
     final own = ownBackdropUrl(item);
-    final amount = widget.prefs
-        .get(UserPreferences.detailsBackgroundBlurAmount)
-        .toDouble()
-        .clamp(0.0, 25.0);
-    final dim = 0.6 + (amount / 25.0) * 0.4;
-    final showImage = widget.prefs.get(UserPreferences.detailsBackdropEnabled);
+    final dim = 0.6 + (detailBackdropAmount(widget.prefs) / 25.0) * 0.4;
     final base = AppColorScheme.background;
 
     return RepaintBoundary(
@@ -314,38 +315,29 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
             fit: StackFit.expand,
             children: [
               ColoredBox(color: base),
-              if (showImage && url != null && url.isNotEmpty)
-                FullscreenBackdropSwitcher(
-                  imageUrl: url,
-                  duration: const Duration(milliseconds: 350),
-                  alignment: Alignment.topCenter,
-                ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0, -0.3),
-                    radius: 1.1,
-                    colors: [
-                      base.withValues(alpha: 0),
-                      base.withValues(alpha: 0.45 * dim),
-                      base.withValues(alpha: 0.85 * dim),
-                    ],
-                    stops: const [0, 0.65, 1],
-                  ),
+              DetailBackdropImage(url: url, prefs: widget.prefs, fit: false),
+              BakedGradient(
+                gradient: RadialGradient(
+                  center: const Alignment(0, -0.3),
+                  radius: 1.1,
+                  colors: [
+                    base.withValues(alpha: 0),
+                    base.withValues(alpha: 0.45 * dim),
+                    base.withValues(alpha: 0.85 * dim),
+                  ],
+                  stops: const [0, 0.65, 1],
                 ),
               ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [
-                      base,
-                      base.withValues(alpha: 0.8 * dim + 0.2),
-                      base.withValues(alpha: 0),
-                    ],
-                    stops: const [0.06, 0.42, 0.7],
-                  ),
+              BakedGradient(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [
+                    base,
+                    base.withValues(alpha: 0.8 * dim + 0.2),
+                    base.withValues(alpha: 0),
+                  ],
+                  stops: const [0.06, 0.42, 0.7],
                 ),
               ),
             ],
@@ -368,7 +360,7 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
       color: muted,
       height: 1.5,
     );
-    final tagline = sections.shows(DetailSection.tagline) ? item.tagline : null;
+    final tagline = detailTagline(item, sections);
     final downloads = seerrItemDownloads(_vm);
 
     return Column(
@@ -383,6 +375,7 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
             item,
             widget.selectedMediaSourceId,
           ),
+          episodes: _vm.episodes,
           upcomingEpisode: _vm.upcomingEpisode,
           seerrStatus: seerrItemStatus(_vm),
           centered: true,
@@ -391,11 +384,13 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
           itemId: item.id,
           textAlign: TextAlign.center,
         ),
-        if (landscape && tagline != null && tagline.isNotEmpty) ...[
+        if (tagline != null) ...[
           const SizedBox(height: 12),
           Text(
             tagline,
             textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: textTheme.bodyLarge?.copyWith(
               color: muted,
               fontStyle: FontStyle.italic,
@@ -467,29 +462,30 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
     Size size,
   ) {
     final partOfShow = item.type == 'Episode' || item.type == 'Season';
-    final logoTag = sections.shows(DetailSection.logo)
-        ? item.logoImageTag ?? (partOfShow ? item.seriesLogoImageTag : null)
-        : null;
-    final logoId = logoTag == null
-        ? null
-        : (item.logoImageTag != null ? item.id : item.seriesId);
+    final logo = detailLogoRef(item, sections);
     final shadows = [
       Shadow(color: AppColors.black.withValues(alpha: 0.6), blurRadius: 24),
     ];
 
     final showName = partOfShow ? (item.seriesName ?? item.name) : item.name;
-    final Widget mark = logoTag != null && logoId != null && logoId.isNotEmpty
+    final origSubtitle = detailOriginalTitleLine(
+      widget.prefs,
+      item,
+      title: showName,
+      hasLogo: logo != null,
+    );
+    final Widget mark = logo != null
         ? LogoView(
             imageUrl: _vm.imageApi.getLogoImageUrl(
-              logoId,
+              logo.id,
               maxWidth: 800,
-              tag: logoTag,
+              tag: logo.tag,
             ),
             maxWidth: landscape ? 520 : 280,
             maxHeight: landscape ? math.min(150.0, size.height * 0.22) : 110,
           )
         : Text(
-            showName.toUpperCase(),
+            detailHeading(widget.prefs, item, title: showName).toUpperCase(),
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -503,7 +499,23 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
             ),
           );
 
-    if (!partOfShow) return mark;
+    if (!partOfShow) {
+      if (origSubtitle == null) return mark;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          mark,
+          const SizedBox(height: 8),
+          OriginalTitleSubtitle(
+            text: origSubtitle,
+            color: AppColorScheme.onBackground.withValues(alpha: 0.78),
+            fontSize: landscape ? 18 : 14,
+            textAlign: TextAlign.center,
+            shadows: shadows,
+          ),
+        ],
+      );
+    }
 
     final number = item.type == 'Episode' ? episodeNumber(item) : null;
     return Column(
@@ -554,6 +566,7 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
       actionsExpanded: widget.actionsExpanded,
       onActionsExpandedChanged: widget.onActionsExpandedChanged,
       omitTrackButtons: true,
+      omitDownloads: true,
       labelsUnderCircles: landscape,
     );
 
@@ -622,6 +635,10 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
           title: l10n.episodes,
         ),
       );
+    }
+
+    for (final row in collectionRows(l10n)) {
+      out.add(framed(row.node!, row.child));
     }
 
     final tracks = tracksSection(l10n);
@@ -724,6 +741,7 @@ class _PremiereSectionState extends State<_PremiereSection> {
     } else {
       fill = widget.filled ? on.withValues(alpha: 0.04) : Colors.transparent;
     }
+    final radius = AppRadius.circular(14);
 
     return Focus(
       focusNode: widget.wholeNode,
@@ -736,12 +754,13 @@ class _PremiereSectionState extends State<_PremiereSection> {
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        // A row runs on past the frame's edge, so it's cut off there.
+        // A row runs on past the frame's edge, so it's cut off there, and the
+        // border is drawn over it so the cut off card can't cover it.
         clipBehavior: Clip.antiAlias,
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: AppRadius.circular(14),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+        decoration: BoxDecoration(color: fill, borderRadius: radius),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: radius,
           border: Border.all(color: border, width: 2),
         ),
         child: Column(
@@ -750,7 +769,7 @@ class _PremiereSectionState extends State<_PremiereSection> {
           children: [
             if (widget.title != null) ...[
               Text(widget.title!, style: widget.titleStyle),
-              const SizedBox(height: 12),
+              const SizedBox(height: detailRowHeadingGap),
             ],
             widget.child,
           ],

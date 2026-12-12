@@ -6067,7 +6067,7 @@
     },
     "noRemoteDevices": "Nessun dispositivo di riproduzione remota disponibile.",
     "noRemoteDevicesIos": "Nessun dispositivo di riproduzione remota disponibile.\n\nSu iOS, i dispositivi AirPlay potrebbero non essere disponibili nel simulatore.",
-    "trackActionPlayNext": "Riproduci Dopo",
+    "trackActionPlayNext": "Riproduci Prossimo",
     "trackActionAddToQueue": "Aggiungi alla Coda",
     "trackActionAddToPlaylist": "Aggiungi alla Playlist",
     "trackActionCancelDownload": "Annulla Download",
@@ -6109,7 +6109,7 @@
     "addToPlaylist": "Aggiungi alla Playlist",
     "lyricsNotAvailable": "Nessun testo disponibile",
     "upNext": "Prossimo",
-    "playNext": "Riproduci Dopo",
+    "playNext": "Riproduci Prossimo",
     "stillWatchingContent": "La riproduzione è stata messa in pausa. Stai ancora guardando?",
     "stillWatchingStop": "Interrompi",
     "stillWatchingContinue": "Continua",
@@ -10519,7 +10519,7 @@
             }
         }
     },
-    "recommendationSystemJellyfin": "Suggerimenti Jellyfin",
+    "recommendationSystemJellyfin": "Suggerimenti del server",
     "@recommendationSystemJellyfin": {
         "description": "Recommendation system option: Jellyfin Recommends"
     },
@@ -13522,7 +13522,7 @@
     "sinceYouWatchedSource": "Origine Raccomandazioni",
     "sinceYouWatchedSourceDescription": "Scegli l'origine delle raccomandazioni (Suggerimenti Moonfin, algoritmo locale personalizzato; Suggerimenti Jellyfin, motore del server; oppure le metriche di similarità di TMDb. Nota: le raccomandazioni online richiedono l'integrazione con Seerr).",
     "sinceYouWatchedSourceLocal": "Suggerimenti Moonfin",
-    "sinceYouWatchedSourceServer": "Suggerimenti Jellyfin",
+    "sinceYouWatchedSourceServer": "Suggerimenti del server",
     "sinceYouWatchedSourceOnline": "Similarità TMDb",
     "sinceYouWatchedSourceType": "Tipo di Origine",
     "sinceYouWatchedSourceTypeDescription": "Scegli il tipo di elementi da raccomandare",
@@ -18426,5 +18426,381 @@
     "afterHoursPixelPurgeCardRemote": "Sinistra e Destra spostano la barra di scorrimento.",
     "@afterHoursPixelPurgeCardRemote": {
         "description": "Short remote controls of the Pixel Purge arcade game on its How to play card. The scrubber is the seek bar used as the paddle. Keep under about 90 characters, it shows as one line"
+    },
+    "settingsDecodingAndRenderingSection": "Decodifica e Rendering",
+    "@settingsDecodingAndRenderingSection": {
+        "description": "Section header on the Quality & Decoding settings screen"
+    },
+    "settingsAudioStreamSection": "Traccia Audio",
+    "@settingsAudioStreamSection": {
+        "description": "Section header on the Audio settings screen for the default audio track choices"
+    },
+    "settingsAudioOutputSection": "Uscita Audio",
+    "@settingsAudioOutputSection": {
+        "description": "Section header on the Audio settings screen for the passthrough mode"
+    },
+    "settingsPassthroughSettingsSection": "Impostazioni Passthrough",
+    "@settingsPassthroughSettingsSection": {
+        "description": "Section header on the Audio settings screen for the per-codec passthrough switches"
+    },
+    "settingsImdbListsSection": "Liste IMDb",
+    "@settingsImdbListsSection": {
+        "description": "Section header on the IMDb Lists settings screen over the IMDb row switches"
+    },
+    "settingsTmdbListsSection": "Liste TMDB",
+    "@settingsTmdbListsSection": {
+        "description": "Section header on the TMDB Lists settings screen over the TMDB row switches"
+    },
+    "settingsSeerrHomePageRowsSection": "Righe Seerr nella Home",
+    "@settingsSeerrHomePageRowsSection": {
+        "description": "Section header on the Seerr Lists settings screen for the Seerr rows shown on the home page"
+    },
+    "settingsSavedCustomHomeRowsSection": "Righe Personalizzate Salvate",
+    "@settingsSavedCustomHomeRowsSection": {
+        "description": "Section header on the Custom Rows settings screen over the rows the user already saved"
+    },
+    "settingsRewatchSection": "Da Rivedere",
+    "@settingsRewatchSection": {
+        "description": "Section header on the Home Sections settings screen for the Rewatch row"
+    },
+    "favoritesSwitchViewSection": "Cambia Vista",
+    "@favoritesSwitchViewSection": {
+        "description": "Section header in the Favorites display options for choosing between Home and Library view"
+    },
+    "settingsPreviewAudioRowsOffInHomeRows": "Album, Artisti e Playlist Audio sono tutti disattivati. Per mostrarne uno, vai in Righe, apri {group} sotto {disabled} e attivalo.",
+    "@settingsPreviewAudioRowsOffInHomeRows": {
+        "description": "Notice over the dimmed Settings live preview while an audio Row Options setting has focus, Display Audio Rows is on, and none of the audio sections is turned on in Settings > Appearance > Home Screen > Rows, so Home doesn't change. It says where on the Rows screen the turned-off audio rows are",
+        "placeholders": {
+            "group": {
+                "type": "String",
+                "example": "General"
+            },
+            "disabled": {
+                "type": "String",
+                "example": "Disabled"
+            }
+        }
+    },
+    "settingsPreviewAudioRowsOffInHomeRowsSwitchOff": "Per vedere Album, Artisti o Playlist Audio nella Home, attiva prima {setting}. Poi vai in Righe, apri {group} sotto {disabled} e attivane uno.",
+    "@settingsPreviewAudioRowsOffInHomeRowsSwitchOff": {
+        "description": "Notice over the dimmed Settings live preview while an audio Row Options setting has focus, Display Audio Rows is off, and none of the audio sections is turned on in Settings > Appearance > Home Screen > Rows. The Rows screen only lists the audio rows once the switch is on, so it gives the steps in that order",
+        "placeholders": {
+            "setting": {
+                "type": "String",
+                "example": "Display Audio Rows"
+            },
+            "group": {
+                "type": "String",
+                "example": "General"
+            },
+            "disabled": {
+                "type": "String",
+                "example": "Disabled"
+            }
+        }
+    },
+    "settingsPreviewCollectionsOffInHomeRows": "La riga Collezioni è disattivata. Per mostrarla, vai in Righe, apri {group} sotto {disabled} e attivala.",
+    "@settingsPreviewCollectionsOffInHomeRows": {
+        "description": "Notice over the dimmed Settings live preview while a Collections Row Options setting has focus, Display Collections Rows is on, and the Collections section is turned off in Settings > Appearance > Home Screen > Rows, so Home doesn't change. It says where on the Rows screen the turned-off row is",
+        "placeholders": {
+            "group": {
+                "type": "String",
+                "example": "Collections"
+            },
+            "disabled": {
+                "type": "String",
+                "example": "Disabled"
+            }
+        }
+    },
+    "settingsPreviewCollectionsOffInHomeRowsSwitchOff": "Per vedere la riga Collezioni nella Home, attiva prima {setting}. Poi vai in Righe, apri {group} sotto {disabled} e attivala.",
+    "@settingsPreviewCollectionsOffInHomeRowsSwitchOff": {
+        "description": "Notice over the dimmed Settings live preview while a Collections Row Options setting has focus, Display Collections Rows is off, and the Collections section is turned off in Settings > Appearance > Home Screen > Rows. The Rows screen only lists the Collections row once the switch is on, so it gives the steps in that order",
+        "placeholders": {
+            "setting": {
+                "type": "String",
+                "example": "Display Collections Rows"
+            },
+            "group": {
+                "type": "String",
+                "example": "Collections"
+            },
+            "disabled": {
+                "type": "String",
+                "example": "Disabled"
+            }
+        }
+    },
+    "settingsPreviewRowsOffInKidsMode": "La Modalità Bambini tiene queste righe fuori dalla Home, quindi queste impostazioni non la cambiano.",
+    "@settingsPreviewRowsOffInKidsMode": {
+        "description": "Notice over the dimmed Settings live preview while a Row Options setting has focus whose rows Kids Mode hides from Home, so Home doesn't change"
+    },
+    "settingsPreviewNeedsRowInRows": "Attiva una riga in Righe, sotto {disabled}",
+    "@settingsPreviewNeedsRowInRows": {
+        "description": "Status line under the Settings live preview, in place of 'Shows on the Home preview', for a Row Options setting whose rows are all turned off in Settings > Appearance > Home Screen > Rows while the setting's Display switch is on",
+        "placeholders": {
+            "disabled": {
+                "type": "String",
+                "example": "Disabled"
+            }
+        }
+    },
+    "settingsPreviewNeedsSwitchAndRow": "Attiva {setting}, poi attiva una riga in Righe",
+    "@settingsPreviewNeedsSwitchAndRow": {
+        "description": "Status line under the Settings live preview, in place of 'Shows on the Home preview', for a Row Options setting whose rows are all turned off in Settings > Appearance > Home Screen > Rows while the setting's Display switch is off. The Rows screen only lists those rows once the switch is on",
+        "placeholders": {
+            "setting": {
+                "type": "String",
+                "example": "Display Audio Rows"
+            }
+        }
+    },
+    "settingsPreviewKeptOffByKidsMode": "La Modalità Bambini la tiene fuori dalla Home",
+    "@settingsPreviewKeptOffByKidsMode": {
+        "description": "Status line under the Settings live preview, in place of 'Shows on the Home preview', for a Row Options setting whose rows Kids Mode hides from Home"
+    },
+    "settingsPreviewAudioRowsEmpty": "Non c'è musica da mostrare, quindi la Home non mostra queste righe.",
+    "@settingsPreviewAudioRowsEmpty": {
+        "description": "Note over the Settings live preview while an audio Row Options setting has focus and there are no albums, artists or audio playlists to show, so Home shows no audio rows"
+    },
+    "settingsPreviewRowsEmpty": "Non c'è niente da mostrare in queste righe, quindi la Home non le mostra.",
+    "@settingsPreviewRowsEmpty": {
+        "description": "Note over the Settings live preview while a Favorites, Genres, Playlists or Studios Row Options setting has focus and those rows have nothing to show, so Home leaves them out"
+    },
+    "settingsPreviewCollectionsEmpty": "Non ci sono collezioni da mostrare, quindi la Home non mostra questa riga.",
+    "@settingsPreviewCollectionsEmpty": {
+        "description": "Note over the Settings live preview while a Collections Row Options setting has focus and there are no collections to show, so Home shows no Collections row"
+    },
+    "settingsPreviewShowEpisodesNote": "Cambia solo le righe di una singola collezione aggiunta in Righe. La riga Collezioni resta uguale.",
+    "@settingsPreviewShowEpisodesNote": {
+        "description": "Note over the Settings live preview while the Show Individual Episodes setting in Row Options has focus, explaining that it doesn't change the Collections row the preview shows"
+    },
+    "seerrWaitingForImport": "Scaricato, in attesa di importazione",
+    "@seerrWaitingForImport": {
+        "description": "Label on the Seerr download bar when the download has finished and Radarr/Sonarr has not imported it into the library yet"
+    },
+    "seerrDownloadStalled": "Bloccato",
+    "@seerrDownloadStalled": {
+        "description": "Label on the Seerr download bar when the download is not making progress, for example a torrent with no seeders"
+    },
+    "seerrDownloadFailed": "Download non riuscito",
+    "@seerrDownloadFailed": {
+        "description": "Label on the Seerr download bar when the download client reports the download as failed"
+    },
+    "topNavbarStyleClassic": "Classico",
+    "@topNavbarStyleClassic": {
+        "description": "Top bar style: the standard centered pill of icon buttons"
+    },
+    "sidebarStyleClassic": "Classico",
+    "@sidebarStyleClassic": {
+        "description": "Sidebar style: the standard rail that grows into a labeled list"
+    },
+    "siloSectionTopRatedMovies": "Film Più Votati",
+    "@siloSectionTopRatedMovies": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionTopRatedTv": "Serie TV Più Votate",
+    "@siloSectionTopRatedTv": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "sharedKeep": "Mantieni",
+    "@sharedKeep": {
+        "description": "Button: do not cancel or delete the shared recording"
+    },
+    "mediaBarSortOrder": "Tipo di ordinamento",
+    "@mediaBarSortOrder": {
+        "description": "Setting for how selected media bar slides are ordered"
+    },
+    "mediaBarSortRandom": "Casuale",
+    "@mediaBarSortRandom": {
+        "description": "Media bar sort order option: display selected slides in random order"
+    },
+    "mediaBarSortDateAddedNewest": "Data di Aggiunta (Prima i Più Recenti)",
+    "@mediaBarSortDateAddedNewest": {
+        "description": "Media bar sort order option: newest added to library first"
+    },
+    "mediaBarSortDateAddedOldest": "Data di Aggiunta (Prima i Meno Recenti)",
+    "@mediaBarSortDateAddedOldest": {
+        "description": "Media bar sort order option: oldest added to library first"
+    },
+    "originalTitleModeOff": "Disattivati",
+    "@originalTitleModeOff": {
+        "description": "Option label to show only the localized title"
+    },
+    "goToAlbum": "Vai all'Album",
+    "@goToAlbum": {
+        "description": "Now Playing menu entry that opens the album of the playing track"
+    },
+    "goToArtist": "Vai all'Artista",
+    "@goToArtist": {
+        "description": "Now Playing menu entry that opens the artist of the playing track"
+    },
+    "recommendationSystemHybrid": "Ibrido",
+    "@recommendationSystemHybrid": {
+        "description": "Recommendation system option that puts the server's picks first and fills the rest from Moonfin Recommends"
+    },
+    "downloadQualityMedium": "Medio",
+    "@downloadQualityMedium": {
+        "description": "Download quality preset between High and Low, shown before its bitrate, like Medium • 2 Mbps"
+    },
+    "downloadQualityMobile": "Mobile",
+    "@downloadQualityMobile": {
+        "description": "Download quality preset with the smallest converted file, for phones, shown before its bitrate, like Mobile • 500 kbps"
+    },
+    "focusColorThemeDefault": "Predefinito del Tema",
+    "@focusColorThemeDefault": {
+        "description": "Focus border color option that uses the active theme's own focus color"
+    },
+    "themePreview": "Anteprima",
+    "@themePreview": {
+        "description": "Button that draws a theme on screen without saving it"
+    },
+    "themePreviewKeep": "Mantieni",
+    "@themePreviewKeep": {
+        "description": "Button in the theme preview bar that picks the theme being previewed"
+    },
+    "readerLayoutVertical": "Verticale",
+    "@readerLayoutVertical": {
+        "description": "Comic reader layout where pages run down one long strip you scroll, like a webtoon"
+    },
+    "readerRightToLeft": "Da destra a sinistra (manga)",
+    "@readerRightToLeft": {
+        "description": "Comic reader reading direction where pages turn right to left, as in manga"
+    },
+    "readerLeftToRight": "Da sinistra a destra",
+    "@readerLeftToRight": {
+        "description": "Comic reader reading direction where pages turn left to right"
+    },
+    "readerContents": "Contenuti",
+    "@readerContents": {
+        "description": "Book reader button and panel listing chapters, bookmarks and highlights"
+    },
+    "readerThemeOriginal": "Originale",
+    "@readerThemeOriginal": {
+        "description": "Book reader page color that follows the app light or dark theme"
+    },
+    "readerThemePaper": "Carta",
+    "@readerThemePaper": {
+        "description": "Book reader page color, a warm sepia like old paper"
+    },
+    "readerThemeQuiet": "Silenzioso",
+    "@readerThemeQuiet": {
+        "description": "Book reader page color, a soft dark gray"
+    },
+    "readerThemeCalm": "Calma",
+    "@readerThemeCalm": {
+        "description": "Book reader page color, a soft warm tone"
+    },
+    "readerThemeNight": "Notte",
+    "@readerThemeNight": {
+        "description": "Book reader page color, black with light text"
+    },
+    "readerFontSystem": "Sistema",
+    "@readerFontSystem": {
+        "description": "Book reader font choice that uses the device font"
+    },
+    "readerFontSerif": "Serif",
+    "@readerFontSerif": {
+        "description": "Book reader font choice for a serif typeface"
+    },
+    "readerFontSans": "Sans",
+    "@readerFontSans": {
+        "description": "Book reader font choice for a sans serif typeface"
+    },
+    "readerFontMono": "Mono",
+    "@readerFontMono": {
+        "description": "Book reader font choice for a monospaced typeface"
+    },
+    "readerJustify": "Giustificato",
+    "@readerJustify": {
+        "description": "Book reader toggle that lines up text on both the left and right edges"
+    },
+    "readerBold": "Grassetto",
+    "@readerBold": {
+        "description": "Book reader toggle that makes all text heavier"
+    },
+    "readerInvertColors": "Inverti colori",
+    "@readerInvertColors": {
+        "description": "Comic reader button that swaps the page colors, white for black"
+    },
+    "readerFontBook": "Libro",
+    "@readerFontBook": {
+        "description": "Book reader font choice that keeps the book's own fonts, line spacing and alignment"
+    },
+    "readerZoom": "Zoom",
+    "@readerZoom": {
+        "description": "Comic reader button on TV that zooms into the page, which the remote then moves around"
+    },
+    "homeRowOptions": "Opzioni",
+    "@homeRowOptions": {
+        "description": "Heading on one row's settings page above its Details and Image Type settings"
+    },
+    "marqueePerson": "Persona",
+    "@marqueePerson": {
+        "description": "First tab label on a person's Marquee details page"
+    },
+    "marqueeArtist": "Artista",
+    "@marqueeArtist": {
+        "description": "Tab label on the Marquee details page: on an artist's page the artist's own tab, on an album's page the tab with the other albums of its artist"
+    },
+    "shufflePickAllLibraries": "Tutte le librerie",
+    "@shufflePickAllLibraries": {
+        "description": "Help me pick shuffle: answer that searches every library"
+    },
+    "seriesStatusUnreleased": "Non Ancora Uscito",
+    "@seriesStatusUnreleased": {
+        "description": "Series status badge for a series that hasn't started airing"
+    },
+    "appIconClassic": "Classico",
+    "@appIconClassic": {
+        "description": "Name of the default app icon, the logo on black"
+    },
+    "appIconAurora": "Aurora",
+    "@appIconAurora": {
+        "description": "Name of an app icon with a white logo on a purple to blue gradient, named after the northern lights"
+    },
+    "notificationsTitle": "Notifiche",
+    "@notificationsTitle": {
+        "description": "Title of the notification settings screen and of the entries that open it"
+    },
+    "notificationsLibrarySection": "Libreria",
+    "@notificationsLibrarySection": {
+        "description": "Section header for new media and recording notifications"
+    },
+    "notificationsNewEpisodes": "Nuovi Episodi",
+    "@notificationsNewEpisodes": {
+        "description": "Title of the choice between notifying about every show or only shows the user watches"
+    },
+    "notificationsRecordings": "Registrazioni",
+    "@notificationsRecordings": {
+        "description": "Title of the toggle for Live TV recording notifications"
+    },
+    "notificationsOtherSection": "Altro",
+    "@notificationsOtherSection": {
+        "description": "Section header for watch party alerts and other notifications"
+    },
+    "quietHoursStart": "Inizierà",
+    "@quietHoursStart": {
+        "description": "Label for the quiet hours start time"
+    },
+    "notificationChannelGeneral": "Generale",
+    "@notificationChannelGeneral": {
+        "description": "Android notification channel for test and other server notifications"
+    },
+    "notificationChannelIssues": "Segnalazioni",
+    "@notificationChannelIssues": {
+        "description": "Android notification channel for media issue reports"
+    },
+    "notificationChannelRecordings": "Registrazioni",
+    "@notificationChannelRecordings": {
+        "description": "Android notification channel for Live TV recordings"
+    },
+    "mediaBarOverlayColor": "Colore Overlay",
+    "@mediaBarOverlayColor": {
+        "description": "Media bar setting for the color the bar tints its info card and wash with"
+    },
+    "mediaBarOverlayOpacity": "Opacità Overlay",
+    "@mediaBarOverlayOpacity": {
+        "description": "Media bar setting for how strong the overlay color is"
     }
 }

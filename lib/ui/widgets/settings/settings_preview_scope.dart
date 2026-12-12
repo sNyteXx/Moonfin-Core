@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:jellyfin_preference/jellyfin_preference.dart';
@@ -42,8 +44,16 @@ class SettingsPreviewController extends ChangeNotifier {
       ? GetIt.instance<UserPreferences>()
       : null;
 
+  /// How long focus has to rest before quick moves redraw the preview. Longer
+  /// than the gap between quick presses on a remote.
+  static const focusRest = Duration(milliseconds: 250);
+
+  Timer? _focusTimer;
+
   @override
   void dispose() {
+    _focusTimer?.cancel();
+    _focused.dispose();
     _prefs?.removeListener(notifyListeners);
     super.dispose();
   }
@@ -53,6 +63,8 @@ class SettingsPreviewController extends ChangeNotifier {
     'pref_use_24_hour_clock': SettingsPreviewScene.home,
     'pref_navbar_position': SettingsPreviewScene.home,
     'pref_bottom_navbar_style': SettingsPreviewScene.home,
+    'pref_top_navbar_style': SettingsPreviewScene.home,
+    'pref_sidebar_style': SettingsPreviewScene.home,
     'pref_navbar_always_expanded': SettingsPreviewScene.home,
     'pref_show_shuffle_button': SettingsPreviewScene.home,
     'pref_show_genres_button': SettingsPreviewScene.home,
@@ -125,20 +137,34 @@ class SettingsPreviewController extends ChangeNotifier {
     'pref_classic_home_rows_padding': SettingsPreviewScene.home,
     'pref_modern_home_rows_padding': SettingsPreviewScene.home,
     'pref_home_row_info_overlay': SettingsPreviewScene.home,
+    'pref_theme_screen_layouts': SettingsPreviewScene.details,
     'pref_detail_screen_style': SettingsPreviewScene.details,
     'pref_personal_rating_style': SettingsPreviewScene.details,
+    'pref_personal_rating_intervals': SettingsPreviewScene.details,
     'pref_hide_details_media_description': SettingsPreviewScene.details,
+    'pref_hide_details_media_description_movie': SettingsPreviewScene.details,
+    'pref_hide_details_media_description_show': SettingsPreviewScene.details,
+    'pref_hide_details_media_description_season': SettingsPreviewScene.details,
+    'pref_hide_details_media_description_episode': SettingsPreviewScene.details,
+    'pref_hide_details_media_description_box_set': SettingsPreviewScene.details,
     'pref_show_details_backdrop': SettingsPreviewScene.details,
     'pref_details_backdrop_size': SettingsPreviewScene.details,
     'detailsBackgroundBlurAmount': SettingsPreviewScene.details,
     'pref_detail_show_technical_details': SettingsPreviewScene.details,
+    'pref_detail_show_full_date': SettingsPreviewScene.details,
     'pref_detail_expanded_tabs': SettingsPreviewScene.details,
     'detailMetadataOrderTv': SettingsPreviewScene.details,
     'detailMetadataOrderMobile': SettingsPreviewScene.details,
     'detailMetadataOrderDesktop': SettingsPreviewScene.details,
+    'hiddenDetailMetadataTv': SettingsPreviewScene.details,
+    'hiddenDetailMetadataMobile': SettingsPreviewScene.details,
+    'hiddenDetailMetadataDesktop': SettingsPreviewScene.details,
     'detailButtonOrderTv': SettingsPreviewScene.details,
     'detailButtonOrderMobile': SettingsPreviewScene.details,
     'detailButtonOrderDesktop': SettingsPreviewScene.details,
+    'hiddenDetailButtonsTv': SettingsPreviewScene.details,
+    'hiddenDetailButtonsMobile': SettingsPreviewScene.details,
+    'hiddenDetailButtonsDesktop': SettingsPreviewScene.details,
     'detailButtonsMaxVisible': SettingsPreviewScene.details,
     'enableAdditionalRatings': SettingsPreviewScene.details,
     'enabledRatings': SettingsPreviewScene.details,
@@ -229,27 +255,32 @@ class SettingsPreviewController extends ChangeNotifier {
     'pref_library_card_titles': SettingsPreviewScene.library,
     'pref_use_detailed_sub_headings': SettingsPreviewScene.library,
     'pref_hide_backdrops_in_libraries': SettingsPreviewScene.library,
+    'pref_hide_library_watch_progress': SettingsPreviewScene.library,
+    'pref_hide_library_unwatched_count': SettingsPreviewScene.library,
     'pref_music_library_style': SettingsPreviewScene.library,
     'pref_book_library_style': SettingsPreviewScene.library,
   };
 
-  /// The screensaver comes on over Home, and each row's image type shows on
-  /// Home, so all of those settings show there.
+  /// The screensaver comes on over Home, and each row's type, details and
+  /// image type show on Home, so all of those settings show there.
   static SettingsPreviewScene? sceneForKey(String? key) => key == null
       ? null
-      : key.startsWith('pref_screensaver_') ||
-            key.startsWith('homeRowImageType_')
+      : key.startsWith('pref_screensaver_') || key.startsWith('homeRows:')
       ? SettingsPreviewScene.home
       : _sceneByKey[key];
 
-  SettingsPreviewEntry? _focused;
+  final _focused = ValueNotifier<SettingsPreviewEntry?>(null);
   List<String>? _focusedPath;
   final Map<String, Object?> _trying = {};
   final Map<String, int> _tryingIndex = {};
   SettingsPreviewScene _scene = SettingsPreviewScene.home;
   SettingsPreviewScene? _manualScene;
 
-  SettingsPreviewEntry? get focused => _focused;
+  SettingsPreviewEntry? get focused => _focused.value;
+
+  /// Changes on every move, so the inspector keeps up with focus while the
+  /// preview waits for it to rest.
+  Listenable get focusedListenable => _focused;
 
   /// Where the focused setting lives, from its category down to the section
   /// it sits in. Null for an entry that isn't a setting, such as a category.
@@ -265,12 +296,21 @@ class SettingsPreviewController extends ChangeNotifier {
   int? tryingIndex(String key) => _tryingIndex[key];
 
   void focus(SettingsPreviewEntry entry, {List<String>? path}) {
-    _focused = entry;
     _focusedPath = path;
     _manualScene = null;
     final scene = sceneForKey(entry.prefKey);
     if (scene != null) _scene = scene;
-    notifyListeners();
+    _focused.value = entry;
+    // Redrawing the preview can take longer than a frame, which makes the list
+    // stutter when every quick press does it. The first move redraws at once,
+    // and any that follow closely wait until focus rests.
+    final moving = _focusTimer != null;
+    _focusTimer?.cancel();
+    _focusTimer = Timer(focusRest, () {
+      _focusTimer = null;
+      if (moving) notifyListeners();
+    });
+    if (!moving) notifyListeners();
   }
 
   /// The option a picker has in focus, drawn in the preview before it's saved.

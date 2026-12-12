@@ -10,19 +10,19 @@ import 'seerr_error.dart';
 import 'seerr_http_client.dart';
 import 'seerr_models.dart';
 
-/// Moonfin's request screens on Silo, through Silo's own requests feature
-/// (`/api/v2/requests`) instead of a Seerr server.
+/// Moonfin's request screens on Silo, through Silo's own requests and issues
+/// features (`/api/v2/requests`, `/api/v2/issues`) instead of a Seerr server.
 ///
 /// The screens are written against Seerr's API, so every answer here is
 /// Silo's reply rewritten into the JSON Seerr would have sent. What Silo has
-/// no counterpart for (issues, people, collections, quotas, Radarr and Sonarr
-/// server choices) answers empty, and those parts of the screens stay
+/// no counterpart for (people, collections, quotas, Radarr and Sonarr server
+/// choices) answers empty, and those parts of the screens stay
 /// hidden or show their empty state. The Discover rows an admin adds on
 /// Silo come through as sliders.
 ///
-/// Seerr's ids are integers. Silo's request ids are 64-bit numbers sent as
-/// text, which a web build can't hold exactly, and its genres and cast have
-/// names but no ids. So ids handed to the screens are looked up in tables
+/// Seerr's ids are integers. Silo's request and issue ids are 64-bit numbers
+/// sent as text, which a web build can't hold exactly, and its genres and
+/// cast have names but no ids. So ids handed to the screens are looked up in tables
 /// that map them back to what Silo sent.
 class SiloSeerrHttpClient extends SeerrHttpClient {
   SiloSeerrHttpClient(this._silo)
@@ -46,6 +46,9 @@ class SiloSeerrHttpClient extends SeerrHttpClient {
 
   bool? _admin;
   int? _userId;
+
+  /// Older Silo servers leave this out of the request status.
+  bool _removeFailedSupported = false;
 
   final Random _random = Random();
 
@@ -141,6 +144,16 @@ class SiloSeerrHttpClient extends SeerrHttpClient {
 
   int get _me => _userId ?? 0;
 
+  /// Silo removes a request only when it failed with nothing delivered. It also
+  /// needs the owner or an admin, and these lists only hold the viewer's own
+  /// requests unless they're an admin.
+  bool _removable(Map r) {
+    if (!_removeFailedSupported || r['outcome'] != 'failed') return false;
+    final targets = r['targets'];
+    return !(targets is List &&
+        targets.any((t) => t is Map && t['status'] == 'completed'));
+  }
+
   // Silo's requests name their requester by account id only.
   String? _myName;
   final Map<int, String> _accountNames = {};
@@ -197,6 +210,7 @@ class SiloSeerrHttpClient extends SeerrHttpClient {
   @override
   Future<MoonfinStatusResponse> getMoonfinStatus() async {
     final status = await _get('/requests/status');
+    _removeFailedSupported = status['remove_failed_supported'] == true;
     final enabled = status['requests_enabled'] == true;
     final allowed = status['allowed'] != false;
     final user = enabled ? await getCurrentUser() : null;
@@ -238,6 +252,16 @@ class SiloSeerrHttpClient extends SeerrHttpClient {
         SeerrPermission.requestTv;
     if (admin) {
       permissions |= SeerrPermission.manageRequests | SeerrPermission.requestView;
+      // Shows the admin queue's open count. Silo's issue lists only hold
+      // what the viewer may act on, so the actions come with each issue
+      // instead of from managing issues, which would also offer Seerr's own
+      // report button.
+      final issues = await _issuesStatus().catchError(
+        (Object _) => SiloIssueStatus.off,
+      );
+      if (issues.state == 'available') {
+        permissions |= SeerrPermission.viewIssues;
+      }
     }
     return {
       'id': _me,
@@ -285,14 +309,19 @@ class SiloSeerrHttpClient extends SeerrHttpClient {
     };
   }
 
+  /// A fulfilled request counts only while the title is still there: a
+  /// partly available one stays partial, and one whose files are gone
+  /// (`missing`) can be requested again.
   static int _mediaStatusOf(Object? availability, String? state) {
     if (availability == 'available') return _mediaAvailable;
     return switch (state) {
       'pending' => _mediaPending,
       'approved' || 'processing' => _mediaProcessing,
       'partially_available' => _mediaPartial,
+      'available' when availability == 'partial' => _mediaPartial,
+      'available' when availability == 'missing' => _mediaUnknown,
       'available' => _mediaAvailable,
-      _ => _mediaUnknown,
+      _ => availability == 'partial' ? _mediaPartial : _mediaUnknown,
     };
   }
 
@@ -423,8 +452,13 @@ class SiloSeerrHttpClient extends SeerrHttpClient {
   Future<Map<String, dynamic>> getUpcomingTv({int page = 1}) =>
       _section('on_air_series', page);
 
-  /// Titles already in the library are left out: search lists them under
-  /// the library's own results, and opening one here led back there anyway.
+  /// Silo's web app asks nothing for a single character.
+  @override
+  int get minSearchQueryLength => 2;
+
+  /// Titles fully in the library are left out, as Silo's web app does:
+  /// search lists them under the library's own results. A partly available
+  /// series stays, so its missing seasons can be requested.
   @override
   Future<Map<String, dynamic>> search(
     String query, {
@@ -443,7 +477,10 @@ class SiloSeerrHttpClient extends SeerrHttpClient {
       if (results is List)
         'results': [
           for (final r in results.whereType<Map>())
-            if (r['library_content_id'] == null) r,
+            if (r['availability'] == null
+                ? r['library_content_id'] == null
+                : r['availability'] != 'available')
+              r,
         ],
     });
   }
@@ -647,7 +684,10 @@ class SiloSeerrHttpClient extends SeerrHttpClient {
   Future<List<dynamic>> getLanguages() async => const [];
 
   @override
-  Future<Map<String, dynamic>> getRecentlyAdded({int take = 20}) async =>
+  Future<Map<String, dynamic>> getRecentlyAdded({
+    int take = 20,
+    int skip = 0,
+  }) async =>
       const {'results': <Object>[]};
 
   // Title detail.
@@ -663,7 +703,7 @@ class SiloSeerrHttpClient extends SeerrHttpClient {
       'cast': [
         for (final c in cast.whereType<Map>())
           {
-            'id': _nameId('${c['name']}'),
+            'id': _personId('${c['name'] ?? ''}', c['profile_path']),
             'name': '${c['name'] ?? ''}',
             'character': c['character'],
             'profilePath': c['profile_path'],
@@ -673,19 +713,147 @@ class SiloSeerrHttpClient extends SeerrHttpClient {
       'crew': [
         if (director is String && director.isNotEmpty)
           {
-            'id': _nameId(director),
+            'id': _personId(director),
             'name': director,
             'job': 'Director',
             'department': 'Directing',
           },
         for (final name in creators.whereType<String>())
           {
-            'id': _nameId(name),
+            'id': _personId(name),
             'name': name,
             'job': 'Creator',
             'department': 'Writing',
           },
       ],
+    };
+  }
+
+  // People. Silo's request cast has no person ids, so a cast member is known
+  // by name. The person Silo's library has by that exact name gives the
+  // biography and the titles; anyone else shows with their name and photo.
+
+  final Map<int, ({String name, String? profilePath})> _people = {};
+  final Map<String, Future<String?>> _libraryPeople = {};
+
+  int _personId(String name, [Object? profilePath]) {
+    final id = _nameId(name);
+    _people[id] = (
+      name: name,
+      profilePath: profilePath is String
+          ? profilePath
+          : _people[id]?.profilePath,
+    );
+    return id;
+  }
+
+  /// The library person for a cast member's [personId], or null. Only a find
+  /// is remembered, so a search that was down or a person added since is
+  /// asked about again.
+  Future<String?> _libraryIdFor(int personId) {
+    final name = _people[personId]?.name ?? '';
+    if (name.isEmpty) return Future.value();
+    final key = name.toLowerCase();
+    return _libraryPeople[key] ??= () async {
+      String? found;
+      try {
+        final page = await _silo.itemsApi.getPersons(
+          searchTerm: name,
+          limit: 10,
+        );
+        final items = page['Items'] is List ? page['Items'] as List : [];
+        for (final person in items.whereType<Map>()) {
+          if ('${person['Name'] ?? ''}'.toLowerCase() == key) {
+            found = person['Id'] as String?;
+            break;
+          }
+        }
+      } catch (_) {}
+      if (found == null) _libraryPeople.remove(key);
+      return found;
+    }();
+  }
+
+  static String? _dateOnly(Object? date) =>
+      date is String && date.length >= 10 ? date.substring(0, 10) : null;
+
+  @override
+  Future<Map<String, dynamic>> getPersonDetails(int personId) async {
+    final known = _people[personId];
+    final details = <String, dynamic>{
+      'id': personId,
+      'name': known?.name ?? '',
+      'profilePath': known?.profilePath,
+    };
+    final libraryId = await _libraryIdFor(personId);
+    if (libraryId == null) return details;
+    final Map<String, dynamic> person;
+    try {
+      person = await _silo.itemsApi.getPerson(libraryId);
+    } catch (_) {
+      return details;
+    }
+    final places = person['ProductionLocations'];
+    return {
+      ...details,
+      'biography': person['Overview'],
+      'birthday': _dateOnly(person['PremiereDate']),
+      'deathday': _dateOnly(person['EndDate']),
+      'placeOfBirth': places is List && places.isNotEmpty ? places.first : null,
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> getPersonCombinedCredits(int personId) async {
+    const none = {'cast': <Object>[], 'crew': <Object>[]};
+    final libraryId = await _libraryIdFor(personId);
+    if (libraryId == null) return none;
+    final Map<String, dynamic> page;
+    try {
+      page = await _silo.itemsApi.getItems(
+        personIds: [libraryId],
+        includeItemTypes: const ['Movie', 'Series'],
+        recursive: true,
+        limit: 100,
+      );
+    } catch (_) {
+      return none;
+    }
+    final items = page['Items'] is List ? page['Items'] as List : [];
+    return {
+      'cast': [
+        for (final item in items.whereType<Map>()) ?_libraryCredit(item),
+      ],
+      'crew': <Object>[],
+    };
+  }
+
+  /// A library title as a Seerr credit, keyed by its TMDB id so it opens the
+  /// same request page. Its poster is the library's own.
+  Map<String, dynamic>? _libraryCredit(Map item) {
+    final providers = item['ProviderIds'];
+    final tmdb = int.tryParse(
+      providers is Map ? '${providers['Tmdb'] ?? ''}' : '',
+    );
+    final id = item['Id'];
+    if (tmdb == null || id is! String) return null;
+    final series = item['Type'] == 'Series';
+    final day = _dateOnly(item['PremiereDate']);
+    final poster = _silo.imageApi.getPrimaryImageUrl(id, maxWidth: 300);
+    return {
+      'id': tmdb,
+      'mediaType': series ? 'tv' : 'movie',
+      if (series) 'name': item['Name'] else 'title': item['Name'],
+      if (series) 'firstAirDate': day else 'releaseDate': day,
+      'overview': item['Overview'],
+      if (poster.isNotEmpty) 'posterPath': poster,
+      'mediaInfo': {
+        'id': tmdb,
+        'tmdbId': tmdb,
+        'status': _mediaStatusOf('available', null),
+        'jellyfinMediaId': id,
+        'requests': <Object>[],
+      },
     };
   }
 
@@ -805,6 +973,7 @@ class SiloSeerrHttpClient extends SeerrHttpClient {
       'updatedAt': updatedAt,
       'type': type,
       'is4k': false,
+      'canRemove': _removable(r),
       'media': {
         'id': r['tmdb_id'],
         'mediaType': type,
@@ -866,6 +1035,14 @@ class SiloSeerrHttpClient extends SeerrHttpClient {
     Map<String, dynamic> query,
     int count,
     bool Function(Map<String, dynamic>) keep,
+  ) => _readPages(path, query, count, _request, keep);
+
+  Future<(List<Map<String, dynamic>>, bool)> _readPages(
+    String path,
+    Map<String, dynamic> query,
+    int count,
+    Map<String, dynamic> Function(Map) map,
+    bool Function(Map<String, dynamic>) keep,
   ) async {
     final out = <Map<String, dynamic>>[];
     String? cursor;
@@ -874,7 +1051,7 @@ class SiloSeerrHttpClient extends SeerrHttpClient {
       final body = await _get(path, {...query, 'limit': 50, 'cursor': ?cursor});
       final items = body['items'] is List ? body['items'] as List : [];
       for (final r in items.whereType<Map>()) {
-        final mapped = _request(r);
+        final mapped = map(r);
         if (keep(mapped)) out.add(mapped);
       }
       final page = body['page'];
@@ -988,6 +1165,17 @@ class SiloSeerrHttpClient extends SeerrHttpClient {
     await _mutate(() => _dio.post<dynamic>('$_api/requests/$id/cancel', data: {}));
   }
 
+  /// A 404 means the request is already gone, which is what was asked for.
+  @override
+  Future<void> removeFailedRequest(int requestId) async {
+    final id = Uri.encodeComponent(_requestId(requestId));
+    try {
+      await _mutate(() => _dio.delete<dynamic>('$_api/requests/$id'));
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 404) rethrow;
+    }
+  }
+
   Future<void> _adminAction(int requestId, String action) async {
     final id = Uri.encodeComponent(_requestId(requestId));
     await _mutate(
@@ -1003,6 +1191,337 @@ class SiloSeerrHttpClient extends SeerrHttpClient {
 
   @override
   Future<void> retryRequest(int requestId) => _adminAction(requestId, 'retry');
+
+  // Issues. A user sees their own reports (`/issues`) and an admin the queue
+  // (`/admin/issues`), where an issue gathers everyone's reports of the same
+  // problem, as requests split between `/requests/mine` and the admin's.
+
+  SiloIssueStatus? _issueStatus;
+
+  /// The admin queue's validators by issue, for the changes Silo guards with
+  /// `If-Match`.
+  final Map<int, String> _issueEtags = {};
+
+  /// Reports whose thread, as last read, says comments also go to the issue
+  /// tracker. List reads leave it alone, so a comment only says the notice
+  /// was shown when the open thread showed it.
+  final Set<int> _trackerShared = {};
+
+  /// Whether this viewer can see issues: their own reports, or an admin's
+  /// queue. Silo keeps issues apart from requests, so they may be on while
+  /// requests are off.
+  Future<bool> issuesUsable() async {
+    final status = await _issuesStatus(refresh: true);
+    return status.state == 'available' && status.allowed;
+  }
+
+  /// Read again with each first page, so issues turned off or on show on the
+  /// next visit. A failed read throws, so the list shows its error and not
+  /// an empty list.
+  Future<SiloIssueStatus> _issuesStatus({bool refresh = false}) async {
+    final known = _issueStatus;
+    if (known != null && !refresh) return known;
+    return _issueStatus = await _silo.issuesApi.status();
+  }
+
+  static int _issueTypeOf(Object? category) => switch (category) {
+    'video' => SeerrIssue.typeVideo,
+    'audio' => SeerrIssue.typeAudio,
+    'subtitles' => SeerrIssue.typeSubtitles,
+    _ => SeerrIssue.typeOther,
+  };
+
+  static int? _positive(Object? n) => n is num && n > 0 ? n.toInt() : null;
+
+  Map<String, Object?> get _meAsAuthor => {'id': _me, 'displayName': ?_myName};
+
+  /// Null without a name (a tracker or the server), which the thread words
+  /// in the viewer's language.
+  Map<String, Object?>? _author(String? name) => name == null || name.isEmpty
+      ? null
+      : {'id': _nameId(name), 'displayName': name};
+
+  /// A timeline entry as a Seerr comment, or null for one with nothing to
+  /// read (a status change without a note).
+  Map<String, Object?>? _activityComment(Map a) {
+    final body = a['body']?.toString() ?? '';
+    if (body.isEmpty) return null;
+    final name = a['author_name']?.toString();
+    return {
+      'user': a['author'] == 'you' ? _meAsAuthor : _author(name),
+      'message': body,
+      'createdAt': a['created_at'],
+    };
+  }
+
+  /// A report (the user's view) or an admin issue ([queue]) as Seerr's issue.
+  /// The first comment is the description, as on Seerr. An admin issue's
+  /// detail brings every reporter's words, in time order with the timeline.
+  /// [thread] marks a single issue's answer, which the open thread shows.
+  Map<String, dynamic> _issue(
+    Map r, {
+    required bool queue,
+    bool thread = false,
+  }) {
+    final id = _intId('${r['id']}');
+    final etag = r['etag'];
+    if (queue && etag is String && etag.isNotEmpty) _issueEtags[id] = etag;
+    final shared = !queue && r['comments_shared_with_tracker'] == true;
+    if (thread) {
+      if (shared) {
+        _trackerShared.add(id);
+      } else {
+        _trackerShared.remove(id);
+      }
+    }
+
+    final target = r['target'] is Map ? r['target'] as Map : const {};
+    final kind = target['kind'];
+    final type = kind == 'movie' ? 'movie' : 'tv';
+    final contentId = target['content_id']?.toString();
+    // A season or episode shows its series' poster, which fits the card.
+    final posterId = kind == 'season' || kind == 'episode'
+        ? (target['series_id'] ?? contentId)?.toString()
+        : contentId;
+    final poster = posterId == null || posterId.isEmpty
+        ? ''
+        : _silo.imageApi.getPrimaryImageUrl(posterId, maxWidth: 300);
+    final title = target['title']?.toString();
+    final activity = r['activity'] is List
+        ? (r['activity'] as List).whereType<Map>()
+        : const <Map>[];
+
+    final reports = r['reports'] is List
+        ? (r['reports'] as List).whereType<Map>().toList()
+        : const <Map>[];
+    final first = reports.firstOrNull;
+    final List<Map<String, Object?>> comments;
+    if (queue) {
+      comments = [
+        for (final report in reports)
+          if ('${report['description'] ?? ''}'.isNotEmpty)
+            {
+              'user': _author(report['reporter_name']?.toString()),
+              'message': report['description'],
+              'createdAt': report['created_at'],
+            },
+        for (final a in activity) ?_activityComment(a),
+      ]..sort(
+          (a, b) =>
+              '${a['createdAt'] ?? ''}'.compareTo('${b['createdAt'] ?? ''}'),
+        );
+    } else {
+      final description = r['description']?.toString() ?? '';
+      comments = [
+        if (description.isNotEmpty)
+          {
+            'user': _meAsAuthor,
+            'message': description,
+            'createdAt': r['created_at'],
+          },
+        for (final a in activity) ?_activityComment(a),
+      ];
+    }
+
+    final status = r['status'];
+    return {
+      'id': id,
+      'issueType': _issueTypeOf(r['category']),
+      'category': r['category'],
+      'status': status == 'open'
+          ? SeerrIssue.statusOpen
+          : SeerrIssue.statusResolved,
+      'dismissed': status == 'dismissed',
+      'problemSeason': _positive(target['season_number']) ?? 0,
+      'problemEpisode': _positive(target['episode_number']) ?? 0,
+      'media': {
+        'id': 0,
+        'mediaType': type,
+        if (type == 'tv') 'name': ?title else 'title': ?title,
+        if (poster.isNotEmpty) 'posterPath': poster,
+      },
+      'createdBy': !queue
+          ? _meAsAuthor
+          : first == null
+          ? null
+          : {
+              'id': int.tryParse('${first['user_id'] ?? ''}') ?? 0,
+              'displayName': ?first['reporter_name']?.toString(),
+            },
+      'comments': [
+        for (final (i, c) in comments.indexed) {'id': i + 1, ...c},
+      ],
+      'createdAt': r['created_at'],
+      'updatedAt': r['updated_at'],
+      'siloScope': queue ? 'issue' : 'report',
+      'reportCount': _positive(r['report_count']) ?? 0,
+      'commentsClosed': !queue && _issueStatus?.commentsSupported != true,
+      'commentsSharedWithTracker': shared,
+    };
+  }
+
+  Future<String> _issuePath(int issueId) async {
+    final id = Uri.encodeComponent(_requestId(issueId));
+    return await _isAdmin() ? '/admin/issues/$id' : '/issues/$id';
+  }
+
+  /// Seerr's open, resolved and all lists. Resolved holds dismissed issues
+  /// too, as Seerr has only the two states.
+  @override
+  Future<Map<String, dynamic>> getIssues({
+    String? filter,
+    String? sort,
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    final status = await _issuesStatus(refresh: offset == 0);
+    final admin = await _isAdmin();
+    var issues = const <Map<String, dynamic>>[];
+    var more = false;
+    if (status.state == 'available' && (admin || status.allowed)) {
+      try {
+        (issues, more) = await _readPages(
+          admin ? '/admin/issues' : '/issues',
+          {if (filter == 'open') 'status': 'open'},
+          offset + limit,
+          (r) => _issue(r, queue: admin),
+          (i) => filter != 'resolved' || i['status'] != SeerrIssue.statusOpen,
+        );
+      } on DioException catch (e) {
+        // Turned off since the status was read.
+        if (e.response?.statusCode != 409) rethrow;
+        _issueStatus = SiloIssueStatus.off;
+      }
+    }
+    final known = issues.length + (more ? 1 : 0);
+    return {
+      'pageInfo': {
+        'pages': limit <= 0 ? 1 : (known + limit - 1) ~/ limit,
+        'pageSize': limit,
+        'results': known,
+        'page': _pageOf(limit, offset),
+      },
+      'results': issues.skip(offset).take(limit).toList(),
+    };
+  }
+
+  /// The admin queue's counts, for the Open chip.
+  @override
+  Future<Map<String, dynamic>> getIssueCount() async {
+    if (!await _isAdmin()) return const {};
+    final counts = await _get('/admin/issues/counts');
+    final open = _intOf(counts['open']) ?? 0;
+    final closed =
+        (_intOf(counts['resolved']) ?? 0) + (_intOf(counts['dismissed']) ?? 0);
+    return {'total': open + closed, 'open': open, 'closed': closed};
+  }
+
+  @override
+  Future<Map<String, dynamic>> getIssue(int issueId) async {
+    final path = await _issuePath(issueId);
+    final admin = await _isAdmin();
+    // Whether reporters may comment.
+    if (!admin) await _issuesStatus();
+    return _issue(await _get(path), queue: admin, thread: true);
+  }
+
+  /// An admin's reply goes to every reporter.
+  @override
+  Future<Map<String, dynamic>> commentOnIssue(
+    int issueId,
+    String message,
+  ) async {
+    final admin = await _isAdmin();
+    final path = await _issuePath(issueId);
+    await _dio.post<dynamic>(
+      '$_api$path/${admin ? 'replies' : 'comments'}',
+      data: {
+        'body': message,
+        // The thread shows the tracker notice whenever this is set. Silo
+        // before #5828 refuses the field, and false is its default.
+        if (!admin && _trackerShared.contains(issueId))
+          'tracker_disclosure_shown': true,
+      },
+    );
+    return getIssue(issueId);
+  }
+
+  /// [status] is Seerr's `resolved` or `open`. A user's resolve is Silo's
+  /// "fixed for me", which only leaves the admins a note when others
+  /// reported the same problem. An admin's change Silo refuses as stale is
+  /// sent once more after a fresh read (see [_guarded]).
+  @override
+  Future<Map<String, dynamic>> setIssueStatus(int issueId, String status) async {
+    final path = await _issuePath(issueId);
+    if (!await _isAdmin()) {
+      final action = status == 'open' ? 'reopen' : 'resolve';
+      final response = await _dio.post<dynamic>('$_api$path/$action', data: {});
+      final data = response.data;
+      return data is Map
+          ? _issue(data, queue: false, thread: true)
+          : getIssue(issueId);
+    }
+    try {
+      await _guarded(
+        issueId,
+        (options) => _dio.patch<dynamic>(
+          '$_api$path',
+          data: {'status': status == 'open' ? 'open' : 'resolved'},
+          options: options,
+        ),
+      );
+    } on DioException catch (e) {
+      // Silo refuses a change the issue already has, like one another admin
+      // made after this admin's list loaded. That's done, not a failure.
+      if (e.response?.statusCode != 409) rethrow;
+      final now = await getIssue(issueId);
+      final wanted = status == 'open'
+          ? SeerrIssue.statusOpen
+          : SeerrIssue.statusResolved;
+      if (now['status'] != wanted) rethrow;
+      return now;
+    }
+    // The answer leaves out the reports and timeline the thread shows.
+    return getIssue(issueId);
+  }
+
+  /// A user withdraws their report; an admin deletes the issue with every
+  /// report.
+  @override
+  Future<void> deleteIssue(int issueId) async {
+    final path = await _issuePath(issueId);
+    try {
+      if (await _isAdmin()) {
+        await _guarded(
+          issueId,
+          (options) => _dio.delete<dynamic>('$_api$path', options: options),
+        );
+      } else {
+        await _dio.delete<dynamic>('$_api$path');
+      }
+    } on DioException catch (e) {
+      // Already gone, which is what was asked for.
+      if (e.response?.statusCode != 404) rethrow;
+    }
+    _issueEtags.remove(issueId);
+  }
+
+  /// Sends an admin change with the issue's last-read validator (Silo answers
+  /// 412 when it moved). Every comment or report moves it, so on a 412 the
+  /// issue is read again and the change sent once more.
+  Future<void> _guarded(
+    int issueId,
+    Future<Response<dynamic>> Function(Options options) send,
+  ) async {
+    if (!_issueEtags.containsKey(issueId)) await getIssue(issueId);
+    try {
+      await send(Options(headers: {'If-Match': ?_issueEtags[issueId]}));
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 412) rethrow;
+      await getIssue(issueId);
+      await send(Options(headers: {'If-Match': ?_issueEtags[issueId]}));
+    }
+  }
 
   // Watchlist.
 
@@ -1054,20 +1573,6 @@ class SiloSeerrHttpClient extends SeerrHttpClient {
 
   @override
   Future<Map<String, dynamic>> getUserQuota(int userId) async => const {};
-
-  @override
-  Future<Map<String, dynamic>> getIssues({
-    String? filter,
-    String? sort,
-    int limit = 20,
-    int offset = 0,
-  }) async => const {
-    'pageInfo': {'pages': 0, 'pageSize': 20, 'results': 0, 'page': 1},
-    'results': <Object>[],
-  };
-
-  @override
-  Future<Map<String, dynamic>> getIssueCount() async => const {};
 
   @override
   Future<Map<String, dynamic>> getPublicSettings() async => const {};

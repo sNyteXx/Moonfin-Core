@@ -8,7 +8,9 @@ import 'package:server_core/server_core.dart';
 
 import '../../preference/preference_constants.dart';
 import '../../preference/user_preferences.dart';
+import '../../util/trace.dart';
 import '../repositories/item_mutation_repository.dart';
+import '../services/recording_owners_service.dart';
 import '../services/user_data_sync.dart';
 import '../models/live_tv_recording_state.dart';
 import '../models/series_recording_episodes.dart';
@@ -164,6 +166,9 @@ class GuideProgram {
   double? get communityRating => (rawData['CommunityRating'] as num?)?.toDouble();
 
   bool get isRepeat => rawData['IsRepeat'] == true;
+
+  /// Only Emby sends this flag.
+  bool get isNew => rawData['IsNew'] == true;
 
   /// `S{season}:E{episode}`, matching the quick channel changer's format.
   String? get seasonEpisodeLabel {
@@ -609,17 +614,30 @@ class LiveTvGuideViewModel extends ChangeNotifier {
     if (resort) unawaited(loadMorePrograms());
   }
 
-  Future<void> toggleProgramRecording(GuideProgram program) async {
+  /// Records the program, or cancels its recording. Returns false, having
+  /// changed nothing, when other users also own the timer and
+  /// [sharedCancelConfirmed] is not set: the caller shows the program dialog
+  /// or the shared warning instead, so one press never cancels other people's
+  /// recording.
+  Future<bool> toggleProgramRecording(
+    GuideProgram program, {
+    bool sharedCancelConfirmed = false,
+  }) async {
     if (program.hasTimer) {
       final timerId = program.rawData['TimerId']?.toString();
       if (timerId == null || timerId.isEmpty) {
         throw StateError('TimerId missing for scheduled program ${program.id}');
       }
+      if (!sharedCancelConfirmed &&
+          (await freshOtherOwners(OwnedKind.timer, timerId)).isNotEmpty) {
+        return false;
+      }
       await _client.liveTvApi.cancelTimer(timerId);
     } else {
-      await _client.liveTvApi.createTimer(program.id);
+      await createTimerWithOwner(_client.liveTvApi, program.id);
     }
     await recordingChanged();
+    return true;
   }
 
   LiveTvApi get liveTvApi => _client.liveTvApi;
@@ -691,7 +709,8 @@ class LiveTvGuideViewModel extends ChangeNotifier {
       }
       await _client.liveTvApi.cancelSeriesTimer(seriesTimerId);
     } else {
-      await _client.liveTvApi.createSeriesTimer(
+      await createSeriesTimerWithOwner(
+        _client.liveTvApi,
         program.id,
         settings: episodes?.settings,
       );
@@ -704,6 +723,21 @@ class LiveTvGuideViewModel extends ChangeNotifier {
     List<String>? initialChannelIds,
     DateTime? windowStart,
     bool livePosition = true,
+  }) => traceAsync(
+    'mf.guide.load',
+    () => _load(
+      window: window,
+      initialChannelIds: initialChannelIds,
+      windowStart: windowStart,
+      livePosition: livePosition,
+    ),
+  );
+
+  Future<void> _load({
+    Duration? window,
+    List<String>? initialChannelIds,
+    DateTime? windowStart,
+    required bool livePosition,
   }) async {
     final loadGeneration = ++_loadGeneration;
     final recordingRevision = liveTvRecordingRevision.value;
@@ -933,11 +967,15 @@ class LiveTvGuideViewModel extends ChangeNotifier {
   /// still correct, since background refresh elsewhere avoids it.
   Future<void> reloadIfStale({Duration? window, DateTime? windowStart}) async {
     if (_reloadOnEntry ||
-        _loadedRecordingRevision != liveTvRecordingRevision.value ||
         _windowStart.add(const Duration(minutes: 30)).isBefore(_now())) {
       _guideDate = _now();
       await load(window: window, windowStart: windowStart, livePosition: true);
+      return;
     }
+    // A recording changed elsewhere (in the player, say) only needs the rows
+    // read again. A full reload would tear the grid down and lose the row
+    // the viewer is coming back to.
+    await reloadIfRecordingsChanged();
   }
 
   /// Call when the guide is left after paging the window ahead or to another
@@ -1727,7 +1765,10 @@ class LiveTvGuideViewModel extends ChangeNotifier {
 
   /// Fetches programs for one batch of channels over the current window and
   /// merges them into the cache.
-  Future<bool> _loadProgramsBatch(List<GuideChannel> batch) async {
+  Future<bool> _loadProgramsBatch(List<GuideChannel> batch) =>
+      traceAsync('mf.guide.loadPrograms', () => _fetchProgramsBatch(batch));
+
+  Future<bool> _fetchProgramsBatch(List<GuideChannel> batch) async {
     final generation = _programGeneration;
     // Two requests out for one channel would append its programs twice, so a
     // channel already asked for waits on that request instead.

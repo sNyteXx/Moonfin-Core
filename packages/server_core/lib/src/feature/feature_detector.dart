@@ -55,11 +55,11 @@ class FeatureDetector {
   /// A version that doesn't parse counts as recent enough, since the
   /// alternative is hiding a feature on every server that reports something
   /// unexpected.
-  bool _versionAtLeast(int major, int minor) {
+  bool _versionAtLeast(int major, int minor, {bool ifUnknown = true}) {
     final parts = serverVersion.split('.');
     final serverMajor = int.tryParse(parts.first);
     final serverMinor = parts.length > 1 ? int.tryParse(parts[1]) : null;
-    if (serverMajor == null || serverMinor == null) return true;
+    if (serverMajor == null || serverMinor == null) return ifUnknown;
     return serverMajor > major ||
         (serverMajor == major && serverMinor >= minor);
   }
@@ -110,6 +110,10 @@ class FeatureDetector {
   /// stands in for favorites.
   bool get supportsPersonalRatings => !_isPlex;
 
+  /// Personal ratings finer than one point out of ten. Silo saves whole
+  /// ratings only.
+  bool get supportsFractionalRatings => _isJellyfin || _isEmby;
+
   /// Favoriting people. Plex can only favorite media, and Silo keeps no
   /// person favorites.
   bool get supportsPersonFavorites => !_isPlex && !_isSilo;
@@ -121,6 +125,13 @@ class FeatureDetector {
   /// Downloading a transcoded copy. Plex's transcoder makes streams rather
   /// than files, so Plex only downloads originals.
   bool get supportsTranscodedDownloads => !_isPlex;
+
+  /// Whether a transcode can list AV1 first and still get another codec when
+  /// the admin hasn't enabled AV1 encoding. Jellyfin moves it to the back
+  /// from 10.9. Emby only tries the first codec and fails the request. An
+  /// unknown version counts as older, since guessing wrong fails the download.
+  bool get skipsDisabledAv1Encoding =>
+      _isJellyfin && _versionAtLeast(10, 9, ifUnknown: false);
 
   /// The 4K filter in the library picker. Emby's items query takes no 4K
   /// flag. Silo filters 4K by resolution.
@@ -154,6 +165,10 @@ class FeatureDetector {
 
   /// Installing Moonbase from the app, through the admin plugins API.
   bool get supportsMoonbaseInstall => _isJellyfin;
+
+  /// Viewers report problems with titles to the server itself (Silo's
+  /// issues). Elsewhere Report issue goes to Seerr.
+  bool get supportsMediaIssues => _isSilo;
 
   /// Reading whether the server may encode HEVC (Jellyfin's `encoding`
   /// configuration).

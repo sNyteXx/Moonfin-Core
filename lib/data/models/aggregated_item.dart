@@ -25,6 +25,7 @@ class AggregatedItem {
   }
 
   String get name => rawData['Name'] as String? ?? '';
+  String? get originalTitle => rawData['OriginalTitle'] as String?;
   String? get sortName => rawData['SortName'] as String?;
   String? get type => rawData['Type'] as String?;
 
@@ -44,6 +45,7 @@ class AggregatedItem {
 
   bool get canDelete => rawData['CanDelete'] as bool? ?? false;
   String? get seriesName => rawData['SeriesName'] as String?;
+  String? get originalLanguage => rawData['OriginalLanguage'] as String?;
   int? get productionYear => _toInt(rawData['ProductionYear']);
   double? get communityRating =>
       (rawData['CommunityRating'] as num?)?.toDouble();
@@ -95,6 +97,8 @@ class AggregatedItem {
   // Series logo is delivered as the parent logo; servers send no SeriesLogoImageTag.
   String? get seriesLogoImageTag =>
       rawData['ParentLogoImageTag'] as String?;
+
+  String? get parentLogoItemId => rawData['ParentLogoItemId']?.toString();
 
   Map? get _userData => rawData['UserData'] as Map?;
 
@@ -232,6 +236,32 @@ class AggregatedItem {
   int? get recursiveItemCount => _toInt(rawData['RecursiveItemCount']);
   List<Map<String, dynamic>> get albumArtists =>
       _toListOfMaps(rawData['AlbumArtists']);
+
+  /// The album a track can link to, or null when the server sent no id.
+  String? get albumLinkId => _linkId(rawData['AlbumId']);
+
+  /// The artists a track can link to, each once. The track's own artists
+  /// come first, then its album artists, and entries without an id are
+  /// left out.
+  List<({String id, String name})> get artistLinks {
+    final seen = <String>{};
+    return [
+      for (final entry in [
+        ..._toListOfMaps(rawData['ArtistItems']),
+        ...albumArtists,
+      ])
+        if ((_linkId(entry['Id']), entry['Name'])
+            case (final String id, final String name)
+            when name.isNotEmpty && seen.add(id))
+          (id: id, name: name),
+    ];
+  }
+
+  // Mappers that interpolate a missing id produce the string "null".
+  static String? _linkId(Object? value) {
+    final id = value?.toString();
+    return id == null || id.isEmpty || id == 'null' ? null : id;
+  }
 
   Map<String, String> get providerIds {
     final ids = rawData['ProviderIds'] as Map?;
@@ -411,18 +441,6 @@ class AggregatedItem {
     return null;
   }
 
-  String? get hdrType {
-    for (final stream in mediaStreams) {
-      if (stream['Type'] == 'Video') {
-        final rangeType = stream['VideoRangeType'] as String?;
-        if (rangeType != null && rangeType != 'SDR') return rangeType;
-        final range = stream['VideoRange'] as String?;
-        if (range != null && range != 'SDR') return range;
-      }
-    }
-    return null;
-  }
-
   Map<String, dynamic>? get _defaultAudioStream {
     Map<String, dynamic>? first;
     for (final stream in mediaStreams) {
@@ -479,31 +497,6 @@ class AggregatedItem {
     final codec = (audioCodec ?? audioContainer)?.toLowerCase();
     if (codec == null) return false;
     return _losslessCodecs.contains(codec);
-  }
-
-  String? endsAt({bool use24Hour = false}) {
-    final ticks = runTimeTicks;
-    if (ticks == null) return null;
-    final remaining = runtime!;
-    final percentage = playedPercentage;
-    final Duration left;
-    if (percentage != null && percentage > 0) {
-      left = Duration(
-        microseconds: (remaining.inMicroseconds * (1.0 - percentage / 100.0))
-            .round(),
-      );
-    } else {
-      left = remaining;
-    }
-    final end = DateTime.now().add(left);
-    final hour = end.hour;
-    final minute = end.minute.toString().padLeft(2, '0');
-    if (use24Hour) {
-      return '${hour.toString().padLeft(2, '0')}:$minute';
-    }
-    final amPm = hour >= 12 ? 'PM' : 'AM';
-    final h12 = hour > 12 ? hour - 12 : (hour == 0 ? 12 : hour);
-    return '$h12:$minute $amPm';
   }
 
   String get displayTitle {

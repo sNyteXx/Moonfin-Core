@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:server_core/server_core.dart';
@@ -17,17 +18,31 @@ import '../models/aggregated_item.dart';
 import '../models/aggregated_library.dart';
 import '../models/home_row.dart';
 import '../services/media_server_client_factory.dart';
+import '../utils/aggregated_item_sort.dart';
 import '../utils/blocked_ratings.dart';
 import '../utils/bounded_concurrency.dart';
 import '../utils/genre_browse_utils.dart';
 import '../utils/latest_media_row_normalizer.dart';
+import '../utils/merged_copies.dart';
 import '../utils/next_up_cutoff.dart';
 import '../utils/next_up_enrichment.dart';
 import '../utils/playlist_utils.dart';
+import '../utils/studio_row_page.dart';
 import 'search_repository.dart';
 import 'user_views_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/current_app_localizations.dart';
+
+/// One server's library inside a merged library.
+typedef MergedLibrarySource = ({ServerUserSession session, String libraryId});
+
+/// A merged library's name, the server libraries it reads, and whether every
+/// server answered.
+typedef MergedLibrary = ({
+  String name,
+  List<MergedLibrarySource> sources,
+  bool complete,
+});
 
 class ServerUserSession {
   final Server server;
@@ -51,12 +66,16 @@ class MultiServerRepository {
   static const _sessionCacheDuration = Duration(seconds: 5);
   static const _serverTimeout = Duration(seconds: 8);
   static const _fields =
-      'DateCreated,Type,UserData,Overview,Genres,CommunityRating,CriticRating,'
+      'DateCreated,DateLastMediaAdded,Type,UserData,Overview,Genres,'
+      'CommunityRating,CriticRating,'
       'OfficialRating,RunTimeTicks,ProductionYear,SeriesName,'
       'ParentIndexNumber,IndexNumber,Status,ImageTags,BackdropImageTags,'
       'ParentBackdropItemId,ParentBackdropImageTags,ParentThumbItemId,'
       'ParentThumbImageTag,SeriesId,SeriesPrimaryImageTag,'
       'ParentLogoItemId,ParentLogoImageTag,PrimaryImageTag,PrimaryImageAspectRatio';
+  // With the provider ids that match a title across servers.
+  static const _latestFields = '$_fields,ProviderIds';
+
   // Cap image tags to one per type (server returns all by default)
   static const _imageTypes = 'Primary,Backdrop,Thumb,Banner,Logo';
   static const _imageTypeLimit = 1;
@@ -68,7 +87,9 @@ class MultiServerRepository {
   static const _genreArtworkConcurrency = 6;
 
   List<ServerUserSession>? _cachedSessions;
+  int? _cachedSessionGeneration;
   DateTime _cacheExpiry = DateTime(0);
+  final Set<String> _warnedFallbackServers = {};
   final Map<String, int> _rowOffsets = {};
   final Map<String, int> _rowTotals = {};
   // Playlists a server returned on the first page that didn't make the cut
@@ -100,12 +121,21 @@ class MultiServerRepository {
   }
 
   Future<List<ServerUserSession>> getLoggedInServers() async {
-    if (_cachedSessions != null && DateTime.now().isBefore(_cacheExpiry)) {
+    final generation = _sessionRepo.accountSelectionGeneration;
+    if (generation == null) return const [];
+    if (_cachedSessionGeneration == generation &&
+        _cachedSessions != null &&
+        DateTime.now().isBefore(_cacheExpiry)) {
       return _cachedSessions!;
     }
 
     final servers = _authStore.getServers();
     final activeServerId = _sessionRepo.activeServerId;
+    final activeUserId = _sessionRepo.activeUserId;
+    final activeUser = activeServerId == null || activeUserId == null
+        ? null
+        : _authStore.getUser(activeServerId, activeUserId);
+    final activeName = activeUser?.name.toLowerCase();
 
     final sessions = <ServerUserSession>[];
     final siloTokens = SiloTokenStorage(_authStore);
@@ -115,22 +145,33 @@ class MultiServerRepository {
         final users = _authStore.getUsers(server.id);
         if (users.isEmpty) continue;
 
-        String? userId;
         String? accessToken;
         PrivateUser? chosenUser;
 
-        if (server.id == activeServerId && _sessionRepo.activeUserId != null) {
-          final activeUser = users
-              .where((u) => u.id == _sessionRepo.activeUserId)
-              .firstOrNull;
-          if (activeUser != null && activeUser.accessToken.isNotEmpty) {
-            userId = activeUser.id;
-            accessToken = activeUser.accessToken;
-            chosenUser = activeUser;
+        final matchSecondaryUser =
+            activeServerId != null &&
+            server.id != activeServerId &&
+            (server.serverType == ServerType.jellyfin ||
+                server.serverType == ServerType.emby);
+        if (server.id == activeServerId &&
+            activeUser != null &&
+            activeUser.accessToken.isNotEmpty) {
+          accessToken = activeUser.accessToken;
+          chosenUser = activeUser;
+        } else if (matchSecondaryUser &&
+            activeName != null &&
+            activeName.isNotEmpty) {
+          final match = users
+              .where((user) => user.name.toLowerCase() == activeName)
+              .singleOrNull;
+          if (match != null && match.accessToken.isNotEmpty) {
+            chosenUser = match;
+            accessToken = match.accessToken;
           }
         }
 
-        if (userId == null) {
+        final useFallback = chosenUser == null;
+        if (useFallback) {
           final token = await _credentialStore.getToken(server.id);
           // Another Silo server: its most recently used profile that needs
           // no PIN now, not whichever profile was stored first.
@@ -142,7 +183,6 @@ class MultiServerRepository {
           for (final user in candidates) {
             final userToken = token ?? user.accessToken;
             if (userToken.isNotEmpty) {
-              userId = user.id;
               accessToken = userToken;
               chosenUser = user;
               break;
@@ -150,13 +190,23 @@ class MultiServerRepository {
           }
         }
 
-        if (userId == null ||
-            chosenUser == null ||
-            accessToken == null ||
-            accessToken.isEmpty) {
+        // Credentials are written on shared clients. A lookup that waited on
+        // secure storage must never replace the new viewer's login.
+        if (_sessionRepo.accountSelectionGeneration != generation) {
+          return const [];
+        }
+        if (chosenUser == null || accessToken == null) {
           continue;
         }
 
+        if (useFallback &&
+            matchSecondaryUser &&
+            _warnedFallbackServers.add(server.id)) {
+          _logger.w(
+            'MultiServer: No usable username match on ${server.name}. '
+            'Using the default account selection.',
+          );
+        }
         final client = _clientFactory.getClient(
           serverId: server.id,
           serverType: server.serverType,
@@ -169,65 +219,154 @@ class MultiServerRepository {
           user: chosenUser,
           accessToken: accessToken,
         );
-        client.userId = userId;
+        client.userId = chosenUser.id;
 
         sessions.add(
-          ServerUserSession(server: server, userId: userId, client: client),
+          ServerUserSession(
+            server: server,
+            userId: chosenUser.id,
+            client: client,
+          ),
         );
       } catch (e) {
         _logger.w('MultiServer: Error checking server ${server.name}: $e');
       }
     }
 
+    if (_sessionRepo.accountSelectionGeneration != generation) return const [];
     _cachedSessions = sessions;
+    _cachedSessionGeneration = generation;
     _cacheExpiry = DateTime.now().add(_sessionCacheDuration);
     return sessions;
   }
 
-  // Concurrent callers share one in-flight aggregation instead of each
-  // fanning out to every server.
-  Future<List<AggregatedLibrary>>? _inFlightLibraries;
+  // Share an in-flight aggregation only within the same account generation.
+  ({int generation, Future<List<AggregatedLibrary>> result})? _inFlightLibraries;
 
-  Future<List<AggregatedLibrary>> getAggregatedLibraries() =>
-      _inFlightLibraries ??= _getAggregatedLibrariesNow().whenComplete(
-        () => _inFlightLibraries = null,
-      );
+  ({int generation, Map<String, List<AggregatedLibrary>> byServer})?
+  _lastLibraries;
 
-  Future<List<AggregatedLibrary>> _getAggregatedLibrariesNow() async {
+  _PlayedRead? _playedOnHome;
+
+  Future<List<AggregatedLibrary>> getAggregatedLibraries() {
+    final generation = _sessionRepo.accountSelectionGeneration;
+    if (generation == null) return Future.value(const []);
+    final pending = _inFlightLibraries;
+    if (pending != null && pending.generation == generation) {
+      return pending.result;
+    }
+
+    final result = _getAggregatedLibrariesNow(generation).whenComplete(() {
+      if (_inFlightLibraries?.generation == generation) {
+        _inFlightLibraries = null;
+      }
+    });
+    _inFlightLibraries = (generation: generation, result: result);
+    return result;
+  }
+
+  Future<List<AggregatedLibrary>> _getAggregatedLibrariesNow(
+    int generation,
+  ) async {
     final sessions = await getLoggedInServers();
+    if (_sessionRepo.accountSelectionGeneration != generation) return const [];
     final hasMultiple = sessions.length > 1;
 
-    final results = await Future.wait(
-      sessions.map(
-        (session) => _withTimeout(() async {
-          final response = await loadVisibleUserViews(session.client);
-          final items = response['Items'] as List? ?? [];
+    if (_lastLibraries?.generation != generation) {
+      _lastLibraries = (generation: generation, byServer: {});
+    }
+    final last = _lastLibraries!.byServer;
 
-          return items.map((item) {
-            final data = item as Map<String, dynamic>;
-            final name = data['Name'] as String? ?? '';
-            return AggregatedLibrary(
-              id: data['Id']?.toString() ?? '',
-              name: hasMultiple
-                  ? _l10n.libraryNameWithServer(name, session.server.name)
-                  : name,
-              collectionType: data['CollectionType'] as String? ?? '',
-              serverId: session.server.id,
-              primaryImageAspectRatio: (data['PrimaryImageAspectRatio'] as num?)
-                  ?.toDouble(),
-              imageTags: data['ImageTags'] != null
-                  ? Map<String, dynamic>.from(data['ImageTags'] as Map)
-                  : null,
-              backdropImageTags: (data['BackdropImageTags'] as List?)
-                  ?.map((e) => e.toString())
-                  .toList(),
-            );
-          }).toList();
-        }, label: 'libraries from ${session.server.name}'),
-      ),
+    // A server that's down keeps the libraries it last listed, so a reload
+    // while it's unreachable doesn't take them off the navbar.
+    final results = await _gatherPerServer(
+      sessions,
+      (session) => _librariesOf(session, withServerName: hasMultiple),
+      label: 'libraries',
+      fallback: (session) => last[session.server.id],
+      onAnswer: (session, libraries) => last[session.server.id] = libraries,
     );
 
-    return results.expand((e) => e).toList();
+    if (_sessionRepo.accountSelectionGeneration != generation) return const [];
+    final libraries = results.expand((e) => e).toList();
+    if (!mergesLibraries) return libraries;
+    return mergeLibrariesByType(libraries, nameOf: _mergedLibraryName);
+  }
+
+  Future<List<AggregatedLibrary>> _librariesOf(
+    ServerUserSession session, {
+    required bool withServerName,
+  }) async {
+    final response = await loadVisibleUserViews(session.client);
+    final items = response['Items'] as List? ?? [];
+
+    return items.map((item) {
+      final data = item as Map<String, dynamic>;
+      final name = data['Name'] as String? ?? '';
+      return AggregatedLibrary(
+        id: data['Id']?.toString() ?? '',
+        name: withServerName
+            ? _l10n.libraryNameWithServer(name, session.server.name)
+            : name,
+        collectionType: data['CollectionType'] as String? ?? '',
+        serverId: session.server.id,
+        primaryImageAspectRatio: (data['PrimaryImageAspectRatio'] as num?)
+            ?.toDouble(),
+        imageTags: data['ImageTags'] != null
+            ? Map<String, dynamic>.from(data['ImageTags'] as Map)
+            : null,
+        backdropImageTags: (data['BackdropImageTags'] as List?)
+            ?.map((e) => e.toString())
+            .toList(),
+      );
+    }).toList();
+  }
+
+  /// Whether one library stands for each kind across every server, which is
+  /// when a title's copies from several servers share one card.
+  static bool get mergesLibraries =>
+      GetIt.instance.isRegistered<UserPreferences>() &&
+      GetIt.instance<UserPreferences>().effectiveMergeLibrariesByType;
+
+  String _mergedLibraryName(String collectionType) =>
+      collectionType == 'movies' ? _l10n.movies : _l10n.tvShows;
+
+  /// The name of the merged library of [collectionType] and every server's
+  /// library it reads, the active server's first so a tie in the sort shows
+  /// that copy. A server that doesn't answer is left out.
+  Future<MergedLibrary> mergedLibrary(String collectionType) async {
+    final sessions = await getLoggedInServers();
+    final activeServerId = _sessionRepo.activeServerId;
+    final ordered = [
+      ...sessions.where((session) => session.server.id == activeServerId),
+      ...sessions.where((session) => session.server.id != activeServerId),
+    ];
+    var complete = true;
+    Future<List<MergedLibrarySource>> sourcesOf(
+      ServerUserSession session,
+    ) async {
+      try {
+        final response = await _withTimeout(
+          () => loadVisibleUserViews(session.client),
+          label: 'merged libraries from ${session.server.name}',
+        );
+        return [
+          for (final view in response['Items'] as List? ?? const [])
+            if (view is Map && view['CollectionType'] == collectionType)
+              (session: session, libraryId: view['Id'].toString()),
+        ];
+      } catch (_) {
+        complete = false;
+        return const [];
+      }
+    }
+
+    final perServer = await Future.wait(ordered.map(sourcesOf));
+    return (
+      name: _mergedLibraryName(collectionType),
+      sources: perServer.expand((sources) => sources).toList(),
+      complete: complete,
+    );
   }
 
   Future<HomeRow> getAggregatedResume({int limit = _defaultLimit}) async {
@@ -371,7 +510,7 @@ class MultiServerRepository {
         all.sort((a, b) => b.name.compareTo(a.name));
       }
     } else {
-      all = _sortAggregatedItems(all, sortBy: sortBy, sortOrder: sortOrder);
+      all = sortAggregatedItems(all, sortBy: sortBy, sortOrder: sortOrder);
     }
 
     final takenItems = all.take(limit).toList();
@@ -530,7 +669,7 @@ class MultiServerRepository {
       return items;
     }, label: cacheKeyPrefix);
 
-    final all = _sortAggregatedItems(
+    final all = sortAggregatedItems(
       results.expand((e) => e).toList(growable: false),
       sortBy: sortBy,
       sortOrder: sortOrder,
@@ -568,23 +707,34 @@ class MultiServerRepository {
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty)
         .toSet();
+    if (selectedSet.isEmpty) {
+      (sortBy, sortOrder) = unpickedStudioSort(sortBy, sortOrder);
+    }
 
     final results = await Future.wait(
       sessions.map(
         (session) => _withTimeout(() async {
+          // Pages are read by name and the row is sorted below.
           Future<Map<String, dynamic>> fetchPage(int startIndex, int limit) =>
               session.client.itemsApi.getStudios(
                 userId: session.client.userId,
-                sortBy: sortBy,
-                sortOrder: sortOrder,
+                sortBy: _defaultSortBy,
+                sortOrder: _defaultSortOrder,
                 recursive: true,
                 startIndex: startIndex,
                 limit: limit,
-                fields: 'ItemCounts,PrimaryImageAspectRatio',
+                fields:
+                    'ItemCounts,PrimaryImageAspectRatio,DateCreated,SortName',
               );
 
           if (selectedSet.isEmpty) {
-            final response = await fetchPage(0, perServer);
+            final response = await fetchStudioRowPage(
+              fetchPage,
+              sortBy: sortBy,
+              sortOrder: sortOrder,
+              limit: perServer,
+              pageSize: _studioPageSize,
+            );
             return _parseItems(response, session.server.id);
           }
           return _collectStudios(selectedSet, session.server.id, fetchPage);
@@ -592,7 +742,7 @@ class MultiServerRepository {
       ),
     );
 
-    final all = _sortAggregatedItems(
+    final all = sortAggregatedItems(
       results.expand((e) => e).toList(growable: false),
       sortBy: sortBy,
       sortOrder: sortOrder,
@@ -900,10 +1050,18 @@ class MultiServerRepository {
                   if (serverId != rowServerId) return const <AggregatedItem>[];
 
                   nextOffsets[cacheKey] = startIndex + _defaultLimit;
-                  final targetLimit = startIndex + _defaultLimit;
                   final hideWatched =
                       prefs?.get(UserPreferences.hideWatchedInRecentRows) ??
                       false;
+                  // Another server's titles watched here are only taken out
+                  // once every server answered, so its row reads all it can
+                  // at once rather than ending on a page they all fill.
+                  final targetLimit =
+                      hideWatched &&
+                          sessions.length > 1 &&
+                          serverId != _sessionRepo.activeServerId
+                      ? _maxItems
+                      : startIndex + _defaultLimit;
                   var fetchLimit = latestMediaFetchLimitForCollection(
                     null,
                     defaultLimit: targetLimit,
@@ -914,7 +1072,7 @@ class MultiServerRepository {
                   var response = await session.client.itemsApi.getLatestItems(
                     parentId: parentId,
                     limit: fetchLimit,
-                    fields: _fields,
+                    fields: _latestFields,
                     enableImageTypes: _imageTypes,
                     imageTypeLimit: _imageTypeLimit,
                   );
@@ -932,7 +1090,7 @@ class MultiServerRepository {
                     response = await session.client.itemsApi.getLatestItems(
                       parentId: parentId,
                       limit: fetchLimit,
-                      fields: _fields,
+                      fields: _latestFields,
                       enableImageTypes: _imageTypes,
                       imageTypeLimit: _imageTypeLimit,
                     );
@@ -980,6 +1138,21 @@ class MultiServerRepository {
     var uniqueCombined = combined
         .where((item) => seen.add('${item.serverId}_${item.id}'))
         .toList();
+    // Looked up once the servers have answered, so a slow lookup can't push a
+    // server past its time limit and lose its page.
+    if (row.rowType == HomeRowType.latestMedia) {
+      uniqueCombined = _withoutPlayedOnHome(
+        await withSeriesDetails(uniqueCombined, _itemsApiAmong(sessions)),
+        await _currentPlayedOnHome(
+          prefs?.get(UserPreferences.hideWatchedInRecentRows) ?? false,
+        ),
+      );
+      // The servers counted the titles watched here too. When none of the new
+      // ones is left, the row ends, or it would keep asking for the same page.
+      if (uniqueCombined.length <= row.items.length) {
+        return (uniqueCombined, uniqueCombined.length);
+      }
+    }
 
     final List<AggregatedItem> sortedCombined;
     if (row.rowType == HomeRowType.playlists ||
@@ -1003,7 +1176,7 @@ class MultiServerRepository {
                 : b.name.compareTo(a.name),
           );
         } else {
-          uniqueCombined = _sortAggregatedItems(
+          uniqueCombined = sortAggregatedItems(
             uniqueCombined,
             sortBy: sortBy,
             sortOrder: sortOrder,
@@ -1056,7 +1229,7 @@ class MultiServerRepository {
           _ => _defaultSortOrder,
         };
 
-        sortedCombined = _sortAggregatedItems(
+        sortedCombined = sortAggregatedItems(
           uniqueCombined,
           sortBy: sortBy,
           sortOrder: sortOrder,
@@ -1107,7 +1280,7 @@ class MultiServerRepository {
       ),
     );
 
-    final all = _sortAggregatedItems(
+    final all = sortAggregatedItems(
       results.expand((e) => e).toList(growable: false),
       sortBy: sortBy,
       sortOrder: sortOrder,
@@ -1143,9 +1316,20 @@ class MultiServerRepository {
               'Type': 'CollectionFolder',
               if (lib.primaryImageAspectRatio != null)
                 'PrimaryImageAspectRatio': lib.primaryImageAspectRatio,
-              if (lib.imageTags != null) 'ImageTags': lib.imageTags,
-              if (lib.backdropImageTags != null)
-                'BackdropImageTags': lib.backdropImageTags,
+              // A merged library has no artwork of its own, so the card falls
+              // back to its first library's through the parent image fields.
+              if (lib.imageItemId case final imageId?) ...{
+                'PrimaryImageItemId': imageId,
+                'PrimaryImageTag': lib.imageTags?['Primary'],
+                'ParentThumbItemId': imageId,
+                'ParentThumbImageTag': lib.imageTags?['Thumb'],
+                'ParentBackdropItemId': imageId,
+                'ParentBackdropImageTags': lib.backdropImageTags,
+              } else ...{
+                if (lib.imageTags != null) 'ImageTags': lib.imageTags,
+                if (lib.backdropImageTags != null)
+                  'BackdropImageTags': lib.backdropImageTags,
+              },
             },
           ),
         )
@@ -1161,6 +1345,151 @@ class MultiServerRepository {
     );
   }
 
+  static const _playedPageSize = 1000;
+
+  /// Past this many played titles the rest aren't read, so a huge watch
+  /// history can't hold the home screen up.
+  static const _playedTitlesRead = 10000;
+
+  /// How long the latest rows wait for the watch history, from when its read
+  /// starts. Past that they leave out what was read so far, and the rest is
+  /// read on for later pages and the next load.
+  static const _playedWait = Duration(seconds: 5);
+
+  /// The title keys of every movie played on the signed-in server, for the
+  /// other servers' recent rows to leave out. Null when there is no other
+  /// server or the list can't be read, so nothing is left out.
+  ///
+  /// Shows aren't read: a show played there only covers the episodes it
+  /// holds, and nothing tells whether another server's copy has the same.
+  ///
+  /// Each page's keys go into [keys] as they come.
+  Future<Set<String>?> _readPlayedOnHome(
+    List<ServerUserSession> sessions,
+    int generation,
+    Set<String> keys,
+  ) async {
+    final homeId = _sessionRepo.activeServerId;
+    final home = sessions.where((s) => s.server.id == homeId).firstOrNull;
+    if (home == null || sessions.length < 2) return null;
+    var start = 0;
+    try {
+      while (start < _playedTitlesRead) {
+        final response = await _withTimeout(
+          () => home.client.itemsApi.getItems(
+            recursive: true,
+            includeItemTypes: const ['Movie'],
+            filters: const ['IsPlayed'],
+            fields: 'ProviderIds',
+            sortBy: 'SortName',
+            startIndex: start,
+            limit: _playedPageSize,
+            enableUserData: true,
+            enableImageTypes: '',
+            imageTypeLimit: 0,
+            enableTotalRecordCount: true,
+          ),
+          label: 'played titles from ${home.server.name}',
+        );
+        final items = response['Items'] as List? ?? const [];
+        for (final raw in items) {
+          // Checked as well as asked for, so a server that ignored the filter
+          // can't hide every title it holds.
+          if (raw is! Map ||
+              raw['Type'] != 'Movie' ||
+              !isRawItemWatchedForRecentRow(raw.cast())) {
+            continue;
+          }
+          keys.addAll(
+            titleMatchKeys(
+              AggregatedItem(
+                id: raw['Id']?.toString() ?? '',
+                serverId: home.server.id,
+                rawData: raw.cast<String, dynamic>(),
+              ),
+            ),
+          );
+        }
+        start += items.length;
+        // The total decides when there is one, since a server may send fewer
+        // titles a page than asked for. Without it, a short page is the last.
+        final total = response['TotalRecordCount'] as int?;
+        if (items.isEmpty ||
+            (total == null ? items.length < _playedPageSize : start >= total)) {
+          break;
+        }
+      }
+      if (_sessionRepo.accountSelectionGeneration != generation) return null;
+      return keys;
+    } catch (e) {
+      _logger.w('MultiServer: Failed to read played titles: $e');
+      // The pages read before the failure still stand.
+      if (start == 0 ||
+          _sessionRepo.accountSelectionGeneration != generation) {
+        return null;
+      }
+      return keys;
+    }
+  }
+
+  /// What [read], by default the latest rows' last read of the signed-in
+  /// server's watch history, holds while it still belongs to this account
+  /// and [hideWatched] is on.
+  ///
+  /// Waits for the read until [_playedWait] after it started, then takes
+  /// what it has read so far, so neither the rows nor their later pages wait
+  /// long on a slow server, and both go by the same rule.
+  Future<Set<String>?> _currentPlayedOnHome(
+    bool hideWatched, [
+    _PlayedRead? read,
+  ]) async {
+    read ??= _playedOnHome;
+    if (!hideWatched ||
+        read == null ||
+        read.generation != _sessionRepo.accountSelectionGeneration) {
+      return null;
+    }
+    final waited = clock.now().difference(read.started);
+    final partial = read.partial;
+    return read.keys.timeout(
+      waited < _playedWait ? _playedWait - waited : Duration.zero,
+      onTimeout: () => partial,
+    );
+  }
+
+  /// [widen] keeps room for the cards folding or the watch history takes out.
+  Future<List<AggregatedItem>> _recentCards(
+    List<AggregatedItem> items, {
+    required String collectionType,
+    required bool hideWatched,
+    required ItemsApi? Function(String serverId) itemsApiFor,
+    required bool widen,
+  }) => withSeriesDetails(
+    normalizeLatestMediaItems(
+      items,
+      collectionType: collectionType,
+      limit: widen ? _maxItems : _defaultLimit,
+      hideWatched: hideWatched,
+    ),
+    itemsApiFor,
+  );
+
+  /// [items] without other servers' copies of titles played on the signed-in
+  /// server, which only the signed-in server knows were watched.
+  List<AggregatedItem> _withoutPlayedOnHome(
+    List<AggregatedItem> items,
+    Set<String>? played,
+  ) {
+    if (played == null || played.isEmpty) return items;
+    final homeId = _sessionRepo.activeServerId;
+    return [
+      for (final item in items)
+        if (item.serverId == homeId ||
+            !titleMatchKeys(item).any(played.contains))
+          item,
+    ];
+  }
+
   Future<List<HomeRow>> getAggregatedLatestMediaRows() async {
     final sessions = await getLoggedInServers();
     final hasMultiple = sessions.length > 1;
@@ -1173,7 +1502,38 @@ class MultiServerRepository {
         prefs?.get(UserPreferences.mergeRecentRowsByType) ?? false;
     final hideWatched =
         prefs?.get(UserPreferences.hideWatchedInRecentRows) ?? false;
-    final groupedItems = <String, List<AggregatedItem>>{};
+    final foldsCopies = mergeByType && mergesLibraries;
+    // A title watched on the signed-in server is left out of the other
+    // servers' rows too, matched by its provider ids. Read while the rows
+    // load, and kept for their later pages.
+    final generation = _sessionRepo.accountSelectionGeneration;
+    final filtersPlayed = hideWatched && hasMultiple && generation != null;
+    // Kept for this load too, so a newer load replacing the shared one can't
+    // change what these rows leave out.
+    _PlayedRead? playedRead;
+    if (filtersPlayed) {
+      final partial = <String>{};
+      playedRead = _playedOnHome = (
+        generation: generation,
+        keys: _readPlayedOnHome(sessions, generation, partial),
+        partial: partial,
+        started: clock.now(),
+      );
+    }
+    final homeId = _sessionRepo.activeServerId;
+    final groupedItems = <String, List<List<AggregatedItem>>>{};
+    // The rows are finished once every server has answered, so none of them
+    // waits on the watch history while the others are still loading.
+    final perServer =
+        <
+          ({
+            ServerUserSession session,
+            String libraryId,
+            String name,
+            String collectionType,
+            List<AggregatedItem> cards,
+          })
+        >[];
 
     for (final session in sessions) {
       try {
@@ -1199,19 +1559,23 @@ class MultiServerRepository {
           if (latestExcludes.contains(id)) continue;
 
           final name = view.name;
-          var fetchLimit = latestMediaFetchLimitForCollection(
-            collectionType,
-            defaultLimit: _defaultLimit,
-            maxLimit: _maxItems,
-            hideWatched: hideWatched,
-          );
+          // The watch history isn't read yet, so another server's row can't
+          // tell how many of its titles it takes out: it asks for them all.
+          var fetchLimit = filtersPlayed && session.server.id != homeId
+              ? _maxItems
+              : latestMediaFetchLimitForCollection(
+                  collectionType,
+                  defaultLimit: _defaultLimit,
+                  maxLimit: _maxItems,
+                  hideWatched: hideWatched,
+                );
 
           try {
             var latestResponse = await _withTimeout(
               () => session.client.itemsApi.getLatestItems(
                 parentId: id,
                 limit: fetchLimit,
-                fields: _fields,
+                fields: _latestFields,
                 enableImageTypes: _imageTypes,
                 imageTypeLimit: _imageTypeLimit,
               ),
@@ -1236,7 +1600,7 @@ class MultiServerRepository {
                   () => session.client.itemsApi.getLatestItems(
                     parentId: id,
                     limit: fetchLimit,
-                    fields: _fields,
+                    fields: _latestFields,
                     enableImageTypes: _imageTypes,
                     imageTypeLimit: _imageTypeLimit,
                   ),
@@ -1250,36 +1614,25 @@ class MultiServerRepository {
             // Merged rows are built once every server has answered, so the
             // items are only collected here.
             if (mergeByType) {
-              groupedItems.putIfAbsent(collectionType, () => []).addAll(parsed);
+              groupedItems.putIfAbsent(collectionType, () => []).add(parsed);
               continue;
             }
 
-            var items = normalizeLatestMediaItems(
+            final cards = await _recentCards(
               parsed,
               collectionType: collectionType,
-              limit: _defaultLimit,
               hideWatched: hideWatched,
+              itemsApiFor: (_) => session.client.itemsApi,
+              widen: filtersPlayed && session.server.id != homeId,
             );
-            if (items.isEmpty) continue;
-
-            final displayName = hasMultiple
-                ? '$name (${session.server.name})'
-                : name;
-            final totalCount = items.length < _defaultLimit
-                ? items.length
-                : _maxItems;
-            _rowTotals['latest_${session.server.id}_${id}_${session.server.id}'] =
-                totalCount;
-            rows.add(
-              HomeRow(
-                id: 'latest_${session.server.id}_$id',
-                title: _l10n.latestLibraryName(displayName),
-                items: items,
-                rowType: HomeRowType.latestMedia,
-                totalCount: totalCount,
-                isAudio: collectionType == 'music',
-              ),
-            );
+            if (cards.isEmpty) continue;
+            perServer.add((
+              session: session,
+              libraryId: id,
+              name: name,
+              collectionType: collectionType,
+              cards: cards,
+            ));
           } catch (e) {
             _logger.w('MultiServer: Failed to load latest for $name: $e');
           }
@@ -1291,34 +1644,63 @@ class MultiServerRepository {
       }
     }
 
+    final played = await _currentPlayedOnHome(filtersPlayed, playedRead);
+    for (final row in perServer) {
+      final server = row.session.server;
+      final items = _withoutPlayedOnHome(
+        row.cards,
+        played,
+      ).take(_defaultLimit).toList();
+      if (items.isEmpty) continue;
+
+      final displayName = hasMultiple
+          ? '${row.name} (${server.name})'
+          : row.name;
+      final totalCount = items.length < _defaultLimit
+          ? items.length
+          : _maxItems;
+      _rowTotals['latest_${server.id}_${row.libraryId}_${server.id}'] =
+          totalCount;
+      rows.add(
+        HomeRow(
+          id: 'latest_${server.id}_${row.libraryId}',
+          title: _l10n.latestLibraryName(displayName),
+          items: items,
+          rowType: HomeRowType.latestMedia,
+          totalCount: totalCount,
+          isAudio: row.collectionType == 'music',
+        ),
+      );
+    }
+
     if (!mergeByType) return rows;
 
     for (final entry in groupedItems.entries) {
       final collectionType = entry.key;
 
-      // A title in two libraries, or on two servers, is kept once.
+      // A title in two libraries of a server is kept once. Keyed by server
+      // too, since two servers can give different titles the same id.
       final seenIds = <String>{};
       final allItems = [
-        for (final item in entry.value)
-          if (seenIds.add(item.id)) item,
+        for (final item in mergeNewestFirst(entry.value, latestAddedDate))
+          if (seenIds.add('${item.serverId}_${item.id}')) item,
       ];
       if (allItems.isEmpty) continue;
 
-      allItems.sort((a, b) {
-        final da = _parseDateCreated(a.rawData['DateCreated']);
-        final db = _parseDateCreated(b.rawData['DateCreated']);
-        if (da != null && db != null) return db.compareTo(da);
-        if (da != null) return -1;
-        if (db != null) return 1;
-        return 0;
-      });
-
-      final items = normalizeLatestMediaItems(
-        allItems,
+      // Looked up before folding: a show one episode was added to comes as
+      // that episode, and its card only gets the show's ids from the lookup.
+      // Watched movies go first, so they don't take the room older ones need.
+      final detailed = await _recentCards(
+        _withoutPlayedOnHome(allItems, played),
         collectionType: collectionType,
-        limit: _defaultLimit,
         hideWatched: hideWatched,
+        itemsApiFor: _itemsApiAmong(sessions),
+        widen: foldsCopies,
       );
+      // A title several servers hold shows once, carrying the rest as copies.
+      final items = (foldsCopies ? foldCopies(detailed) : detailed)
+          .take(_defaultLimit)
+          .toList();
       if (items.isEmpty) continue;
 
       final rowId = '${mergedTypeRowIdPrefix}latest_$collectionType';
@@ -1341,6 +1723,14 @@ class MultiServerRepository {
     return rows;
   }
 
+  static ItemsApi? Function(String serverId) _itemsApiAmong(
+    List<ServerUserSession> sessions,
+  ) => (serverId) => sessions
+      .where((s) => s.server.id == serverId)
+      .firstOrNull
+      ?.client
+      .itemsApi;
+
   Future<T> _withTimeout<T>(
     Future<T> Function() fn, {
     required String label,
@@ -1357,10 +1747,15 @@ class MultiServerRepository {
   /// substituting an empty list for any server that timed out or errored. Throws
   /// only when every session fails, so callers can tell a real all-servers
   /// outage apart from a legitimately empty result and keep the previous row.
-  Future<List<List<AggregatedItem>>> _gatherPerServer(
+  ///
+  /// [fallback] stands in for a server that failed, when it has something.
+  /// [onAnswer] gets each answer that came in time, and none that came late.
+  Future<List<List<T>>> _gatherPerServer<T>(
     List<ServerUserSession> sessions,
-    Future<List<AggregatedItem>> Function(ServerUserSession session) task, {
+    Future<List<T>> Function(ServerUserSession session) task, {
     required String label,
+    List<T>? Function(ServerUserSession session)? fallback,
+    void Function(ServerUserSession session, List<T> answer)? onAnswer,
   }) async {
     var failures = 0;
     final results = await Future.wait(
@@ -1368,9 +1763,14 @@ class MultiServerRepository {
         (session) => _withTimeout(
           () => task(session),
           label: '$label from ${session.server.name}',
-        ).catchError((_) {
+        ).then((answer) {
+          onAnswer?.call(session, answer);
+          return answer;
+        }).catchError((_) {
+          // Counted even when something stands in, so a complete outage
+          // still throws rather than showing only what was kept.
           failures++;
-          return <AggregatedItem>[];
+          return fallback?.call(session) ?? <T>[];
         }),
       ),
     );
@@ -1382,14 +1782,18 @@ class MultiServerRepository {
 
   /// Runs [search] against every signed-in server through that server's own
   /// client, and tags each result with the server it came from so its artwork
-  /// and details load from there.
+  /// and details load from there. Servers in [exceptServerIds] are left out.
   Future<List<List<AggregatedItem>>> searchEachServer(
     Future<List<AggregatedItem>> Function(SearchRepository repository) search, {
     required String label,
+    Set<String> exceptServerIds = const {},
   }) async {
     final sessions = await getLoggedInServers();
     return _gatherPerServer(
-      sessions,
+      [
+        for (final session in sessions)
+          if (!exceptServerIds.contains(session.server.id)) session,
+      ],
       (session) async => [
         for (final item in await search(SearchRepository(session.client)))
           AggregatedItem(
@@ -1400,6 +1804,35 @@ class MultiServerRepository {
       ],
       label: label,
     );
+  }
+
+  /// [item] and the other servers' copies of it, found by its name and
+  /// matched on its provider ids. Servers in [exceptServerIds] aren't asked.
+  /// Only [item] when no other server answered with one.
+  Future<List<AggregatedItem>> findCopiesOf(
+    AggregatedItem item, {
+    Set<String> exceptServerIds = const {},
+  }) async {
+    final keys = titleMatchKeys(item);
+    final type = item.type;
+    if (keys.isEmpty || (type != 'Movie' && type != 'Series')) return [item];
+    final generation = _sessionRepo.accountSelectionGeneration;
+    try {
+      final found = await searchEachServer(
+        (repository) =>
+            repository.search(item.name, includeItemTypes: [type!], limit: 20),
+        label: 'copies of ${item.name}',
+        exceptServerIds: {item.serverId, ...exceptServerIds},
+      );
+      if (_sessionRepo.accountSelectionGeneration != generation) return [item];
+      return [
+        item,
+        for (final copy in found.expand((items) => items))
+          if (titleMatchKeys(copy).any(keys.contains)) copy,
+      ];
+    } catch (_) {
+      return [item];
+    }
   }
 
   Future<List<AggregatedItem>> _buildBrowsableGenresForSession(
@@ -1517,103 +1950,6 @@ class MultiServerRepository {
     return withoutBlockedItems(items);
   }
 
-  List<AggregatedItem> _sortAggregatedItems(
-    List<AggregatedItem> items, {
-    required String sortBy,
-    required String sortOrder,
-  }) {
-    final sorted = List<AggregatedItem>.of(items);
-    // Rows pass the full sort value, like 'DateCreated,SortName'.
-    final primarySortBy = sortBy.split(',').first;
-    if (primarySortBy == 'Random') {
-      sorted.shuffle();
-      return sorted;
-    }
-
-    // Items without a value count as the lowest, the way the server sorts
-    // them: first when the oldest or lowest come first, last when the newest
-    // or highest do. Ties fall back to the name, like the server's SortName
-    // tie-break.
-    final descending = sortOrder.toLowerCase() == 'descending';
-
-    int compareByName(AggregatedItem a, AggregatedItem b) {
-      final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
-      return descending ? -byName : byName;
-    }
-
-    int compareByKey(AggregatedItem a, AggregatedItem b) {
-      switch (primarySortBy) {
-        case 'DateCreated':
-          return _compareNullableDate(
-            _parseDateCreated(a.rawData['DateCreated']),
-            _parseDateCreated(b.rawData['DateCreated']),
-            descending: descending,
-          );
-        case 'PremiereDate':
-          return _compareNullableDate(
-            a.premiereDate,
-            b.premiereDate,
-            descending: descending,
-          );
-        case 'CommunityRating':
-          return _compareNullableNum(
-            a.communityRating,
-            b.communityRating,
-            descending: descending,
-          );
-        case 'CriticRating':
-          return _compareNullableNum(
-            a.criticRating?.toDouble(),
-            b.criticRating?.toDouble(),
-            descending: descending,
-          );
-        case 'Runtime':
-        case 'RunTimeTicks':
-          return _compareNullableNum(
-            a.runTimeTicks?.toDouble(),
-            b.runTimeTicks?.toDouble(),
-            descending: descending,
-          );
-        case 'ProductionYear':
-          return _compareNullableNum(
-            a.productionYear?.toDouble(),
-            b.productionYear?.toDouble(),
-            descending: descending,
-          );
-        default:
-          return 0;
-      }
-    }
-
-    sorted.sort((a, b) {
-      final byKey = compareByKey(a, b);
-      return byKey != 0 ? byKey : compareByName(a, b);
-    });
-    return sorted;
-  }
-
-  static DateTime? _parseDateCreated(dynamic value) => parseServerDate(value);
-
-  static int _compareNullableDate(
-    DateTime? a,
-    DateTime? b, {
-    bool descending = false,
-  }) {
-    if (a == null && b == null) return 0;
-    final ascending = a == null ? -1 : (b == null ? 1 : a.compareTo(b));
-    return descending ? -ascending : ascending;
-  }
-
-  static int _compareNullableNum(
-    double? a,
-    double? b, {
-    bool descending = false,
-  }) {
-    if (a == null && b == null) return 0;
-    final ascending = a == null ? -1 : (b == null ? 1 : a.compareTo(b));
-    return descending ? -ascending : ascending;
-  }
-
   static int _compareByLastPlayed(AggregatedItem a, AggregatedItem b) {
     final aDate = a.rawData['UserData']?['LastPlayedDate'] as String? ?? '';
     final bDate = b.rawData['UserData']?['LastPlayedDate'] as String? ?? '';
@@ -1626,3 +1962,12 @@ class MultiServerRepository {
     Future<Map<String, String>?> recentlyPlayed,
   ) => enrichNextUpItemsWithSeriesLastPlayed(items, client, recentlyPlayed);
 }
+
+/// A read of the signed-in server's watch history: [keys] once all of it is
+/// read, [partial] filling up while it is.
+typedef _PlayedRead = ({
+  int generation,
+  Future<Set<String>?> keys,
+  Set<String> partial,
+  DateTime started,
+});

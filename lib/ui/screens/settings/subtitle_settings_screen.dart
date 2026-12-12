@@ -72,6 +72,32 @@ class SubtitleSettingsScreen extends StatelessWidget {
                         SubtitleMode.none => l10n.subtitleModeNoneDescription,
                       },
                     ),
+                    // The web player restarts the stream for any subtitle
+                    // change, so it can't show one for a moment.
+                    if (!PlatformDetection.isWeb)
+                      SwitchPreferenceTile(
+                        preference: UserPreferences.rewindSubtitles,
+                        title: l10n.rewindSubtitles,
+                        subtitle: l10n.rewindSubtitlesDescription,
+                        icon: Icons.replay_10,
+                      ),
+                    SwitchPreferenceTile(
+                      preference: UserPreferences.quickSubtitleToggle,
+                      title: l10n.quickSubtitleToggle,
+                      subtitle: PlatformDetection.isTV
+                          ? l10n.quickSubtitleToggleDescriptionTv
+                          : PlatformDetection.useDesktopUi
+                          ? l10n.quickSubtitleToggleDescriptionDesktop
+                          : l10n.quickSubtitleToggleDescriptionMobile,
+                      icon: Icons.closed_caption,
+                    ),
+                    if (prefs.get(UserPreferences.quickSubtitleToggle))
+                      SwitchPreferenceTile(
+                        preference: UserPreferences.quickSubtitleToggleToast,
+                        title: l10n.quickSubtitleToggleToast,
+                        subtitle: l10n.quickSubtitleToggleToastDescription,
+                        icon: Icons.notifications_none,
+                      ),
                     MultiSelectPreferenceTile(
                       preference: UserPreferences.subtitleDownloadLanguages,
                       title: l10n.subtitleDownloadLanguages,

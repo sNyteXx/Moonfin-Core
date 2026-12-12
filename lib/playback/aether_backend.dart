@@ -12,6 +12,8 @@ import '../preference/user_preferences.dart';
 import '../util/loggable_url.dart';
 import '../util/platform_detection.dart';
 
+import 'aether_buffer_ahead.dart';
+import 'aether_video_processing.dart';
 import 'apple_display_cadence.dart';
 import 'apple_secondary_subtitle_controls.dart';
 import 'device_profile_builder.dart';
@@ -20,6 +22,7 @@ import 'engine_trust.dart';
 import 'known_defects.dart';
 import 'letterbox_croppers.dart';
 import 'lossless_audio_bridge.dart';
+import 'playback_network_stats.dart';
 import 'server_transcode_capabilities.dart';
 import 'subtitle_fonts.dart';
 
@@ -29,7 +32,11 @@ import 'subtitle_fonts.dart';
 /// no native player UI: Flutter owns the OSD and the video arrives through
 /// the `moonfin/aether_video` platform view.
 class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
-    implements PlayerBackend, SubtitleLoadingBackend, SecondarySubtitleBackend {
+    implements
+        PlayerBackend,
+        SubtitleLoadingBackend,
+        SecondarySubtitleBackend,
+        PlaybackNetworkStatsSource {
   AetherBackend(this._prefs) {
     _eventSub = _events.receiveBroadcastStream().listen(
       _handleEvent,
@@ -52,6 +59,7 @@ class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   Duration _buffer = Duration.zero;
+  PlaybackNetworkStats? _networkStats;
   LiveSeekWindow? _liveSeekWindow;
   bool _isPlaying = false;
   bool _isBuffering = false;
@@ -71,6 +79,7 @@ class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
   final _tracksChangedController = StreamController<void>.broadcast();
 
   bool _disposed = false;
+  int _loadGeneration = 0;
   EngineTrust? _trust;
   Timer? _audioDelayDebounce;
 
@@ -116,7 +125,7 @@ class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
   }) => _invoke<void>('setUiMetadata', {
     'topTitle': title,
     'topSubtitle': artist,
-    'logoUrl': artworkUrl ?? '',
+    'artworkUrl': artworkUrl ?? '',
     'hasNext': hasNext,
     'hasPrevious': true,
   });
@@ -149,6 +158,21 @@ class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
     _subtitleLoadingStream.add(loading);
   }
 
+  // The engine has no single read-ahead limit in seconds and no memory
+  // budget for the buffer, so the ceiling and memory rows stay out.
+  // `bufferedMs` is zero on live, which has no duration, so this reads the
+  // engine's buffer frontier instead.
+  PlaybackNetworkStats _networkStatsFrom(Map<String, dynamic> map) {
+    final ahead = _toInt(map['bufferedPositionMs']) - _toInt(map['positionMs']);
+    return PlaybackNetworkStats(
+      bufferAhead: Duration(milliseconds: ahead < 0 ? 0 : ahead),
+      activityBitsPerSecond: map['networkActivityBps'] == null
+          ? null
+          : _toInt(map['networkActivityBps']),
+      rebuffers: _toInt(map['rebuffers']),
+    );
+  }
+
   void _handleEvent(dynamic event) {
     if (_disposed || event is! Map) return;
     final map = event.map((k, v) => MapEntry(k.toString(), v));
@@ -159,6 +183,7 @@ class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
         _position = Duration(milliseconds: _toInt(map['positionMs']));
         _duration = Duration(milliseconds: _toInt(map['durationMs']));
         _buffer = Duration(milliseconds: _toInt(map['bufferedMs']));
+        _networkStats = _networkStatsFrom(map);
         _liveSeekWindow = map['liveEdgeMs'] == null
             ? null
             : LiveSeekWindow(
@@ -290,6 +315,10 @@ class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
         ? mediaItem
         : payload['url']?.toString() ?? '';
     if (_disposed || url.isEmpty) return;
+    final generation = ++_loadGeneration;
+    final videoProcessing = await aetherVideoProcessingArgs(_prefs);
+    // A stop or a newer load that came in during the wait wins.
+    if (_disposed || generation != _loadGeneration) return;
     updateSubtitleDelaySession(payload['subtitleDelaySessionId'] as int?);
 
     final headers = payload['headers'] is Map
@@ -317,6 +346,7 @@ class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
     });
 
     _liveSeekWindow = null;
+    _networkStats = null;
     await _invoke<void>('setSource', {
       'url': url,
       'headers': headers,
@@ -329,6 +359,7 @@ class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
         downmixToStereo: _prefs.get(UserPreferences.downmixToStereo),
       ),
       'isLive': payload['isLive'] == true,
+      'declaredDurationMs': payload['declaredDurationMs'],
       'mediaType': payload['mediaType']?.toString() ?? 'video',
       'normalizationGainDb':
           (payload['normalizationGainDb'] as num?)?.toDouble(),
@@ -341,6 +372,7 @@ class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
       'secondarySubtitleTrackId': payload['secondarySubtitleTrackId'],
       'secondarySubtitleUrl': payload['secondarySubtitleUrl'],
       'subtitleDelayMs': (subtitleDelaySeconds * 1000).round(),
+      'audioDelayMs': (_audioDelaySeconds * 1000).round(),
       'secondarySubtitleDelayMs': payload['secondarySubtitleDelayMs'] ?? 0,
       'secondarySubtitleOffset': PlaybackManager.clampSecondarySubtitleOffset(
         (payload['secondarySubtitleOffset'] as num?)?.toDouble() ??
@@ -349,6 +381,16 @@ class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
       'secondarySubtitleFontSize': payload['secondarySubtitleFontSize'],
       'secondarySubtitleTextColor': payload['secondarySubtitleTextColor'],
       ...appleTvCadenceArgs(_prefs),
+      ...videoProcessing,
+      'nightMode': _prefs.get(UserPreferences.audioNightMode),
+      'binaural': _prefs.get(UserPreferences.binauralHeadphones),
+      'loudnessTargetLufs': int.tryParse(
+        _prefs.get(UserPreferences.loudnessTargetLufs),
+      ),
+      'atmosSpeakerLayout': _prefs.get(UserPreferences.atmosSpeakerLayout),
+      'forwardBufferSegments': aetherForwardBufferSegments(
+        _prefs.get(UserPreferences.bufferAhead),
+      ),
     });
   }
 
@@ -387,7 +429,11 @@ class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
   LiveSeekWindow? get liveSeekWindow => _liveSeekWindow;
 
   @override
+  PlaybackNetworkStats? get networkStats => _networkStats;
+
+  @override
   Future<void> stop() async {
+    _loadGeneration++;
     _pendingEmbeddedSubtitle = null;
     await _invoke<void>('stop');
     _stopStallWatchdog();
@@ -494,6 +540,7 @@ class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
   }) {
     final maxBitrate = int.tryParse(_prefs.get(UserPreferences.maxBitrate));
     final maxResolution = _prefs.get(UserPreferences.maxVideoResolution);
+    final softwareHevc = decodesHevcOnlyFromOriginalFile;
     final softwareAv1Uhd =
         PlatformDetection.offersAv1SoftwareUhd &&
         _prefs.get(UserPreferences.av1SoftwareUhdDirectPlay);
@@ -519,15 +566,17 @@ class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
       maxResolution: maxResolution,
       pgsDirectPlay: _prefs.get(UserPreferences.pgsDirectPlay),
       assDirectPlay: _prefs.get(UserPreferences.assDirectPlay),
+      supportsTtmlSubtitles: false,
       supportsAvc: PlatformDetection.supportsAvc,
       supportsAvcHigh10: PlatformDetection.supportsAvcHigh10,
       avcMainLevel: PlatformDetection.avcMainLevel,
       avcHigh10Level: PlatformDetection.avcHigh10Level,
       capsAvcRefFrames: false,
-      supportsHevc: PlatformDetection.supportsHevc,
-      supportsHevcMain10: PlatformDetection.supportsHevcMain10,
+      supportsHevc: PlatformDetection.supportsHevc || softwareHevc,
+      supportsHevcMain10: PlatformDetection.supportsHevcMain10 || softwareHevc,
       transcodeHevcAllowed: serverAllowsHevcTranscode(),
       hevcRequiresFmp4Hls: true,
+      hevcDirectPlayOnly: softwareHevc,
       hlsAudioForAvFoundation: true,
       hevcMainLevel: PlatformDetection.hevcMainLevel,
       supportsHevcDolbyVision: PlatformDetection.supportsHevcDolbyVision,
@@ -543,6 +592,10 @@ class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
       supportsAv1Hdr10Plus: PlatformDetection.supportsAv1Hdr10Plus,
       rendersAv1DoviViaHdr10BaseLayer: true,
       supportsVc1: PlatformDetection.supportsVc1,
+      // AetherEngine demuxes AVI and decodes MPEG-4 Part 2 in software.
+      supportsMpeg4: true,
+      directPlayVideoContainers:
+          '${DeviceProfileBuilder.defaultDirectPlayVideoContainers},avi',
       maxResolutionAvcWidth: PlatformDetection.maxResolutionAvcWidth,
       maxResolutionAvcHeight: PlatformDetection.maxResolutionAvcHeight,
       maxResolutionHevcWidth: PlatformDetection.maxResolutionHevcWidth,
@@ -783,7 +836,9 @@ class AetherBackend with SubtitleDelayState, AppleSecondarySubtitleControls
   bool get demuxesEmbeddedSubtitles => true;
 
   @override
-  bool get decodesHevcOnlyFromOriginalFile => false;
+  bool get decodesHevcOnlyFromOriginalFile =>
+      PlatformDetection.offersHevcSoftwareDecode &&
+      _prefs.get(UserPreferences.hevcSoftwareDirectPlay);
 
   // Same engine as the Apple TV backend, so a seek costs the same reopen.
   // Provisional pending a trace of its own.

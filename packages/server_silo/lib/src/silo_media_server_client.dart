@@ -6,9 +6,9 @@ import 'package:server_core/server_core.dart';
 import 'api/silo_account_api.dart';
 import 'api/silo_admin_items_api.dart';
 import 'api/silo_instant_mix_api.dart';
+import 'api/silo_issues_api.dart';
 import 'api/silo_items_api.dart';
 import 'api/silo_user_library_api.dart';
-import 'api/silo_live_tv_api.dart';
 import 'api/silo_auth_api.dart';
 import 'api/silo_image_api.dart';
 import 'api/silo_display_preferences_api.dart';
@@ -18,7 +18,9 @@ import 'api/silo_watch_party_api.dart';
 import 'api/silo_images_api.dart';
 import 'api/silo_unsupported.dart';
 import 'api/silo_playback_api.dart';
+import 'api/silo_playback_control_api.dart';
 import 'api/silo_profiles_api.dart';
+import 'api/silo_subtitle_sync_api.dart';
 import 'api/silo_system_api.dart';
 import 'api/silo_user_views_api.dart';
 import 'api/silo_users_api.dart';
@@ -80,6 +82,7 @@ class SiloMediaServerClient extends MediaServerClient
       _profileId = null;
       _profileToken = null;
       (usersApi as SiloUsersApi).forgetAccount();
+      _forgetImageLoads();
       _forgetProfileReads();
     });
     for (final dio in [_dio, _authDio]) {
@@ -118,8 +121,17 @@ class SiloMediaServerClient extends MediaServerClient
     session.identityChanged();
     // Another profile of the same login: the reads kept for the
     // previous one (its rows, libraries, settings, permissions) don't
-    // apply. Picking a first profile has nothing to forget.
+    // apply. Picking a first profile has nothing else to forget, but
+    // images that failed while acting as the bare account may load now.
+    _forgetImageLoads();
     if (previous != null) _forgetProfileReads();
+  }
+
+  /// Image failures and loads of the previous login or profile: what was
+  /// read as it may differ now.
+  void _forgetImageLoads() {
+    imageResolver.forget();
+    _profileAvatarsLoad = null;
   }
 
   void _forgetProfileReads() {
@@ -127,6 +139,8 @@ class SiloMediaServerClient extends MediaServerClient
     itemsApi.noteProfileChanged();
     downloadsApi.invalidateCapability();
     playbackApi.forgetCapabilities();
+    playbackControlApi.forget();
+    subtitleSyncApi.forgetStatus();
   }
 
   /// Proof that a PIN-locked profile was unlocked (`X-Profile-Token`).
@@ -145,6 +159,8 @@ class SiloMediaServerClient extends MediaServerClient
     if (token == _profileToken) return;
     _profileToken = token;
     session.identityChanged();
+    // Images refused while the proof was missing or rejected load now.
+    if (token != null) _forgetImageLoads();
   }
 
   // Progress goes out every few seconds and would fill the report inside an
@@ -323,7 +339,35 @@ class SiloMediaServerClient extends MediaServerClient
     registry: images,
     baseUrl: () => _baseUrl,
     load: _loadArtwork,
+    // An avatar that failed may be tried again almost at once: it fails
+    // mostly while a switch is still settling, and the avatar widget's own
+    // retries (seconds apart) must reach the server.
+    retryAfterFor: (id) =>
+        _isProfileId(id) ? const Duration(seconds: 1) : null,
   );
+
+  Future<void>? _profileAvatarsLoad;
+
+  Future<void> _loadProfileAvatars() {
+    late final Future<void> loading;
+    loading = () async {
+      for (final profile in await profilesApi.list()) {
+        registerSiloProfileAvatar(images, profile);
+      }
+    }().whenComplete(() {
+      // Only this read: after a switch a newer one may sit there.
+      if (identical(_profileAvatarsLoad, loading)) _profileAvatarsLoad = null;
+    });
+    return loading;
+  }
+
+  /// Profile ids are UUIDs, person and library ids are numbers, and genre
+  /// and studio ids carry a `silo-genre:` style prefix.
+  static bool _isProfileId(String id) =>
+      id.contains('-') &&
+      !id.contains(':') &&
+      parseSiloCollectionId(id) == null &&
+      siloTypeOfId(id) == null;
 
   /// Reads what Silo has on [id] so its artwork is registered: a catalog
   /// item by its content id, otherwise a library, a profile (avatars) or a
@@ -333,24 +377,19 @@ class SiloMediaServerClient extends MediaServerClient
       // Reading the item registers its artwork: a title's detail (shared
       // with its page, if that is loading too), a season from its series'
       // list, a collection with its list.
-      await itemsApi.getItem(id);
+      await itemsApi.getItemSummary(id);
+      return;
+    }
+    // Genres and studios have no artwork on Silo.
+    if (isSyntheticSiloId(id)) return;
+    if (_isProfileId(id)) {
+      // One read serves every avatar asked for meanwhile.
+      await (_profileAvatarsLoad ??= _loadProfileAvatars());
       return;
     }
     // Library posters register as the list is read (kept five minutes).
     await userViewsApi.getUserViews(includeHidden: true);
     if (images.knows(id)) return;
-    if (id.contains('-')) {
-      // Profile ids are UUIDs, and person and library ids are numbers.
-      for (final profile in await profilesApi.list()) {
-        images.note(profile.id);
-        images.register(
-          profile.id,
-          SiloImageType.primary,
-          profile.json['avatar_url'] as String?,
-        );
-      }
-      return;
-    }
     final person = await _dio.get<dynamic>(
       '/api/v2/catalog/people/${Uri.encodeComponent(id)}',
     );
@@ -363,6 +402,16 @@ class SiloMediaServerClient extends MediaServerClient
 
   @override
   late final SystemApi systemApi = SiloSystemApi(_dio);
+
+  /// Silo's media issue reports (no Moonfin interface, see [SiloIssuesApi]).
+  late final SiloIssuesApi issuesApi = SiloIssuesApi(_dio);
+
+  /// Silo's subtitle sync to the audio (no Moonfin interface, see
+  /// [SiloSubtitleSyncApi]).
+  late final SiloSubtitleSyncApi subtitleSyncApi = SiloSubtitleSyncApi(
+    _dio,
+    clock: () => session.now,
+  );
 
   /// Silo's household profiles (no Moonfin interface, see [SiloProfilesApi]).
   late final SiloProfilesApi profilesApi = SiloProfilesApi(_dio);
@@ -378,6 +427,13 @@ class SiloMediaServerClient extends MediaServerClient
   /// Silo's realtime events socket: its capability and tickets (no Moonfin
   /// interface, see [SiloEventsApi]).
   late final SiloEventsApi eventsApi = SiloEventsApi(
+    _dio,
+    baseUrl: () => _baseUrl,
+  );
+
+  /// Silo's playback control socket: its capability, tickets and URL (no
+  /// Moonfin interface, see [SiloPlaybackControlApi]).
+  late final SiloPlaybackControlApi playbackControlApi = SiloPlaybackControlApi(
     _dio,
     baseUrl: () => _baseUrl,
   );
@@ -431,7 +487,7 @@ class SiloMediaServerClient extends MediaServerClient
   );
 
   @override
-  final LiveTvApi liveTvApi = const SiloLiveTvApi();
+  final LiveTvApi liveTvApi = const NoLiveTvApi();
 
   @override
   final InstantMixApi instantMixApi = const SiloInstantMixApi();

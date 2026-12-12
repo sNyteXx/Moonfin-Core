@@ -28,7 +28,11 @@ import '../../../auth/repositories/user_repository.dart';
 import '../../../playback/cinema_skip_controller.dart';
 import '../../../playback/apple_player_ui.dart';
 import '../../../playback/native_apple_player_backend.dart';
+import '../../../playback/now_playing_artwork.dart';
+import '../../../playback/paused_background_exit.dart';
 import '../../../playback/appletv_subtitles.dart';
+import '../../../playback/appletv_track_options.dart';
+import '../../../playback/rewind_subtitles.dart';
 import '../../../playback/subtitle_cue_loader.dart';
 import '../../../playback/playback_info_sections.dart';
 import '../../../syncplay/syncplay_manager.dart';
@@ -36,6 +40,7 @@ import '../../../watch_party/silo_watch_party_manager.dart';
 import '../../widgets/watch_party/watch_party_player_overlay.dart';
 import '../watch_party/silo_watch_party_screen.dart';
 import '../../theme/app_theme_controller.dart';
+import '../../widgets/nav_styles/nav_art.dart';
 import '../../screensaver/screensaver_controller.dart';
 import '../../navigation/app_router.dart';
 import '../../navigation/destinations.dart';
@@ -46,10 +51,13 @@ import '../../../util/remote_subtitle_labels.dart';
 import '../../../util/subtitle_appearance_schedule.dart';
 import '../../../util/episode_playability.dart';
 import '../../../util/overview_text.dart';
+import '../../../platform/pip_service.dart';
 import '../../../util/platform_detection.dart';
 import 'appletv_playback_prompt_controller.dart';
 import 'episode_browser.dart';
 import 'osd_buttons.dart';
+import 'video_queue_panel.dart';
+import 'playback_ended_by_server.dart';
 
 class AppleTvPlayerHostScreen extends StatefulWidget {
   const AppleTvPlayerHostScreen({super.key});
@@ -59,15 +67,21 @@ class AppleTvPlayerHostScreen extends StatefulWidget {
       _AppleTvPlayerHostScreenState();
 }
 
-class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
+class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen>
+    with WidgetsBindingObserver {
   StreamSubscription<void>? _exitSub;
   StreamSubscription<void>? _queueSub;
   StreamSubscription<void>? _sessionEndedSub;
+  StreamSubscription<String>? _endedByServerSub;
+  StreamSubscription<dynamic>? _finishedItemStopSub;
+  String? _lastMarkedPlayedItemId;
   StreamSubscription<PlaybackBringupState>? _bringupSub;
   StreamSubscription<bool>? _reconnectingSub;
   StreamSubscription<Map<String, dynamic>>? _actionSub;
   bool _exiting = false;
-  bool _exitFinished = false;
+  // The item an exit marked finished. A remote can move the queue before
+  // dispose stops it, and only this item should count as watched.
+  Object? _finishedExitItem;
   final Map<String, List<Map<String, dynamic>>> _castCache = {};
   String? _castResolving;
   AppleTvPlaybackPromptController? _prompts;
@@ -76,6 +90,7 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
   String? _deviceLabel;
   final _chaptersFetchedItemIds = <String>{};
   StreamSubscription<Duration>? _positionSub;
+  RewindSubtitles? _rewindSubtitles;
   UserPreferences? _prefsListened;
   (SubtitleStyle, double, double, int)? _lastSubtitleStyle;
   String _lastTrickplayPrefs = '';
@@ -99,7 +114,19 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
   PlaybackBringupState _bringupState = const PlaybackBringupState.idle();
   EpisodeBrowserController? _episodeBrowser;
   bool _episodeBrowserShown = false;
+  bool _queueBrowserShown = false;
   late final CinemaSkipController _cinemaSkip;
+  late final _pausedBackgroundExit = PausedBackgroundExit(
+    // Picture in picture or a group still needs the player.
+    mayClose: () =>
+        !_exiting &&
+        (_manager?.state.isPaused ?? false) &&
+        !(GetIt.instance.isRegistered<PipService>() &&
+            GetIt.instance<PipService>().isInPiP) &&
+        _syncPlay?.state.enabled != true &&
+        !_followingParty,
+    close: () => unawaited(_closeInBackground()),
+  );
 
   bool get _isCinemaPreroll =>
       _rawDataForQueueItem(_manager?.queueService.currentItem)?['__moonfinIsPreroll'] ==
@@ -167,6 +194,7 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
   @override
   void initState() {
     super.initState();
+    if (PlatformDetection.isIOS) WidgetsBinding.instance.addObserver(this);
     unawaited(playbackDeviceLabel().then((label) => _deviceLabel = label));
     _cinemaSkip = CinemaSkipController(
       onSkip: () => _manager?.nextInQueue() ?? Future<void>.value(),
@@ -192,9 +220,18 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
       _queueSub = manager.queueService.queueChangedStream.listen(
         (_) => _onQueueChanged(),
       );
+      _endedByServerSub = manager.endedByServerStream.listen((message) {
+        if (mounted) showPlaybackEndedByServer(context, message);
+      });
       _sessionEndedSub = manager.sessionEndedStream.listen(
         (_) => _handleExit(),
       );
+      _finishedItemStopSub = manager.finishedItemStopStream.listen((item) {
+        final itemId = _itemIdForQueueItem(item);
+        if (itemId != null && itemId.isNotEmpty) {
+          _markPlayed(itemId, item: item);
+        }
+      });
       _reconnectingSub = manager.reconnectingStream.listen((reconnecting) {
         if (!mounted) return;
         unawaited(
@@ -228,6 +265,7 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
           _prompts?.onPositionTick(position, manager.state.duration);
         }
         _syncCinemaSkip();
+        _rewindSubtitles?.onPosition(position);
       });
     }
     try {
@@ -241,6 +279,15 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
         queueSnapshot: _queueSnapshot,
         segmentService: () => _segmentService,
       );
+      if (manager != null) {
+        _rewindSubtitles = RewindSubtitles(
+          manager,
+          prefs,
+          onChanged: () {
+            if (mounted) _pushMetadata();
+          },
+        );
+      }
       _prefsListened = prefs;
       _lastTrickplayPrefs = _trickplayPrefsSnapshot(prefs);
       _lastTimeSlots = _timeSlotsSnapshot(prefs);
@@ -332,6 +379,7 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
         'stillWatchingContinue': l10n.stillWatchingContinue,
         'stillWatchingStop': l10n.stillWatchingStop,
         'fetchingSubtitles': l10n.fetchingSubtitles,
+        'paused': l10n.paused,
       }),
     );
   }
@@ -461,6 +509,22 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
 
 
 
+  String? _nowPlayingArtworkUrlForItem(dynamic item) {
+    if (item is! AggregatedItem && item is! Map) return null;
+    final raw = _rawDataForQueueItem(item);
+    final client = _clientForQueueItem(item);
+    if (raw == null || client == null) return null;
+    try {
+      return nowPlayingArtworkUrl(
+        client.imageApi,
+        raw,
+        itemId: _itemIdForQueueItem(item),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Map<String, dynamic>? _rawDataForQueueItem(dynamic item) {
     if (item is AggregatedItem) return item.rawData;
     if (item is Map) return item.cast<String, dynamic>();
@@ -493,40 +557,6 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
     } catch (_) {
       return null;
     }
-  }
-
-  String _artworkUrlForItem(dynamic item) {
-    final raw = _rawDataForQueueItem(item);
-    final itemId = _itemIdForQueueItem(item);
-    final imageApi = _clientForQueueItem(item)?.imageApi;
-    if (raw == null || itemId == null || itemId.isEmpty || imageApi == null) {
-      return '';
-    }
-    final imageTags = raw['ImageTags'] as Map?;
-    final primaryTag = (imageTags?['Primary'] as String?)?.trim();
-    final thumbTag = (imageTags?['Thumb'] as String?)?.trim();
-    final backdropTags = raw['BackdropImageTags'] as List?;
-    final backdropTag = backdropTags?.isNotEmpty == true
-        ? backdropTags!.first.toString().trim()
-        : null;
-    if (primaryTag != null && primaryTag.isNotEmpty) {
-      return imageApi.getPrimaryImageUrl(
-        itemId,
-        maxHeight: 420,
-        tag: primaryTag,
-      );
-    }
-    if (thumbTag != null && thumbTag.isNotEmpty) {
-      return imageApi.getThumbImageUrl(itemId, maxWidth: 960, tag: thumbTag);
-    }
-    if (backdropTag != null && backdropTag.isNotEmpty) {
-      return imageApi.getBackdropImageUrl(
-        itemId,
-        maxWidth: 1280,
-        tag: backdropTag,
-      );
-    }
-    return '';
   }
 
   List<Map<String, dynamic>> _streamInfoSections(PlaybackManager manager) {
@@ -656,6 +686,7 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
     prefs.get(UserPreferences.trickPlayVerticalPositionPercent),
     prefs.get(UserPreferences.trickPlayFollowScrubPosition),
     prefs.get(UserPreferences.trickPlayPauseWhileScrubbing),
+    prefs.get(UserPreferences.appleTvClickpadSeekMode).name,
   ].join('|');
 
   String _timeSlotsSnapshot(UserPreferences prefs) =>
@@ -755,7 +786,8 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
         item.type == 'MusicAlbum' ||
         item.type == 'AudioBook' ||
         mediaType == 'Audio';
-    return client.serverType == ServerType.jellyfin &&
+    return (client.serverType == ServerType.jellyfin ||
+            client.serverType == ServerType.silo) &&
         canManage &&
         item.mediaSources.isNotEmpty &&
         item.type != 'Photo' &&
@@ -816,6 +848,7 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
           client.itemsApi,
           item.id,
           languages,
+          mediaSourceId: manager.currentResolution?.mediaSourceId,
         );
       } catch (error) {
         await backend.hideSubtitleProgress(
@@ -914,6 +947,7 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
       client: client,
       item: item,
       existingIndexes: existingIndexes,
+      mediaSourceId: _manager?.currentResolution?.mediaSourceId,
       keepGoing: () => mounted,
     );
   }
@@ -1209,14 +1243,16 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
     );
   }
 
-  void _markPlayed(String itemId) {
-    final item = _manager?.queueService.currentItem;
+  void _markPlayed(String itemId, {dynamic item}) {
+    if (_lastMarkedPlayedItemId == itemId) return;
+    _lastMarkedPlayedItemId = itemId;
+    final target = item ?? _manager?.queueService.currentItem;
     try {
-      final client = _clientForQueueItem(item);
+      final client = _clientForQueueItem(target);
       if (client == null) return;
       final mutations = ItemMutationRepository(client);
       unawaited(mutations.setPlayed(itemId, isPlayed: true).catchError((_) {}));
-      final raw = _rawDataForQueueItem(item);
+      final raw = _rawDataForQueueItem(target);
       if (raw != null) {
         final existingUserData = raw['UserData'];
         final userData = existingUserData is Map<String, dynamic>
@@ -1225,6 +1261,8 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
                   ? existingUserData.cast<String, dynamic>()
                   : <String, dynamic>{});
         userData['Played'] = true;
+        userData['PlaybackPositionTicks'] = 0;
+        userData['PlayedPercentage'] = null;
         raw['UserData'] = userData;
       }
     } catch (_) {}
@@ -1244,49 +1282,7 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
         ((raw?['Taglines'] as List?)?.firstOrNull as String?)?.trim() ??
         '';
     if (overview.isEmpty) return null;
-    return {'overview': overview, 'imageUrl': _artworkUrlForItem(item)};
-  }
-
-  List<Map<String, dynamic>> _trackOptions(
-    List<Map<String, dynamic>> streams,
-    int? selectedIndex, {
-    required bool audio,
-  }) {
-    final options = <Map<String, dynamic>>[];
-    for (final s in streams) {
-      final index = (s['Index'] as int?) ?? -1;
-      final displayTitle = s['DisplayTitle'] as String?;
-      final title = s['Title'] as String?;
-      final language = s['Language'] as String?;
-      final codec = s['Codec'] as String?;
-      final label = displayTitle ?? title ?? language ?? 'Track';
-      final String subtitle;
-      if (audio) {
-        subtitle = [
-          if (language != null && displayTitle != null) language,
-          if (codec != null) codec.toUpperCase(),
-          if (s['Channels'] != null) '${s['Channels']}ch',
-        ].join(' · ');
-      } else {
-        final subtitleType =
-            ((codec == null || codec.isEmpty) ? 'Unknown' : codec)
-                .toUpperCase();
-        final deliveryMethod = (s['DeliveryMethod'] as String?)
-            ?.trim()
-            .toLowerCase();
-        final location = s['IsExternal'] == true
-            ? 'External'
-            : (deliveryMethod == 'embed' ? 'Embedded' : 'Internal');
-        subtitle = '$subtitleType · $location';
-      }
-      options.add({
-        'index': index,
-        'label': label,
-        'subtitle': subtitle,
-        'selected': index == selectedIndex,
-      });
-    }
-    return options;
+    return {'overview': overview};
   }
 
   void _pushMetadata({String? skipCastResolutionForId}) {
@@ -1387,12 +1383,15 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
       hasNext: manager.queueService.hasNext,
       skipForwardMs: skipForwardMs,
       skipBackMs: skipBackMs,
-      audioTracks: _trackOptions(
+      clickpadSeekMode:
+          _prefsListened?.get(UserPreferences.appleTvClickpadSeekMode) ??
+          AppleTvClickpadSeekMode.always,
+      audioTracks: appleTvTrackOptions(
         audioStreams,
         manager.audioStreamIndex,
         audio: true,
       ),
-      subtitleTracks: _trackOptions(
+      subtitleTracks: appleTvTrackOptions(
         subtitleStreams,
         manager.subtitleStreamIndex,
         audio: false,
@@ -1401,7 +1400,7 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
         manager: manager,
         prefs: GetIt.instance<UserPreferences>(),
         l10n: AppLocalizations.of(context),
-        tracks: _trackOptions(
+        tracks: appleTvTrackOptions(
           subtitleStreams,
           manager.secondarySubtitleStreamIndex,
           audio: false,
@@ -1409,6 +1408,7 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
         sourceStreams: subtitleStreams,
       ),
       logoUrl: _logoUrlForItem(item),
+      artworkUrl: _nowPlayingArtworkUrlForItem(item),
       streamInfoSections: _streamInfoSections(manager),
       streamInfoTitle: AppLocalizations.of(context).playbackInformation,
       streamInfoDroppedFramesLabel: AppLocalizations.of(
@@ -1425,6 +1425,7 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
       syncPlay: _syncPlayPayload(),
       osdButtons: _osdButtons(),
       canBrowseEpisodes: _canBrowseEpisodes(item),
+      canBrowseQueue: _canBrowseQueue(),
       transportDocked: _transportDocked(),
     );
 
@@ -1451,11 +1452,7 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
   /// rather than reading an empty list as every button switched off.
   List<String>? _osdButtons() {
     try {
-      final ids = visibleOsdButtonIds(GetIt.instance<UserPreferences>());
-      // Everyone in a watch party hears the same track.
-      return _followingParty
-          ? ids.where((id) => id != OsdButton.audio.id).toList()
-          : ids;
+      return visibleOsdButtonIds(GetIt.instance<UserPreferences>());
     } catch (_) {
       return null;
     }
@@ -1470,7 +1467,9 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
   }
 
   void _onSyncPlayChanged() {
-    if (mounted) _pushMetadata();
+    if (!mounted) return;
+    _refreshQueueBrowser();
+    _pushMetadata();
   }
 
   bool _canBrowseEpisodes(dynamic item) => canBrowseEpisodes(
@@ -1544,13 +1543,7 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
     final imageApi = browser.client.imageApi;
     final playing = browser.playing;
     final episodes = browser.episodes;
-    bool hideOverview;
-    try {
-      hideOverview = GetIt.instance<UserPreferences>()
-          .effectiveHideDetailsMediaDescription;
-    } catch (_) {
-      hideOverview = false;
-    }
+    final hideOverview = _hideOverviews;
     final String message;
     if (browser.failed) {
       message = l10n.errorLoadingEpisodes;
@@ -1590,6 +1583,112 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
       ],
       'loading': episodes == null && !browser.failed,
       'message': message,
+    };
+  }
+
+  bool get _hideOverviews {
+    try {
+      return GetIt.instance<UserPreferences>()
+          .effectiveHideDetailsMediaDescription;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The queue opens in the same native panel as the episodes, without
+  /// seasons, and only while it's this player's to move.
+  bool _canBrowseQueue() {
+    final manager = _manager;
+    if (manager == null ||
+        _syncPlay?.state.enabled == true ||
+        _followingParty) {
+      return false;
+    }
+    try {
+      return isQueueButtonVisible(
+        GetIt.instance<UserPreferences>(),
+        manager.queueService,
+        offline: manager.isOfflinePlayback,
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _openQueueBrowser() {
+    if (!_canBrowseQueue()) return;
+    _queueBrowserShown = true;
+    unawaited(
+      _backend?.showEpisodeBrowser(_queueBrowserContent()) ??
+          Future<void>.value(),
+    );
+  }
+
+  void _refreshQueueBrowser() {
+    if (!_queueBrowserShown) return;
+    if (_canBrowseQueue()) {
+      unawaited(
+        _backend?.updateEpisodeBrowser(_queueBrowserContent()) ??
+            Future<void>.value(),
+      );
+      return;
+    }
+    _queueBrowserShown = false;
+    unawaited(_backend?.hideEpisodeBrowser() ?? Future<void>.value());
+  }
+
+  /// Carries the index and the item both, so a pick from a queue that changed
+  /// since it was drawn can't start a different item.
+  String _queueRowId(int index, AggregatedItem item) => '$index:${item.id}';
+
+  Future<void> _playFromQueueBrowser(String rowId) async {
+    _queueBrowserShown = false;
+    final manager = _manager;
+    if (manager == null ||
+        !_canBrowseQueue() ||
+        _bringupState.phase.isInProgress) {
+      return;
+    }
+    final queue = manager.queueService;
+    final items = queue.items;
+    for (var index = 0; index < items.length; index++) {
+      if (_queueRowId(index, queueItem(items[index])) != rowId) continue;
+      if (index == queue.currentIndex) return;
+      // The prompts never hear about a pick on the native panel, so it counts
+      // as the viewer being here.
+      _prompts?.consecutiveEpisodes = 0;
+      await manager.playFromQueue(index);
+      return;
+    }
+  }
+
+  Map<String, dynamic> _queueBrowserContent() {
+    final l10n = AppLocalizations.of(context);
+    final queue = _manager?.queueService;
+    final items = queue?.items ?? const [];
+    final hideOverview = _hideOverviews;
+    return {
+      'title': l10n.playerQueue,
+      'episodes': [
+        for (final (index, item) in items.map(queueItem).indexed)
+          {
+            'id': _queueRowId(index, item),
+            'line': queueItemLine(l10n, item),
+            'title': item.name,
+            'overview':
+                hidesMediaDescription(
+                  itemType: item.type,
+                  hideMediaDescription: hideOverview,
+                )
+                ? ''
+                : (item.overview ?? ''),
+            'imageUrl': navWideArtUrl(item) ?? '',
+            'progress': episodeProgress(item),
+            'played': item.isPlayed,
+            'playing': index == queue?.currentIndex,
+          },
+      ],
+      'message': items.isEmpty ? l10n.queueIsEmpty : '',
     };
   }
 
@@ -1766,6 +1865,7 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
     _pushParty();
     if (party.controlsPlayback == _followingParty) return;
     _followingParty = party.controlsPlayback;
+    _refreshQueueBrowser();
     _pushMetadata();
     if (_followingParty) return;
     final navigator = Navigator.of(context, rootNavigator: true);
@@ -1785,11 +1885,24 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
   }
 
   void _onQueueChanged() {
+    _lastMarkedPlayedItemId = null;
+    _rewindSubtitles?.reset();
     _closeEpisodeBrowser(hideNative: true);
+    _refreshQueueBrowser();
     _prompts?.onQueueChanged();
     _syncCinemaSkip();
     _loadSegmentsForCurrentItem();
     _pushMetadata();
+  }
+
+  void _noteSeekForSubtitles(Duration from, Duration to) {
+    _rewindSubtitles?.onSeek(
+      from,
+      to,
+      streams:
+          _manager?.currentResolution?.mediaStreams ??
+          const <Map<String, dynamic>>[],
+    );
   }
 
   void _handleUiAction(Map<String, dynamic> action) {
@@ -1822,7 +1935,9 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
         }
         final positionMs = (action['positionMs'] as num?)?.toInt();
         if (positionMs != null) {
-          unawaited(manager.seekTo(Duration(milliseconds: positionMs)));
+          final to = Duration(milliseconds: positionMs);
+          _noteSeekForSubtitles(manager.state.position, to);
+          unawaited(manager.seekTo(to));
           _prompts?.onUserSeeked();
         }
       case 'userSeeked':
@@ -1831,9 +1946,12 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
         // about it without the player being moved a second time.
         final seekedToMs = (action['positionMs'] as num?)?.toInt();
         if (seekedToMs != null) {
-          unawaited(
-            manager.notifyExternalSeek(Duration(milliseconds: seekedToMs)),
-          );
+          final to = Duration(milliseconds: seekedToMs);
+          final fromMs = (action['fromMs'] as num?)?.toInt();
+          if (fromMs != null) {
+            _noteSeekForSubtitles(Duration(milliseconds: fromMs), to);
+          }
+          unawaited(manager.notifyExternalSeek(to));
         }
         _prompts?.onUserSeeked();
       case 'nextUpPlay':
@@ -1946,6 +2064,8 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
         );
       case 'openEpisodes':
         _openEpisodeBrowser();
+      case 'openQueue':
+        _openQueueBrowser();
       case 'selectEpisodesSeason':
         final seasonId = action['seasonId']?.toString();
         if (seasonId != null && seasonId.isNotEmpty) {
@@ -1954,18 +2074,34 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
       case 'selectEpisode':
         final episodeId = action['episodeId']?.toString();
         if (episodeId != null && episodeId.isNotEmpty) {
-          unawaited(_playFromEpisodeBrowser(episodeId));
+          unawaited(
+            _queueBrowserShown
+                ? _playFromQueueBrowser(episodeId)
+                : _playFromEpisodeBrowser(episodeId),
+          );
         }
       case 'episodesClosed':
+        _queueBrowserShown = false;
         _closeEpisodeBrowser();
     }
     Future<void>.delayed(const Duration(milliseconds: 300), _pushMetadata);
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) =>
+      _pausedBackgroundExit.onLifecycleChanged(state);
+
+  // The route can't finish leaving until the app is back, so the stop goes
+  // out first while the app is still running.
+  Future<void> _closeInBackground() async {
+    await _manager?.stop(userInitiated: false);
+    _handleExit();
+  }
+
   void _handleExit({bool finished = false}) {
     if (_exiting || !mounted) return;
     _exiting = true;
-    _exitFinished = finished;
+    _finishedExitItem = finished ? _manager?.queueService.currentItem : null;
     unawaited(_backend?.dismissPlayer() ?? Future<void>.value());
     if (context.canPop()) {
       context.pop();
@@ -1974,12 +2110,16 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pausedBackgroundExit.dispose();
     _cinemaSkip.removeListener(_syncCinemaSkipButton);
     _cinemaSkip.dispose();
     _trickplayLoadGeneration++;
     _exitSub?.cancel();
     _queueSub?.cancel();
     _sessionEndedSub?.cancel();
+    _endedByServerSub?.cancel();
+    _finishedItemStopSub?.cancel();
     _bringupSub?.cancel();
     _reconnectingSub?.cancel();
     _actionSub?.cancel();
@@ -2003,7 +2143,8 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen> {
     try {
       final manager = GetIt.instance<PlaybackManager>();
       if (!manager.playbackDeferredToExternalPlayer) {
-        if (_exitFinished) {
+        if (_finishedExitItem != null &&
+            identical(manager.queueService.currentItem, _finishedExitItem)) {
           manager.stopAsFinished();
         } else {
           manager.stop(userInitiated: true);
@@ -2118,7 +2259,7 @@ class _HostPromptCommands implements AppleTvPromptCommands {
   // The next item, not the next chapter, even when the card came up during
   // one.
   Future<void> advanceNext() =>
-      _host._manager?.nextInQueue() ?? Future<void>.value();
+      _host._manager?.nextInQueueAsFinished() ?? Future<void>.value();
 
   @override
   Future<void> exitPlayback({bool finished = false}) async =>

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moonfin/auth/models/server.dart';
 import 'package:moonfin/auth/models/user.dart';
@@ -87,7 +89,24 @@ class _Servers extends Fake implements ServerRepository {
   final Server server;
 
   @override
-  Server? getServer(String id) => server;
+  Server? getServer(String id) => id == server.id ? server : null;
+
+  @override
+  Future<Server> withCheckedType(Server server) async => server;
+
+  /// Whether the store still held the account's login when deleteServer
+  /// ran. The removal reads the logins it ends before that.
+  final deleted = <(String, bool)>[];
+  AuthenticationStore? store;
+
+  @override
+  Future<void> deleteServer(String serverId) async {
+    deleted.add((serverId, store?.getSiloTokens(serverId, '9') != null));
+  }
+
+  @override
+  Future<void> whileTrusted(Server server, Future<void> Function() work) =>
+      work();
 }
 
 class _Users extends Fake implements UserRepository {
@@ -137,6 +156,7 @@ void main() {
   late AuthenticationStore store;
   late _Factory factory;
   late SessionRepository repo;
+  late _Servers servers;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -149,7 +169,7 @@ void main() {
       _Credentials(),
       factory,
       _Socket(),
-      _Servers(_server),
+      servers = _Servers(_server)..store = store,
       _Users(),
       _PluginSync(),
     );
@@ -165,6 +185,60 @@ void main() {
     expect(factory.created, 0, reason: 'nothing acted as the profile');
     expect(repo.activeUserId, isNull);
   });
+
+  test('iOS drops the kept widgets when their profile is locked', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    const channel = MethodChannel('moonfin/ios_widgets');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final clears = <Object?>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      clears.add(call.arguments);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await store.putUser(_profile('teen', pin: true));
+
+    expect(
+      await repo.switchCurrentSession(serverId: 's1', userId: 'teen'),
+      isFalse,
+    );
+    expect(clears, ['s1/teen', null]);
+  });
+
+  test(
+    'iOS keeps the active profile when widget history cannot be cleared',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      const channel = MethodChannel('moonfin/ios_widgets');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final kept = <Object?>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'clear');
+        kept.add(call.arguments);
+        throw PlatformException(code: 'widget_cache_failed');
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      repo.setActiveSessionForTest('s1', 'teen');
+
+      await expectLater(
+        repo.switchCurrentSession(serverId: 's1', userId: 'kid'),
+        throwsA(isA<PlatformException>()),
+      );
+      await expectLater(
+        repo.destroyCurrentSession(),
+        throwsA(isA<PlatformException>()),
+      );
+
+      expect(repo.activeUserId, 'teen');
+      expect(repo.accountSelectionGeneration, isNotNull);
+      expect(factory.created, 0);
+      expect(kept, ['s1/kid', null]);
+    },
+  );
 
   test('signing out of a profile whose PIN is asked every time locks it',
       () async {
@@ -235,6 +309,41 @@ void main() {
       await repo.destroyCurrentSession();
 
       expect(factory.client.authApiFake.logouts, 1);
+    });
+
+    test('removing the signed-in server signs out of it, then removes it',
+        () async {
+      await store.putUser(_profile('brady'));
+      repo.setActiveSessionForTest('s1', 'brady');
+
+      await repo.removeServer('s1');
+
+      expect(repo.activeServerId, isNull);
+      expect(factory.client.authApiFake.logouts, 1);
+      // The sign-out ended this login, so the removal has none left to end.
+      expect(servers.deleted, [('s1', false)]);
+    });
+
+    test('removing the signed-in server keeps a sibling profile\'s login '
+        'out of the sign-out', () async {
+      await store.putUser(_profile('brady'));
+      await store.putUser(_profile('kid'));
+      repo.setActiveSessionForTest('s1', 'brady');
+
+      await repo.removeServer('s1');
+
+      expect(repo.activeServerId, isNull);
+      expect(factory.client.authApiFake.logouts, 0);
+      expect(servers.deleted, [('s1', true)]);
+    });
+
+    test('removing another server keeps the session', () async {
+      repo.setActiveSessionForTest('s1', 'brady');
+
+      await repo.removeServer('s2');
+
+      expect(repo.activeServerId, 's1');
+      expect(servers.deleted.map((d) => d.$1), ['s2']);
     });
   });
 }

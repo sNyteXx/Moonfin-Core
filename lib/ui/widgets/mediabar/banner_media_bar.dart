@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../offline_aware_image.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:moonfin_design/moonfin_design.dart';
@@ -15,10 +16,13 @@ import '../../../l10n/app_localizations.dart';
 import '../../../preference/preference_constants.dart';
 import '../../../preference/user_preferences.dart';
 import '../../../util/platform_detection.dart';
+import '../../navigation/app_router.dart';
 import '../bounded_network_image.dart';
+import '../media_bar.dart';
 import '../rating_display.dart';
 import '../../util/error_message.dart';
 import 'media_bar_status_focus.dart';
+import 'mobile_chrome_insets.dart';
 
 class BannerMediaBar extends StatefulWidget {
   final MediaBarViewModel viewModel;
@@ -54,16 +58,44 @@ class _BannerMediaBarState extends State<BannerMediaBar> {
   static const _keyLongPressThreshold = Duration(milliseconds: 500);
   Timer? _autoAdvance;
   int _index = 0;
+  List<String> _slideIds = const [];
   bool _focused = false;
   DateTime? _keyDownTime;
+  bool _routeCurrent = true;
+  late bool _homeShowing;
 
   @override
   void initState() {
     super.initState();
+    _homeShowing = _isHomeShowing();
+    _slideIds = MediaBar.idsOf(widget.viewModel.items);
+    appRouter.routerDelegate.addListener(_syncHomeShowing);
     widget.viewModel.addListener(_onChanged);
     widget.prefs.addListener(_onChanged);
     _startAutoAdvance();
     _ensureRatingsForCurrent();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    _syncHomeShowing();
+  }
+
+  // A route pushed over Home, or another tab, covers the bar, so it stops
+  // turning until Home is back.
+  bool _isHomeShowing() =>
+      _routeCurrent &&
+      MediaBar.isHomePath(
+        appRouter.routerDelegate.currentConfiguration.uri.path,
+      );
+
+  void _syncHomeShowing() {
+    final showing = _isHomeShowing();
+    if (showing == _homeShowing) return;
+    _homeShowing = showing;
+    _startAutoAdvance();
   }
 
   @override
@@ -77,13 +109,22 @@ class _BannerMediaBarState extends State<BannerMediaBar> {
   @override
   void dispose() {
     _autoAdvance?.cancel();
+    appRouter.routerDelegate.removeListener(_syncHomeShowing);
     widget.viewModel.removeListener(_onChanged);
     widget.prefs.removeListener(_onChanged);
     super.dispose();
   }
 
   void _onChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final ids = MediaBar.idsOf(widget.viewModel.items);
+    if (!listEquals(ids, _slideIds)) {
+      _slideIds = ids;
+      _index = 0;
+      _startAutoAdvance();
+      _ensureRatingsForCurrent();
+    }
+    setState(() {});
   }
 
   void _ensureRatingsForCurrent() {
@@ -95,7 +136,8 @@ class _BannerMediaBarState extends State<BannerMediaBar> {
 
   void _startAutoAdvance() {
     _autoAdvance?.cancel();
-    if (widget.externallyPaused) return;
+    if (widget.externallyPaused || !_homeShowing) return;
+    if (MediaBar.waitsForFocus(widget.focusNode)) return;
     if (!widget.prefs.get(UserPreferences.mediaBarAutoAdvance)) return;
     final intervalMs = widget.prefs.get(UserPreferences.mediaBarIntervalMs);
     _autoAdvance = Timer.periodic(Duration(milliseconds: intervalMs), (_) {
@@ -117,21 +159,19 @@ class _BannerMediaBarState extends State<BannerMediaBar> {
   KeyEventResult _handleKey(KeyEvent event, MediaBarSlideItem item) {
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter) {
-      if (event is KeyDownEvent || event is KeyRepeatEvent) {
-        _keyDownTime ??= DateTime.now();
+      if (event is KeyDownEvent) {
+        _keyDownTime = DateTime.now();
         return KeyEventResult.handled;
       }
       if (event is KeyUpEvent) {
         final downTime = _keyDownTime;
         _keyDownTime = null;
-        final longPress = downTime != null &&
-            DateTime.now().difference(downTime) >= _keyLongPressThreshold;
-        if (longPress) {
+        if (downTime == null) return KeyEventResult.handled;
+        if (DateTime.now().difference(downTime) >= _keyLongPressThreshold) {
           widget.onPlay(item);
         } else {
           widget.onOpen(item);
         }
-        return KeyEventResult.handled;
       }
       return KeyEventResult.handled;
     }
@@ -171,6 +211,7 @@ class _BannerMediaBarState extends State<BannerMediaBar> {
   Widget _wrapStatusFocus(Widget child, {VoidCallback? onSelect}) {
     return MediaBarStatusFocus(
       focusNode: widget.focusNode,
+      skipTraversal: true,
       onNavigateUp: widget.onNavigateUp,
       onNavigateDown: widget.onNavigateDown,
       onNavigateLeft: widget.onNavigateLeft,
@@ -187,19 +228,18 @@ class _BannerMediaBarState extends State<BannerMediaBar> {
       if (state is! MediaBarLoading && state is! MediaBarError) {
         return const SizedBox.shrink();
       }
-      final navbarAtTop =
-          widget.prefs.get(UserPreferences.navbarPosition) ==
-          NavbarPosition.top;
-      final topInset = PlatformDetection.useMobileUi
-          ? MediaQuery.paddingOf(context).top + (navbarAtTop ? 60.0 : 0.0)
-          : 0.0;
+      final topInset = mobileChromeInsets(
+        context,
+        widget.prefs,
+        widget.height,
+      ).top;
       if (state is MediaBarLoading) {
         final loadingHeight = (widget.height - topInset - 12.0).clamp(
           0.0,
           double.infinity,
         );
         return Padding(
-          padding: EdgeInsets.fromLTRB(16, topInset, 16, 8),
+          padding: EdgeInsets.fromLTRB(_sideInset, topInset, _sideInset, 8),
           child: _wrapStatusFocus(
             SizedBox(
               height: loadingHeight,
@@ -214,7 +254,7 @@ class _BannerMediaBarState extends State<BannerMediaBar> {
         AppLocalizations.of(context),
       );
       return Padding(
-        padding: EdgeInsets.fromLTRB(16, topInset, 16, 8),
+        padding: EdgeInsets.fromLTRB(_sideInset, topInset, _sideInset, 8),
         child: _wrapStatusFocus(
           SizedBox(
             height: 72,
@@ -253,22 +293,32 @@ class _BannerMediaBarState extends State<BannerMediaBar> {
     // A phone's bar is about 2:1, where a banner would be a thin strip.
     final bannerUrl = isMobile ? null : item.bannerUrl;
     final navbarPosition = widget.prefs.get(UserPreferences.navbarPosition);
-    final navbarAtTop = navbarPosition == NavbarPosition.top;
-    final topInset = isMobile
-        ? MediaQuery.paddingOf(context).top + (navbarAtTop ? 60.0 : 0.0)
-        : 0.0;
+    final topInset = mobileChromeInsets(
+      context,
+      widget.prefs,
+      widget.height,
+    ).top;
     // The left sidebar is drawn over the banner, so the banner starts past it.
     final sidebarInset =
         !isMobile && navbarPosition == NavbarPosition.left ? 56.0 : 0.0;
     final showArrows = items.length > 1 && PlatformDetection.useDesktopUi;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(16 + sidebarInset, topInset, 16, 8),
+      padding: EdgeInsets.fromLTRB(
+        _sideInset + sidebarInset,
+        topInset,
+        _sideInset,
+        8,
+      ),
       child: Focus(
         focusNode: widget.focusNode,
         autofocus: widget.focusNode == null && PlatformDetection.useLeanbackUi,
+        skipTraversal: true,
         onFocusChange: (f) {
+          _keyDownTime = null;
           if (mounted) setState(() => _focused = f);
+          // On TV the slides only turn while the bar has focus.
+          if (PlatformDetection.isTV) _startAutoAdvance();
         },
         onKeyEvent: (node, event) => _handleKey(event, item),
         child: AnimatedContainer(
@@ -358,6 +408,8 @@ class _BannerMediaBarState extends State<BannerMediaBar> {
     );
   }
 
+  double get _sideInset => PlatformDetection.useMobileUi ? 16 : 24;
+
   Widget _backdrop(MediaBarSlideItem item) {
     final url = item.backdropUrl;
     if (url == null) {
@@ -409,11 +461,13 @@ class _BannerMediaBarState extends State<BannerMediaBar> {
       if (item.officialRating != null) item.officialRating!,
     ].join('  ·  ');
 
-    final ratingsMap = widget.viewModel.ratingsFor(item.itemId);
-    final hasRatings =
-        ratingsMap.isNotEmpty ||
-        item.communityRating != null ||
-        item.criticRating != null;
+    final ratings = RatingsRow.forMediaBar(
+      item: item,
+      ratings: widget.viewModel.ratingsFor(item.itemId),
+      prefs: widget.prefs,
+      showLabels: false,
+      showBadges: false,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -458,21 +512,9 @@ class _BannerMediaBarState extends State<BannerMediaBar> {
             ),
           ),
         ],
-        if (hasRatings) ...[
+        if (ratings != null) ...[
           const SizedBox(height: 8),
-          RatingsRow(
-            ratings: ratingsMap,
-            communityRating: item.communityRating,
-            criticRating: item.criticRating,
-            enableAdditionalRatings: widget.prefs.get(
-              UserPreferences.mediaBarEnableAdditionalRatings,
-            ),
-            enabledRatings: widget.prefs.get(
-              UserPreferences.mediaBarEnabledRatings,
-            ),
-            showLabels: false,
-            showBadges: false,
-          ),
+          ratings,
         ],
       ],
     );

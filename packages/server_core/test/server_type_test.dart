@@ -30,4 +30,11 @@ void main() {
   test('productName per server type', () {
     expect(ServerType.values.map((t) => t.productName), ['Jellyfin', 'Emby', 'Plex', 'Silo']);
   });
+
+  test('only Jellyfin and Emby have the Jellyfin user image path', () {
+    expect(
+      ServerType.values.where((t) => t.hasJellyfinUserImagePath),
+      [ServerType.jellyfin, ServerType.emby],
+    );
+  });
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -14,39 +15,32 @@ import '../../../../preference/detail_section_layout.dart';
 import '../../../../preference/user_preferences.dart';
 import '../../../navigation/destinations.dart';
 import '../../../navigation/playback_launcher.dart';
-import '../../../widgets/fullscreen_backdrop_switcher.dart';
 import '../../../widgets/live_tv/incomplete_recording.dart';
 import '../../../widgets/logo_view.dart';
 import '../../../widgets/offline_aware_image.dart';
 import '../../../widgets/rating_display.dart';
+import '../detail_backdrop.dart';
+import '../detail_extras.dart';
 import '../detail_layout_metrics.dart';
+import '../detail_logo.dart';
+import '../detail_page.dart';
 import '../item_detail_screen.dart';
-import '../modern/modern_detail_content.dart';
-import '../spotlight/spotlight_detail_content.dart';
 import '../spotlight/widgets/spotlight_modal_grids.dart';
 import '../spotlight/widgets/spotlight_section_modal.dart';
 import 'minimalist_landscape_layout.dart';
 import 'minimalist_portrait_layout.dart';
 import 'widgets/minimalist_episodes_section.dart';
-
-/// The item types Minimalist draws. A playlist goes to Modern, and everything
-/// else falls through to Spotlight, which already knows how to render a person
-/// or an album.
-const _minimalistTypes = {
-  'Movie',
-  'Series',
-  'Season',
-  'Episode',
-  'Video',
-  'MusicVideo',
-};
+import '../../../../util/original_title.dart';
+import '../../../../util/overview_text.dart';
+import '../detail_hold.dart';
 
 /// The smallest detail screen: artwork, the title, one play button and the
 /// episodes. No cast, no chapters, no recommendations. Extras and collections
-/// each sit behind a button.
+/// each sit behind a button, and so do a collection's own titles.
 ///
-/// Kids Mode always shows this one. Outside Kids Mode it's an ordinary style,
-/// for anyone who wants the screen to get out of the way.
+/// Kids Mode shows this one for everything but shows and movies, which get
+/// their own page. Outside Kids Mode it's an ordinary style, for anyone who
+/// wants the screen to get out of the way.
 class MinimalistDetailContent extends StatefulWidget {
   final ItemDetailViewModel viewModel;
   final UserPreferences prefs;
@@ -92,33 +86,6 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
     final item = _vm.item;
     if (item == null) return const SizedBox.shrink();
 
-    if (!_minimalistTypes.contains(item.type)) {
-      if (detailFallsBackToModern(item.type)) {
-        return ModernDetailContent(
-          viewModel: _vm,
-          prefs: widget.prefs,
-          backdropUrl: widget.backdropUrl,
-          selectedMediaSourceId: widget.selectedMediaSourceId,
-          onSelectedMediaSourceChanged: widget.onSelectedMediaSourceChanged,
-          initialFocusNode: widget.initialFocusNode,
-          autoPlay: widget.autoPlay,
-          actionsExpanded: widget.actionsExpanded,
-          onActionsExpandedChanged: widget.onActionsExpandedChanged,
-        );
-      }
-      return SpotlightDetailContent(
-        viewModel: _vm,
-        prefs: widget.prefs,
-        backdropUrl: widget.backdropUrl,
-        selectedMediaSourceId: widget.selectedMediaSourceId,
-        onSelectedMediaSourceChanged: widget.onSelectedMediaSourceChanged,
-        initialFocusNode: widget.initialFocusNode,
-        autoPlay: widget.autoPlay,
-        actionsExpanded: widget.actionsExpanded,
-        onActionsExpandedChanged: widget.onActionsExpandedChanged,
-      );
-    }
-
     final landscape = detailUsesLandscapeLayout(context);
     final branding = _buildBranding(context, item, landscape);
     final actions = _buildActions(landscape);
@@ -133,15 +100,17 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
       children: [
         _buildBackdrop(landscape),
         if (landscape)
-          MinimalistLandscapeLayout(
-            branding: branding,
-            actions: actions,
-            ratings: ratings,
-            episodes: _hasEpisodes(item)
-                ? (maxHeight) =>
-                      _buildEpisodes(item, landscape, maxHeight: maxHeight)!
-                : null,
-            aside: _buildEpisodeStill(context, item),
+          DetailHold(
+            child: MinimalistLandscapeLayout(
+              branding: branding,
+              actions: actions,
+              ratings: ratings,
+              episodes: _hasEpisodes(item)
+                  ? (maxHeight) =>
+                        _buildEpisodes(item, landscape, maxHeight: maxHeight)!
+                  : null,
+              aside: _buildEpisodeStill(context, item),
+            ),
           )
         else
           MinimalistPortraitLayout(
@@ -171,13 +140,11 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
           )
         : null;
 
-    final amount = widget.prefs
-        .get(UserPreferences.detailsBackgroundBlurAmount)
-        .toDouble()
-        .clamp(0.0, 25.0);
     const minAlpha = 0.35;
     const maxAlpha = 0.85;
-    final alpha = minAlpha + (amount / 25.0) * (maxAlpha - minAlpha);
+    final alpha =
+        minAlpha +
+        (detailBackdropAmount(widget.prefs) / 25.0) * (maxAlpha - minAlpha);
 
     return RepaintBoundary(
       child: ValueListenableBuilder<String?>(
@@ -188,18 +155,16 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
             fit: StackFit.expand,
             children: [
               ColoredBox(color: AppColorScheme.background),
-              if (url != null && url.isNotEmpty)
-                DetailBackdropFit(
-                  prefs: widget.prefs,
-                  child: FullscreenBackdropSwitcher(
-                    imageUrl: url,
-                    duration: const Duration(milliseconds: 350),
-                    alignment: landscape
-                        ? Alignment.centerRight
-                        : Alignment.topCenter,
-                  ),
-                ),
-              ColoredBox(color: AppColors.black.withValues(alpha: alpha)),
+              DetailBackdropImage(
+                url: url,
+                prefs: widget.prefs,
+                alignment: landscape
+                    ? Alignment.centerRight
+                    : Alignment.topCenter,
+              ),
+              ColoredBox(
+                color: AppColorScheme.scrim.withValues(alpha: alpha),
+              ),
             ],
           );
         },
@@ -220,16 +185,24 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
   ) {
     final isEpisode = item.type == 'Episode';
     final isEpisodeOrSeason = isEpisode || item.type == 'Season';
-    final showLogo = DetailSectionVisibility.of(
-      widget.prefs,
-    ).shows(DetailSection.logo);
-    final logoTag = showLogo
-        ? item.logoImageTag ??
-              (isEpisodeOrSeason ? item.seriesLogoImageTag : null)
-        : null;
-    final logoId = logoTag == null
+    final sections = DetailSectionVisibility.of(widget.prefs);
+    final tagline = detailTagline(item, sections);
+    final taglineLine = tagline == null
         ? null
-        : (item.logoImageTag != null ? item.id : item.seriesId);
+        : Text(
+            tagline,
+            // The landscape layouts have no room to spare above the rail.
+            maxLines: landscape ? 1 : 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: AppColorScheme.onSurface.withValues(alpha: 0.78),
+              fontSize: landscape ? 20 : 15,
+              fontStyle: FontStyle.italic,
+              height: 1.3,
+              shadows: const [Shadow(blurRadius: 10, color: Color(0x99000000))],
+            ),
+          );
+    final logo = detailLogoRef(item, sections);
 
     final maxWidth = landscape ? 340.0 : 220.0;
     // A share of the screen on a short canvas, where a flat 160 is nearly a
@@ -238,20 +211,28 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
         ? math.min(160.0, MediaQuery.sizeOf(context).height * 0.21)
         : 110.0;
 
+    final origSubtitle = detailOriginalTitleLine(
+      widget.prefs,
+      item,
+      hasLogo: logo != null,
+    );
+
     final Widget showMark;
-    if (logoTag != null && logoId != null && logoId.isNotEmpty) {
+    if (logo != null) {
       showMark = LogoView(
         imageUrl: _vm.imageApi.getLogoImageUrl(
-          logoId,
+          logo.id,
           maxWidth: 700,
-          tag: logoTag,
+          tag: logo.tag,
         ),
         maxWidth: maxWidth,
         maxHeight: maxHeight,
       );
     } else {
       showMark = Text(
-        isEpisodeOrSeason ? (item.seriesName ?? item.name) : item.name,
+        isEpisodeOrSeason
+            ? (item.seriesName ?? item.name)
+            : detailHeading(widget.prefs, item),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: _titleStyle(landscape),
@@ -263,7 +244,23 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
         key: const ValueKey('minimalist-branding'),
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
-        children: [showMark, IncompleteRecordingDetailLine(itemId: item.id)],
+        children: [
+          showMark,
+          if (origSubtitle != null) ...[
+            const SizedBox(height: 6),
+            OriginalTitleSubtitle(
+              text: origSubtitle,
+              color: AppColorScheme.onSurface.withValues(alpha: 0.78),
+              fontSize: landscape ? 18 : 14,
+              shadows: const [Shadow(blurRadius: 10, color: Color(0x99000000))],
+            ),
+          ],
+          if (taglineLine != null) ...[
+            SizedBox(height: landscape ? 12 : 8),
+            taglineLine,
+          ],
+          IncompleteRecordingDetailLine(itemId: item.id),
+        ],
       );
     }
 
@@ -284,6 +281,10 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
             fontWeight: FontWeight.w600,
           ),
         ),
+        if (taglineLine != null) ...[
+          SizedBox(height: landscape ? 10 : 6),
+          taglineLine,
+        ],
         IncompleteRecordingDetailLine(itemId: item.id),
       ],
     );
@@ -373,14 +374,17 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
     final kidsMode = widget.prefs.get(UserPreferences.kidsModeEnabled);
     final sections = DetailSectionVisibility.of(widget.prefs);
     final showExtras =
-        !hasEpisodes &&
         !kidsMode &&
         sections.shows(DetailSection.extras) &&
-        _vm.features.isNotEmpty;
-    final showCollections =
-        !kidsMode &&
-        sections.shows(DetailSection.collections) &&
-        _vm.parentCollections.isNotEmpty;
+        _vm.extras.isNotEmpty;
+    final l10n = AppLocalizations.of(context);
+    // A collection's own titles are what it's for, so Kids Mode keeps them.
+    final ownTitles = collectionGroups(_vm, widget.prefs, l10n);
+    final showCollections = item?.type == 'BoxSet'
+        ? ownTitles.isNotEmpty
+        : !kidsMode &&
+              sections.shows(DetailSection.collections) &&
+              _vm.parentCollections.isNotEmpty;
 
     return DetailActionButtons(
       key: const ValueKey('minimalist-actions'),
@@ -399,6 +403,9 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
       onActionsExpandedChanged: widget.onActionsExpandedChanged,
       onExtrasPressed: showExtras ? _openExtrasModal : null,
       onCollectionsPressed: showCollections ? _openCollectionsModal : null,
+      collectionsLabel: ownTitles.isEmpty
+          ? null
+          : collectionLabel(ownTitles, l10n),
     );
   }
 
@@ -408,28 +415,17 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
     if (item == null) return;
 
     SpotlightModalContent buildContent() {
-      final byCategory = <String, List<AggregatedItem>>{};
-      for (final extra in _vm.features) {
-        byCategory.putIfAbsent(getExtraCategory(extra), () => []).add(extra);
-      }
-      final orderedCategories = extraCategoriesOrder
-          .where(byCategory.containsKey)
-          .toList();
-      for (final cat in byCategory.keys) {
-        if (!orderedCategories.contains(cat)) orderedCategories.add(cat);
-      }
-
       return (
         title: l10n.detailSectionExtras,
         icon: Icons.video_library_outlined,
         sections: [
-          for (final category in orderedCategories)
+          for (final group in groupExtras(_vm.extras, l10n))
             SpotlightModalSection(
-              id: 'extras_$category',
-              title: getExtraCategoryLabel(category, l10n),
-              count: byCategory[category]!.length,
+              id: 'extras_${group.key}',
+              title: group.label,
+              count: group.items.length,
               builder: (context, firstFocusNode) => SpotlightMediaGridSection(
-                items: byCategory[category]!,
+                items: group.items,
                 imageApi: _vm.imageApi,
                 prefs: widget.prefs,
                 aspectRatio: 16 / 9,
@@ -451,9 +447,38 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
 
   Future<void> _openCollectionsModal() {
     final l10n = AppLocalizations.of(context);
-    final showMissing = widget.prefs.get(
-      UserPreferences.seerrShowMissingCollectionItems,
-    );
+    final item = _vm.item;
+    if (item != null && item.type == 'BoxSet') {
+      return _openSectionModal(
+        () => (
+          title: item.name,
+          icon: Icons.collections_bookmark_outlined,
+          sections: [
+            for (final (id, title, items) in collectionGroups(
+              _vm,
+              widget.prefs,
+              l10n,
+            ))
+              SpotlightModalSection(
+                id: 'collection_items_$id',
+                title: title,
+                count: items.length,
+                builder: (context, firstFocusNode) => SpotlightMediaGridSection(
+                  items: items,
+                  imageApi: _vm.imageApi,
+                  prefs: widget.prefs,
+                  firstFocusNode: firstFocusNode,
+                  onItemTap: (entry) => Navigator.of(
+                    context,
+                  ).pop(() => _openCollectionItem(entry)),
+                ),
+              ),
+          ],
+        ),
+        onNearEnd: () => unawaited(_vm.loadMoreCollectionItems()),
+      );
+    }
+    final showMissing = _vm.showsMissingCollectionItems(widget.prefs);
 
     SpotlightModalSection section(ParentCollection collection) {
       final items = [
@@ -498,8 +523,9 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
   );
 
   Future<void> _openSectionModal(
-    SpotlightModalContent Function() buildContent,
-  ) async {
+    SpotlightModalContent Function() buildContent, {
+    VoidCallback? onNearEnd,
+  }) async {
     final initialContent = buildContent();
     if (initialContent.sections.isEmpty) return;
 
@@ -512,6 +538,7 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
       returnFocus: focusedNode,
       refreshOn: _vm,
       refresh: buildContent,
+      onNearEnd: onNearEnd,
     );
     if (mounted && action != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -539,9 +566,11 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
   }
 
   /// An episode carries the pickers as well, so arriving on one still leaves
-  /// the rest of the show a press away.
-  static bool _hasEpisodes(AggregatedItem item) =>
-      const {'Series', 'Season', 'Episode'}.contains(item.type);
+  /// the rest of the show a press away. A show only in Seerr has its seasons
+  /// there instead, when Seerr lists any.
+  bool _hasEpisodes(AggregatedItem item) =>
+      const {'Series', 'Season', 'Episode'}.contains(item.type) &&
+      (!_vm.isSeerrOnly || _vm.seasons.isNotEmpty);
 
   Widget? _buildEpisodes(
     AggregatedItem item,
@@ -554,6 +583,8 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
       prefs: widget.prefs,
       landscape: landscape,
       maxHeight: maxHeight,
+      fixedHeight: true,
+      details: widget.prefs.get(UserPreferences.minimalistEpisodeDetails),
       episodesFocusNode: _episodesFocusNode,
       onVerticalNavigation: (isUp) {
         if (isUp) {

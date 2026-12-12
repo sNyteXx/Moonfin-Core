@@ -105,8 +105,16 @@ Map<String, dynamic>? siloItemToBaseItemDto(
     if (_criticRating(item['ratings']) case final critic?)
       'CriticRating': critic,
     if (_runTimeTicks(item) case final ticks?) 'RunTimeTicks': ticks,
-    'ProviderIds': _providerIds(item),
-    if (_dateAdded(item['versions']) case final added?) 'DateCreated': added,
+    'ProviderIds': _providerIds(item, id),
+    // Silo sorts Date Added on the title's added_at, which catalog pages carry
+    // without the files, and Date Episode Added on latest_episode_added.
+    'DateCreated':
+        ?(_siloTimestamp(item['added_at']) ?? _dateAdded(item['versions'])),
+    'DateLastMediaAdded':
+        ?(_siloTimestamp(item['latest_episode_added']) ??
+        _siloTimestamp(
+          asJsonMap(item['sort_metrics'])?['latest_episode_added'],
+        )),
     ..._imageFields(id, itemType.siloType, item, images),
     ..._seriesFields(id, itemType.siloType, item, images, series),
     'UserData': _userData(itemType, item),
@@ -193,6 +201,14 @@ String _jellyfinDate(DateTime utc) {
       '${two(utc.second)}.0000000Z';
 }
 
+/// A Silo timestamp in UTC, keeping the fraction so imports a moment apart
+/// don't tie.
+String? _siloTimestamp(Object? value) {
+  final text = jsonText(value);
+  if (text == null) return null;
+  return DateTime.tryParse(text)?.toUtc().toIso8601String();
+}
+
 /// When the item was added: the earliest `added_at` among its files, as
 /// Jellyfin's `DateCreated`. Silo puts the date on each file version rather
 /// than on the item.
@@ -263,7 +279,8 @@ int? _runTimeTicks(Map<String, dynamic> item) {
   return minutesToTicksOrNull(item['runtime']);
 }
 
-Map<String, String> _providerIds(Map<String, dynamic> item) => {
+Map<String, String> _providerIds(Map<String, dynamic> item, String id) => {
+  if (siloKeyedProviderId(id) case (:final name, :final value)) name: value,
   if (jsonText(item['imdb_id']) case final imdb?) 'Imdb': imdb,
   if (siloIdOf(item['tmdb_id']) case final tmdb?) 'Tmdb': tmdb,
   if (siloIdOf(item['tvdb_id']) case final tvdb?) 'Tvdb': tvdb,
@@ -321,14 +338,20 @@ Map<String, dynamic> _imageFields(
       ? backdropUrls
       : [?jsonText(item['backdrop_url'])];
   if (isEpisode && item['backdrop_is_episode_still'] != true) {
-    // The series' backdrop, sent along with the episode.
-    if (seriesId != null && backdrops.isNotEmpty) {
-      _registerIfMissing(
-        images,
-        seriesId,
-        SiloImageType.backdrop,
-        backdrops.first,
-      );
+    // The series' backdrops, sent along with the episode. They fill the
+    // series' empty slots, but never mix into a series mapped with its own.
+    if (seriesId != null &&
+        !(images.knows(seriesId) &&
+            images.urlFor(seriesId, SiloImageType.backdrop) != null)) {
+      for (var i = 0; i < backdrops.length; i++) {
+        _registerIfMissing(
+          images,
+          seriesId,
+          SiloImageType.backdrop,
+          backdrops[i],
+          index: i,
+        );
+      }
     }
     backdrops = const [];
   }
@@ -373,10 +396,11 @@ void _registerIfMissing(
   SiloImageRegistry images,
   String seriesId,
   SiloImageType type,
-  String url,
-) {
-  if (images.urlFor(seriesId, type) == null) {
-    images.register(seriesId, type, url);
+  String url, {
+  int index = 0,
+}) {
+  if (images.urlFor(seriesId, type, index: index) == null) {
+    images.register(seriesId, type, url, index: index);
   }
 }
 
@@ -479,8 +503,8 @@ int? _int(Object? value) => value is num ? value.toInt() : null;
 ///   `in_watchlist`, which Jellyfin has no field for).
 /// - `user_data` on series, seasons and watch answers: `position_seconds`,
 ///   `duration_seconds`, `is_in_progress`, `unplayed_count`, `played`.
-/// - `user_rating` on an item's detail: the profile's own rating in stars,
-///   1 to 5, as Jellyfin's `Rating` out of 10. Silo has no likes, so
+/// - `user_rating` on an item's detail: the profile's own rating, 1 to 10,
+///   which is Jellyfin's `Rating` out of 10 as it is. Silo has no likes, so
 ///   Moonfin reads 6.5 and up as liked.
 /// - `position_seconds` and `duration_seconds` on the card itself, on a
 ///   Continue Watching card.
@@ -494,10 +518,10 @@ Map<String, dynamic> _userData(SiloItemType type, Map<String, dynamic> item) {
   final state = asJsonMap(item['user_state']) ?? const <String, dynamic>{};
   final data = asJsonMap(item['user_data']) ?? const <String, dynamic>{};
   final played = state['played'] == true || data['played'] == true;
+  // A rewatch keeps the item played and has a position again. Silo resets the
+  // position when a play completes, so a played item with one is in progress.
   final position = data['position_seconds'] ?? item['position_seconds'];
-  final positionSeconds = position is num && position > 0 && !played
-      ? position
-      : 0;
+  final positionSeconds = position is num && position > 0 ? position : 0;
   final duration = data['duration_seconds'] ?? item['duration_seconds'];
   final unplayed = data['unplayed_count'];
   // A card in a list sorted by watch date (`date_viewed`) carries the date in
@@ -515,8 +539,8 @@ Map<String, dynamic> _userData(SiloItemType type, Map<String, dynamic> item) {
     'Played': played,
     if (type.isFolder && unplayed is num) 'UnplayedItemCount': unplayed.toInt(),
     if (lastPlayed != null) 'LastPlayedDate': lastPlayed,
-    if (item['user_rating'] case final num stars when stars > 0)
-      'Rating': stars.toDouble() * 2,
+    if (item['user_rating'] case final num rating when rating > 0)
+      'Rating': rating.toDouble(),
   };
 }
 
@@ -526,10 +550,10 @@ Map<String, dynamic> _userData(SiloItemType type, Map<String, dynamic> item) {
 /// show.
 Map<String, dynamic> siloProgressToUserData(Map<String, dynamic> entry) {
   final completed = entry['completed'] == true;
+  // Silo resets the position when a play completes, so a completed entry with
+  // one is a rewatch in progress.
   final position = entry['position_seconds'];
-  final positionSeconds = position is num && position > 0 && !completed
-      ? position
-      : 0;
+  final positionSeconds = position is num && position > 0 ? position : 0;
   final lastPlayed = _timestamp(entry['updated_at']);
   return {
     'PlaybackPositionTicks': secondsToTicks(positionSeconds),

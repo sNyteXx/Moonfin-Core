@@ -42,8 +42,8 @@ import '../../data/services/cast/google_cast_provider.dart';
 import '../../data/services/cast/native_cast_channel.dart';
 import '../../data/services/cast/remote_session_cast_provider.dart';
 import '../../data/services/achievements_service.dart';
-import '../../data/services/plugin_sync_service.dart';
 import '../../data/services/incomplete_recordings_service.dart';
+import '../../data/services/recording_owners_service.dart';
 import '../../data/services/server_messages_service.dart';
 import '../../data/services/server_pin_service.dart';
 import '../../data/services/retro_artwork/retro_artwork_activity_gate.dart';
@@ -64,6 +64,7 @@ import '../../data/viewmodels/media_bar_view_model.dart';
 import '../../data/viewmodels/seerr_discover_view_model.dart';
 import '../../playback/current_playing_item.dart';
 import '../../playback/external_player_service.dart';
+import '../../playback/remote_media_notification_service.dart';
 import '../../preference/seerr_preferences.dart';
 import '../../preference/user_preferences.dart';
 import '../../ui/navigation/app_router.dart';
@@ -136,6 +137,11 @@ Future<bool?> _serverRefusesUser() async {
   }
 }
 
+/// The signed in user's access window from the Moonfin plugin, judged on the
+/// server's clock, or null when the server can't say.
+Future<AccessWindow?> _loadAccessWindow() =>
+    _getIt<MediaServerClient>().usersApi.getAccessWindow();
+
 /// Stops whatever is playing when the user's access schedule closes.
 Future<void> _stopPlaybackForAccessSchedule() async {
   // Each step is best effort, so one that fails doesn't leave the rest undone.
@@ -162,7 +168,6 @@ void registerAppModule() {
     () => openDefaultRetroArtworkDiskCache(),
     dispose: (cache) => cache.dispose(),
   );
-  _getIt.registerLazySingleton(() => SocketHandler());
   _getIt.registerLazySingleton(() => CustomExternalListsService());
   _getIt.registerLazySingleton(
     () => BackgroundService(),
@@ -185,6 +190,7 @@ void registerAppModule() {
       loadSchedules: _loadAccessSchedules,
       onBlocked: _stopPlaybackForAccessSchedule,
       serverRefuses: _serverRefusesUser,
+      loadAccessWindow: _loadAccessWindow,
     );
     // An administrator has no schedule to enforce.
     String? watched(User? user) =>
@@ -234,9 +240,6 @@ void registerAppModule() {
     dispose: (service) => service.dispose(),
   );
   _getIt.registerLazySingleton(
-    () => PluginSyncService(_getIt<UserPreferences>(), _getIt()),
-  );
-  _getIt.registerLazySingleton(
     () => AchievementsService(),
     dispose: (service) => service.dispose(),
   );
@@ -249,6 +252,14 @@ void registerAppModule() {
   );
   _getIt.registerLazySingleton(
     () => IncompleteRecordingsService(
+      client: () => _getIt.isRegistered<MediaServerClient>()
+          ? _getIt<MediaServerClient>()
+          : null,
+    ),
+    dispose: (service) => service.dispose(),
+  );
+  _getIt.registerLazySingleton(
+    () => RecordingOwnersService(
       client: () => _getIt.isRegistered<MediaServerClient>()
           ? _getIt<MediaServerClient>()
           : null,
@@ -293,6 +304,18 @@ void registerAppModule() {
     dispose: (service) => service.dispose(),
   );
   _getIt.registerLazySingleton(() => const ExternalPlayerService());
+  _getIt.registerLazySingleton(
+    () => RemoteMediaNotificationService(
+      socketHandler: _getIt<SocketHandler>(),
+      castService: _getIt<CastService>(),
+      prefs: _getIt<UserPreferences>(),
+      activeClient: () => _getIt.isRegistered<MediaServerClient>()
+          ? _getIt<MediaServerClient>()
+          : null,
+      clientFactory: _getIt<MediaServerClientFactory>(),
+    ),
+    dispose: (service) => service.dispose(),
+  );
 
   _registerUserScopedSingletons();
 
@@ -404,6 +427,7 @@ void _registerUserScopedSingletons() {
     () async => SeerrDiscoverViewModel(
       await _getIt.getAsync<SeerrRepository>(),
       _getIt<SeerrPreferences>(),
+      _getIt<UserPreferences>(),
     ),
   );
 }

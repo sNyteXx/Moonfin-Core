@@ -3371,7 +3371,7 @@
     "@leftSidebar": {
         "description": "Navigation style: left sidebar"
     },
-    "showShuffleButton": "Mostra el botó de barreja",
+    "showShuffleButton": "Mostra el botó «Sorprèn-me»",
     "@showShuffleButton": {
         "description": "Setting for showing shuffle button"
     },
@@ -6494,7 +6494,7 @@
     "settingsLibrariesSubtitle": "Visibilitat de la biblioteca, visualització de carpetes i comportament multiservidor",
     "settingsTwentyFourHourClock": "Rellotge de 24 hores",
     "settingsTwentyFourHourClockSubtitle": "Utilitzeu el format de 24 hores allà on es mostri el rellotge",
-    "settingsShowShuffleButtonInNavigation": "Mostra el botó de reproducció aleatòria a la barra de navegació",
+    "settingsShowShuffleButtonInNavigation": "Mostra el botó «Sorprèn-me» a la barra de navegació",
     "settingsShowGenresButtonInNavigation": "Mostra el botó de gèneres a la barra de navegació",
     "settingsShowFavoritesButtonInNavigation": "Mostra el botó de preferits a la barra de navegació",
     "settingsShowLibrariesButtonInNavigation": "Mostra el botó de biblioteques a la barra de navegació",
@@ -7015,7 +7015,7 @@
     "homeRowsStyleModern": "Modern",
     "homeRowsSection": "Files d'inici",
     "rowsType": "Tipus de files",
-    "rowsTypeDescription": "El clàssic manté el tipus d'imatge per fila i la superposició d'informació. Modern utilitza files de retrat a fons.",
+    "rowsTypeDescription": "El clàssic manté el tipus d'imatge per fila i la superposició d'informació. Modern utilitza files de retrat a fons. Carrusel afegeix un panell de detalls sota cada fila.",
     "displayFavoritesRows": "Mostra les files de preferits",
     "displayFavoritesRowsSubtitle": "Mostra pel·lícules, sèries i altres files preferides a les seccions d'inici.",
     "favoritesRowSorting": "Classificació de files de preferits",
@@ -7530,7 +7530,7 @@
     "@recommendationSystem": {
         "description": "Label for the Recommendation System setting"
     },
-    "recommendationSystemSubtitle": "Fes servir l'algorisme de biblioteca local Recomanacions Moonfin, el motor del servidor Recomanacions Jellyfin o les mètriques de similitud en línia de TMDb. Nota: les recomanacions en línia requereixen la integració amb Seerr.",
+    "recommendationSystemSubtitle": "Fes servir l'algorisme de biblioteca local Recomanacions Moonfin, les Recomanacions del servidor, del teu servidor multimèdia, o les mètriques de similitud en línia de TMDb. Nota: les recomanacions en línia requereixen la integració amb Seerr.",
     "@recommendationSystemSubtitle": {
         "description": "Explanation under the recommendation system setting"
     },
@@ -11066,7 +11066,7 @@
     "@detailScreenStyleNouveau": {
         "description": "Detail screen style option: nouveau full-screen layout with integrated sections"
     },
-    "recommendationSystemJellyfin": "Recomanacions Jellyfin",
+    "recommendationSystemJellyfin": "Recomanacions del servidor",
     "@recommendationSystemJellyfin": {
         "description": "Recommendation system option: Jellyfin Recommends"
     },
@@ -15294,7 +15294,7 @@
     "@settingsApplePlayerUi": {
         "description": "Settings label on iPhone and iPad for choosing which player plays video"
     },
-    "settingsApplePlayerUiDescription": "El reproductor natiu d'estil Apple no té enviament a altres dispositius, retard d'àudio ni botó de PiP, i el bloqueig de la rotació només hi és a TV en directe",
+    "settingsApplePlayerUiDescription": "El reproductor natiu d'estil Apple no té enviament a altres dispositius ni botó de PiP, i el bloqueig de la rotació només hi és a TV en directe",
     "@settingsApplePlayerUiDescription": {
         "description": "Settings description for the video player choice, listing what the native Apple style player lacks"
     },
@@ -16640,7 +16640,7 @@
     },
     "sinceYouWatchedSource": "Font de les recomanacions",
     "sinceYouWatchedSourceLocal": "Recomanacions Moonfin",
-    "sinceYouWatchedSourceServer": "Recomanacions Jellyfin",
+    "sinceYouWatchedSourceServer": "Recomanacions del servidor",
     "sinceYouWatchedSourceOnline": "Similitud de TMDb",
     "sinceYouWatchedSourceType": "Tipus de font",
     "sinceYouWatchedSourceTypeDescription": "Tria el tipus d'elements que es recomanaran",
@@ -17594,7 +17594,7 @@
     },
     "displaySinceYouWatchedRows": "Mostra les files de «Ja que vas veure»",
     "displaySinceYouWatchedRowsSubtitle": "Mostra i personalitza les files de «Ja que vas veure» a les seccions d'inici.",
-    "sinceYouWatchedSourceDescription": "Tria la font de les recomanacions (Recomanacions Moonfin, l'algorisme local personalitzat; Recomanacions Jellyfin, el motor del servidor; o les mètriques de similitud de TMDb. Nota: les recomanacions en línia requereixen la integració amb Seerr).",
+    "sinceYouWatchedSourceDescription": "Tria la font de les recomanacions (Recomanacions Moonfin, l'algorisme local personalitzat; Recomanacions del servidor, del teu servidor multimèdia; o les mètriques de similitud de TMDb. Nota: les recomanacions en línia requereixen la integració amb Seerr).",
     "sinceYouWatchedNumRows": "Nombre de files a afegir",
     "sinceYouWatchedNumRowsDescription": "Tria quantes files de «Ja que vas veure» vols mostrar (1-5)",
     "cadenceSlowdown": "24 fps fluids en un televisor de 60 Hz",
@@ -18503,5 +18503,2933 @@
     "siloPinRemember": "Recorda el PIN en aquest dispositiu",
     "@siloPinRemember": {
         "description": "Checkbox in the Silo profile PIN dialog. Ticked, the PIN isn't asked for again on this device; unticked, it is asked for each time the app starts or this profile is switched to"
+    },
+    "settingsDecodingAndRenderingSection": "Descodificació i renderització",
+    "@settingsDecodingAndRenderingSection": {
+        "description": "Section header on the Quality & Decoding settings screen"
+    },
+    "settingsAudioStreamSection": "Flux d'àudio",
+    "@settingsAudioStreamSection": {
+        "description": "Section header on the Audio settings screen for the default audio track choices"
+    },
+    "settingsAudioOutputSection": "Sortida d'àudio",
+    "@settingsAudioOutputSection": {
+        "description": "Section header on the Audio settings screen for the passthrough mode"
+    },
+    "settingsPassthroughSettingsSection": "Configuració del passthrough",
+    "@settingsPassthroughSettingsSection": {
+        "description": "Section header on the Audio settings screen for the per-codec passthrough switches"
+    },
+    "settingsRewatchSection": "Torna a veure",
+    "@settingsRewatchSection": {
+        "description": "Section header on the Home Sections settings screen for the Rewatch row"
+    },
+    "seerrDownloadFailed": "Ha fallat la baixada",
+    "@seerrDownloadFailed": {
+        "description": "Label on the Seerr download bar when the download client reports the download as failed"
+    },
+    "settingsSeerrHomePageRowsSection": "Files de Seerr de la pàgina d'inici",
+    "@settingsSeerrHomePageRowsSection": {
+        "description": "Section header on the Seerr Lists settings screen for the Seerr rows shown on the home page"
+    },
+    "settingsSavedCustomHomeRowsSection": "Files d'inici personalitzades desades",
+    "@settingsSavedCustomHomeRowsSection": {
+        "description": "Section header on the Custom Rows settings screen over the rows the user already saved"
+    },
+    "favoritesSwitchViewSection": "Canvia de vista",
+    "@favoritesSwitchViewSection": {
+        "description": "Section header in the Favorites display options for choosing between Home and Library view"
+    },
+    "settingsPreviewAudioRowsOffInHomeRows": "Els àlbums, els artistes i les llistes de reproducció d'àudio estan tots desactivats. Per mostrar-ne algun, ves a «Files», obre {group} a {disabled} i activa'l.",
+    "@settingsPreviewAudioRowsOffInHomeRows": {
+        "description": "Notice over the dimmed Settings live preview while an audio Row Options setting has focus, Display Audio Rows is on, and none of the audio sections is turned on in Settings > Appearance > Home Screen > Rows, so Home doesn't change. It says where on the Rows screen the turned-off audio rows are",
+        "placeholders": {
+            "group": {
+                "type": "String",
+                "example": "General"
+            },
+            "disabled": {
+                "type": "String",
+                "example": "Disabled"
+            }
+        }
+    },
+    "settingsPreviewAudioRowsOffInHomeRowsSwitchOff": "Per veure els àlbums, els artistes o les llistes de reproducció d'àudio a l'inici, primer activa {setting}. Després ves a «Files», obre {group} a {disabled} i activa'n algun.",
+    "@settingsPreviewAudioRowsOffInHomeRowsSwitchOff": {
+        "description": "Notice over the dimmed Settings live preview while an audio Row Options setting has focus, Display Audio Rows is off, and none of the audio sections is turned on in Settings > Appearance > Home Screen > Rows. The Rows screen only lists the audio rows once the switch is on, so it gives the steps in that order",
+        "placeholders": {
+            "setting": {
+                "type": "String",
+                "example": "Display Audio Rows"
+            },
+            "group": {
+                "type": "String",
+                "example": "General"
+            },
+            "disabled": {
+                "type": "String",
+                "example": "Disabled"
+            }
+        }
+    },
+    "settingsPreviewCollectionsOffInHomeRows": "La fila Col·leccions està desactivada. Per mostrar-la, ves a «Files», obre {group} a {disabled} i activa-la.",
+    "@settingsPreviewCollectionsOffInHomeRows": {
+        "description": "Notice over the dimmed Settings live preview while a Collections Row Options setting has focus, Display Collections Rows is on, and the Collections section is turned off in Settings > Appearance > Home Screen > Rows, so Home doesn't change. It says where on the Rows screen the turned-off row is",
+        "placeholders": {
+            "group": {
+                "type": "String",
+                "example": "Collections"
+            },
+            "disabled": {
+                "type": "String",
+                "example": "Disabled"
+            }
+        }
+    },
+    "settingsPreviewCollectionsOffInHomeRowsSwitchOff": "Per veure la fila Col·leccions a l'inici, primer activa {setting}. Després ves a «Files», obre {group} a {disabled} i activa-la.",
+    "@settingsPreviewCollectionsOffInHomeRowsSwitchOff": {
+        "description": "Notice over the dimmed Settings live preview while a Collections Row Options setting has focus, Display Collections Rows is off, and the Collections section is turned off in Settings > Appearance > Home Screen > Rows. The Rows screen only lists the Collections row once the switch is on, so it gives the steps in that order",
+        "placeholders": {
+            "setting": {
+                "type": "String",
+                "example": "Display Collections Rows"
+            },
+            "group": {
+                "type": "String",
+                "example": "Collections"
+            },
+            "disabled": {
+                "type": "String",
+                "example": "Disabled"
+            }
+        }
+    },
+    "settingsPreviewRowsOffInKidsMode": "El mode infantil manté aquestes files fora de la pantalla d'inici, així que aquesta configuració no la canvia.",
+    "@settingsPreviewRowsOffInKidsMode": {
+        "description": "Notice over the dimmed Settings live preview while a Row Options setting has focus whose rows Kids Mode hides from Home, so Home doesn't change"
+    },
+    "settingsPreviewNeedsRowInRows": "Activa una fila a «Files», a {disabled}",
+    "@settingsPreviewNeedsRowInRows": {
+        "description": "Status line under the Settings live preview, in place of 'Shows on the Home preview', for a Row Options setting whose rows are all turned off in Settings > Appearance > Home Screen > Rows while the setting's Display switch is on",
+        "placeholders": {
+            "disabled": {
+                "type": "String",
+                "example": "Disabled"
+            }
+        }
+    },
+    "settingsPreviewNeedsSwitchAndRow": "Activa {setting} i després activa una fila a «Files»",
+    "@settingsPreviewNeedsSwitchAndRow": {
+        "description": "Status line under the Settings live preview, in place of 'Shows on the Home preview', for a Row Options setting whose rows are all turned off in Settings > Appearance > Home Screen > Rows while the setting's Display switch is off. The Rows screen only lists those rows once the switch is on",
+        "placeholders": {
+            "setting": {
+                "type": "String",
+                "example": "Display Audio Rows"
+            }
+        }
+    },
+    "settingsPreviewKeptOffByKidsMode": "El mode infantil ho manté fora de la pantalla d'inici",
+    "@settingsPreviewKeptOffByKidsMode": {
+        "description": "Status line under the Settings live preview, in place of 'Shows on the Home preview', for a Row Options setting whose rows Kids Mode hides from Home"
+    },
+    "settingsPreviewAudioRowsEmpty": "No hi ha música per mostrar, així que la pantalla d'inici omet aquestes files.",
+    "@settingsPreviewAudioRowsEmpty": {
+        "description": "Note over the Settings live preview while an audio Row Options setting has focus and there are no albums, artists or audio playlists to show, so Home shows no audio rows"
+    },
+    "settingsPreviewRowsEmpty": "No hi ha res per mostrar en aquestes files, així que la pantalla d'inici les omet.",
+    "@settingsPreviewRowsEmpty": {
+        "description": "Note over the Settings live preview while a Favorites, Genres, Playlists or Studios Row Options setting has focus and those rows have nothing to show, so Home leaves them out"
+    },
+    "settingsPreviewCollectionsEmpty": "No hi ha col·leccions per mostrar, així que la pantalla d'inici omet aquesta fila.",
+    "@settingsPreviewCollectionsEmpty": {
+        "description": "Note over the Settings live preview while a Collections Row Options setting has focus and there are no collections to show, so Home shows no Collections row"
+    },
+    "settingsPreviewShowEpisodesNote": "Això només canvia les files de les col·leccions individuals afegides a «Files». La fila Col·leccions no canvia.",
+    "@settingsPreviewShowEpisodesNote": {
+        "description": "Note over the Settings live preview while the Show Individual Episodes setting in Row Options has focus, explaining that it doesn't change the Collections row the preview shows"
+    },
+    "recentlyAddedAndReleased": "Afegit i publicat recentment",
+    "@recentlyAddedAndReleased": {
+        "description": "Section title for Recently Added and Recently Released home row settings"
+    },
+    "hideWatchedInRecentRows": "Amaga el contingut vist",
+    "@hideWatchedInRecentRows": {
+        "description": "Setting to hide watched items from Recently Added and Recently Released home rows"
+    },
+    "hideWatchedInRecentRowsDescription": "Amaga el contingut vist de les files d'inici «Afegit recentment» i «Publicat recentment».",
+    "@hideWatchedInRecentRowsDescription": {
+        "description": "Description for hiding watched items from Recently Added and Recently Released home rows"
+    },
+    "seerrWaitingForImport": "Baixat, esperant la importació",
+    "@seerrWaitingForImport": {
+        "description": "Label on the Seerr download bar when the download has finished and Radarr/Sonarr has not imported it into the library yet"
+    },
+    "seerrDownloadStalled": "Encallat",
+    "@seerrDownloadStalled": {
+        "description": "Label on the Seerr download bar when the download is not making progress, for example a torrent with no seeders"
+    },
+    "seerrImportBlocked": "Importació bloquejada",
+    "@seerrImportBlocked": {
+        "description": "Label on the Seerr download bar when the download finished but Radarr/Sonarr refuses to import it, for example because the release contains an executable"
+    },
+    "seerrNotFoundYet": "Encara no s'ha trobat",
+    "@seerrNotFoundYet": {
+        "description": "Shown where the Seerr download bar would be, when a request was approved and Radarr or Sonarr has the released movie or aired episodes but has not found a release to download yet"
+    },
+    "seerrGetDifferentRelease": "Obtén un altre llançament",
+    "@seerrGetDifferentRelease": {
+        "description": "Admin-only button on a Seerr title's detail screen, and the title and confirm button of its dialog. It removes a stuck download, blocks that release, and has Radarr/Sonarr search for another one"
+    },
+    "seerrGetDifferentReleaseConfirm": "{service} eliminarà {release} del client de baixades, el bloquejarà perquè no es torni a capturar i cercarà un altre llançament.",
+    "@seerrGetDifferentReleaseConfirm": {
+        "description": "Body of the confirm dialog for Get a different release",
+        "placeholders": {
+            "service": {
+                "type": "String",
+                "example": "Radarr"
+            },
+            "release": {
+                "type": "String",
+                "example": "Big.Buck.Bunny.2008.1080p.WEB-DL.x264"
+            }
+        }
+    },
+    "seerrGetDifferentReleaseDone": "S'ha eliminat. {service} està cercant un altre llançament.",
+    "@seerrGetDifferentReleaseDone": {
+        "description": "Short confirmation after Get a different release removed the stuck download",
+        "placeholders": {
+            "service": {
+                "type": "String",
+                "example": "Radarr"
+            }
+        }
+    },
+    "seerrGetDifferentReleaseFailed": "No s'ha pogut eliminar la baixada",
+    "@seerrGetDifferentReleaseFailed": {
+        "description": "Error shown when Get a different release could not remove the stuck download"
+    },
+    "kidsModePinToSwitchUser": "Introdueix el PIN del mode infantil per canviar a {name}",
+    "@kidsModePinToSwitchUser": {
+        "description": "Shown in the PIN dialog when a link asks to switch to another user while Kids Mode is on. {name} is the user being switched to",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "homeRowsStreamingServices": "Serveis de streaming",
+    "@homeRowsStreamingServices": {
+        "description": "Home Rows editor: heading of the group of disabled rows showing what's popular on Netflix, Prime Video, Disney+ and other streaming services"
+    },
+    "homeRowsStyleCarousel": "Carrusel",
+    "@homeRowsStyleCarousel": {
+        "description": "Name of the home row style that shows a large details panel under each row's posters"
+    },
+    "setupRowsCarouselHint": "Pòsters amb un gran panell de detalls a sota.",
+    "@setupRowsCarouselHint": {
+        "description": "What the carousel home row style gives you"
+    },
+    "clickpadSeeking": "Permet desplaçar-se pel vídeo amb el clickpad",
+    "@clickpadSeeking": {
+        "description": "Apple TV video playback setting label for when clicks and swipes on the Siri Remote clickpad may jump through the video"
+    },
+    "clickpadSeekingDescription": "Quan l'esquerra, la dreta i els lliscaments al panell tàctil poden desplaçar-se pel vídeo. Si no, el primer clic o lliscament mostra els controls.",
+    "@clickpadSeekingDescription": {
+        "description": "Subtitle of the Apple TV clickpad seeking setting. Explains that when seeking isn't allowed, a click or swipe only shows the player controls"
+    },
+    "clickpadSeekingControlsVisible": "Quan es mostren els controls",
+    "@clickpadSeekingControlsVisible": {
+        "description": "Option of the Apple TV clickpad seeking setting: the remote seeks only while the player controls are on screen"
+    },
+    "clickpadSeekingPausedOnly": "Només en pausa",
+    "@clickpadSeekingPausedOnly": {
+        "description": "Option of the Apple TV clickpad seeking setting: the remote seeks only while playback is paused and the controls are on screen"
+    },
+    "playerBlackBarsCropped": "S'han retallat les bandes negres",
+    "@playerBlackBarsCropped": {
+        "description": "Toast after a manual recrop found letterbox bars and cropped them"
+    },
+    "playerNoBlackBarsFound": "No s'han trobat bandes negres",
+    "@playerNoBlackBarsFound": {
+        "description": "Toast after a manual recrop found that the picture fills the frame"
+    },
+    "playerBlackBarsNotDetected": "No s'han pogut detectar les bandes negres. Torna-ho a provar en una escena més lluminosa",
+    "@playerBlackBarsNotDetected": {
+        "description": "Toast after a manual recrop saw only dark or unclear frames"
+    },
+    "mergeLibrariesByType": "Fusiona les biblioteques de pel·lícules i sèries",
+    "@mergeLibrariesByType": {
+        "description": "Setting that shows every server's movie libraries as one library, and every server's TV show libraries as another, when multi-server libraries are on. Use the same words for TV shows as the tvShows string, which names the merged library"
+    },
+    "mergeLibrariesByTypeDescription": "Amb les biblioteques multiservidor activades, mostra una sola biblioteca de pel·lícules i una de sèries per a tots els servidors. Un títol que tinguin diversos servidors només apareix una vegada.",
+    "@mergeLibrariesByTypeDescription": {
+        "description": "Description for the setting that merges movie and series libraries across servers"
+    },
+    "mergedServerCount": "{count, plural, other{A {count} servidors}}",
+    "@mergedServerCount": {
+        "description": "Accessibility label of the small badge on the card of a title that several servers hold, in a library merged across servers and in search. count is how many servers hold it and is always 2 or more",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "mergedCopiesNotChanged": "No s'ha canviat a {servers}",
+    "@mergedCopiesNotChanged": {
+        "description": "Message shown after marking a title watched, unwatched or favorite when the change couldn't be made on some of the servers that hold the title. servers is a comma separated list of server names",
+        "placeholders": {
+            "servers": {
+                "type": "String"
+            }
+        }
+    },
+    "mediaBarNewMovie": "Nova pel·lícula",
+    "@mediaBarNewMovie": {
+        "description": "Media bar label on a movie that came out recently"
+    },
+    "mediaBarNewReleasesSection": "Novetats",
+    "@mediaBarNewReleasesSection": {
+        "description": "Media bar settings section with the new release label settings"
+    },
+    "mediaBarSourceNewReleasesAll": "Novetats",
+    "@mediaBarSourceNewReleasesAll": {
+        "description": "Media bar source showing what came out recently: new series, seasons, episodes and movies"
+    },
+    "mediaBarNewReleaseBannerAllDescription": "Marca com a novetat les sèries, temporades, episodis i pel·lícules recents.",
+    "@mediaBarNewReleaseBannerAllDescription": {
+        "description": "Description of the media bar new release label setting"
+    },
+    "mediaBarNewReleaseKinds": "Etiquetes",
+    "@mediaBarNewReleaseKinds": {
+        "description": "Setting that picks which titles get a new release label in the media bar"
+    },
+    "mediaBarNewEpisodeDays": "Període de novetat dels episodis",
+    "@mediaBarNewEpisodeDays": {
+        "description": "Setting for how many days an episode counts as new in the media bar"
+    },
+    "mediaBarNewMovieDays": "Període de novetat de les pel·lícules",
+    "@mediaBarNewMovieDays": {
+        "description": "Setting for how many days after its release a movie counts as new in the media bar"
+    },
+    "mediaBarNewMovieDaysDescription": "Quant de temps es considera nova una pel·lícula després de l'estrena. Les pel·lícules de cinema sovint arriben als servidors un temps després de l'estrena, així que dona-li més temps que als episodis.",
+    "@mediaBarNewMovieDaysDescription": {
+        "description": "Description of the new movie window setting"
+    },
+    "mediaBarNewMovieDetail": "Mostra l'eslogan",
+    "@mediaBarNewMovieDetail": {
+        "description": "Setting for whether the New Movie label has a second line"
+    },
+    "mediaBarNewMovieDetailDescription": "Mostra l'eslogan de la pel·lícula sota «Nova pel·lícula». Si no en té, l'etiqueta es mostra sola.",
+    "@mediaBarNewMovieDetailDescription": {
+        "description": "Description of the New Movie second line setting"
+    },
+    "seerrSearchingIndexers": "S'està cercant als indexadors",
+    "@seerrSearchingIndexers": {
+        "description": "Shown where the Seerr download bar would be, while Radarr or Sonarr is searching the indexers for an approved request right now"
+    },
+    "seerrNotFoundYetSearched": "Encara no s'ha trobat · última cerca {when}",
+    "@seerrNotFoundYetSearched": {
+        "description": "Shown where the Seerr download bar would be, when Radarr watches for an approved, released movie but hasn't found a release, with when it last searched the indexers. {when} is a relative time such as '3h ago'",
+        "placeholders": {
+            "when": {
+                "type": "String"
+            }
+        }
+    },
+    "seerrNotAvailableYet": "Encara no disponible",
+    "@seerrNotAvailableYet": {
+        "description": "Shown where the Seerr download bar would be, when Radarr has an approved movie that hasn't reached its minimum availability yet, so it doesn't search for it"
+    },
+    "seerrAvailableOn": "Disponible el {date}",
+    "@seerrAvailableOn": {
+        "description": "Shown where the Seerr download bar would be, when Radarr will start looking for an approved movie on {date}, its release date. {date} is a short formatted date such as 'Jan 15'",
+        "placeholders": {
+            "date": {
+                "type": "String"
+            }
+        }
+    },
+    "seerrNextEpisodeOn": "Següent episodi el {date}",
+    "@seerrNextEpisodeOn": {
+        "description": "Shown where the Seerr download bar would be, when Sonarr has every aired episode of the requested seasons and the next one airs on {date}. {date} is a short formatted date such as 'Nov 20'",
+        "placeholders": {
+            "date": {
+                "type": "String"
+            }
+        }
+    },
+    "playerTooltipPictureInPicture": "Imatge sobre imatge",
+    "@playerTooltipPictureInPicture": {
+        "description": "Tooltip label for the web player button that pops the video out into the browser's floating picture-in-picture window, and its name in the player button settings"
+    },
+    "playerTooltipExitPictureInPicture": "Surt de la imatge sobre imatge",
+    "@playerTooltipExitPictureInPicture": {
+        "description": "Tooltip label for the web player button that brings the video back from the browser's floating picture-in-picture window"
+    },
+    "playerPlayingInPictureInPicture": "S'està reproduint en imatge sobre imatge",
+    "@playerPlayingInPictureInPicture": {
+        "description": "Shown in the web player where the video was, while the video plays in the browser's floating picture-in-picture window"
+    },
+    "remoteMediaNotificationTitle": "Notificació de reproducció remota",
+    "@remoteMediaNotificationTitle": {
+        "description": "Toggle in General settings on Android mobile to show a system media notification when another device on the same account is playing"
+    },
+    "remoteMediaNotificationSubtitle": "Mostra els controls multimèdia del sistema quan miris contingut en un altre dispositiu",
+    "@remoteMediaNotificationSubtitle": {
+        "description": "Subtitle for the remote playback notification toggle in General settings on Android mobile"
+    },
+    "remoteActivityWatching": "S'està mirant a Moonfin",
+    "@remoteActivityWatching": {
+        "description": "Line in the Android media notification that mirrors a video another device on the same account is playing. Moonfin is the app name"
+    },
+    "remoteActivityListening": "S'està escoltant a Moonfin",
+    "@remoteActivityListening": {
+        "description": "Line in the Android media notification that mirrors music or an audiobook another device on the same account is playing. Moonfin is the app name"
+    },
+    "seerrTestNotification": "Envia una notificació de prova",
+    "@seerrTestNotification": {
+        "description": "Title for the button that sends a test notification from the server"
+    },
+    "seerrTestNotificationDesc": "Comprova el lliurament de notificacions push dins de l'aplicació i en segon pla",
+    "@seerrTestNotificationDesc": {
+        "description": "Subtitle for the send test notification button"
+    },
+    "seerrTestNotificationSentBody": "S'ha enviat a {count, plural, =1{1 dispositiu} other{{count} dispositius}}.",
+    "@seerrTestNotificationSentBody": {
+        "description": "Body message shown when a test notification is sent to registered devices",
+        "placeholders": {
+            "count": {
+                "type": "num",
+                "format": "compact"
+            }
+        }
+    },
+    "seerrTestNotificationPushDisabled": "S'ha enviat la notificació dins de l'aplicació. Les notificacions push del servidor no estan activades.",
+    "@seerrTestNotificationPushDisabled": {
+        "description": "Message shown when a test notification was sent in-app but server push is off"
+    },
+    "seerrTestNotificationFailed": "No s'ha pogut enviar la notificació de prova",
+    "@seerrTestNotificationFailed": {
+        "description": "Message shown when sending a test notification fails"
+    },
+    "seerrPushServerStatus": "Push del servidor",
+    "@seerrPushServerStatus": {
+        "description": "Label for the server push delivery status"
+    },
+    "seerrPushDeviceStatus": "Push del dispositiu",
+    "@seerrPushDeviceStatus": {
+        "description": "Label for the device push registration status"
+    },
+    "seerrPushDeviceRegistered": "Registrat",
+    "@seerrPushDeviceRegistered": {
+        "description": "Status indicating this device has a registered push token"
+    },
+    "seerrPushDeviceNotRegistered": "No registrat",
+    "@seerrPushDeviceNotRegistered": {
+        "description": "Status indicating this device is not registered for push"
+    },
+    "carListenNow": "Escolta ara",
+    "@carListenNow": {
+        "description": "Car tab with quick starts, recently played and in-progress items"
+    },
+    "carRecentlyPlayed": "Reproduït recentment",
+    "@carRecentlyPlayed": {
+        "description": "Car shelf and tile listing the music played most recently"
+    },
+    "carInstantMix": "Mescla instantània",
+    "@carInstantMix": {
+        "description": "Car tile that plays a mix of similar songs, seeded from the last song played"
+    },
+    "topNavbarStyleClassic": "Clàssic",
+    "@topNavbarStyleClassic": {
+        "description": "Top bar style: the standard centered pill of icon buttons"
+    },
+    "sidebarStyleClassic": "Clàssic",
+    "@sidebarStyleClassic": {
+        "description": "Sidebar style: the standard rail that grows into a labeled list"
+    },
+    "topNavbarStyle": "Estil de la barra superior",
+    "@topNavbarStyle": {
+        "description": "Settings title for choosing how the top navigation bar looks"
+    },
+    "topNavbarStyleTabline": "Tabline",
+    "@topNavbarStyleTabline": {
+        "description": "Top bar style: text tabs with an underline and no container"
+    },
+    "topNavbarStyleAtlas": "Atlas",
+    "@topNavbarStyleAtlas": {
+        "description": "Top bar style: a solid bar whose tabs open a panel of shortcuts and artwork"
+    },
+    "topNavbarStyleClassicHint": "La barra estàndard",
+    "@topNavbarStyleClassicHint": {
+        "description": "Hint under the Classic top bar style option"
+    },
+    "topNavbarStyleTablineHint": "Pestanyes de text amb un subratllat, sense píndola",
+    "@topNavbarStyleTablineHint": {
+        "description": "Hint under the Tabline top bar style option"
+    },
+    "topNavbarStyleAtlasHint": "Les pestanyes obren un panell amb dreceres i il·lustracions",
+    "@topNavbarStyleAtlasHint": {
+        "description": "Hint under the Atlas top bar style option"
+    },
+    "sidebarStyle": "Estil de la barra lateral",
+    "@sidebarStyle": {
+        "description": "Settings title for choosing how the left sidebar looks"
+    },
+    "sidebarStyleReel": "Bobina",
+    "@sidebarStyleReel": {
+        "description": "Sidebar style: a wheel of destinations that turns through a fixed focus window"
+    },
+    "sidebarStyleMosaic": "Mosaic",
+    "@sidebarStyleMosaic": {
+        "description": "Sidebar style: a panel of tiles with each library shown by its artwork"
+    },
+    "sidebarStyleClassicHint": "La barra lateral estàndard",
+    "@sidebarStyleClassicHint": {
+        "description": "Hint under the Classic sidebar style option"
+    },
+    "sidebarStyleReelHint": "Una roda que gira entre les destinacions",
+    "@sidebarStyleReelHint": {
+        "description": "Hint under the Reel sidebar style option"
+    },
+    "sidebarStyleMosaicHint": "Un panell de requadres amb il·lustracions de les biblioteques",
+    "@sidebarStyleMosaicHint": {
+        "description": "Hint under the Mosaic sidebar style option"
+    },
+    "navContinueIn": "Continua a {section}",
+    "@navContinueIn": {
+        "description": "Heading over the items to resume in one library, shown in the Atlas top bar panel",
+        "placeholders": {
+            "section": {
+                "type": "String"
+            }
+        }
+    },
+    "navFeatured": "Destacat: {title}",
+    "@navFeatured": {
+        "description": "Caption on the Home tile of the Mosaic sidebar naming what the home screen features",
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "navOpenMenu": "Obre el menú",
+    "@navOpenMenu": {
+        "description": "Accessibility label of the button that opens the Reel or Mosaic sidebar"
+    },
+    "navReelSwipeHint": "Llisca per fer-la girar i toca el centre per anar-hi",
+    "@navReelSwipeHint": {
+        "description": "Hint at the bottom of the Reel sidebar on phones"
+    },
+    "settingsAudioPassthroughFallback": "Descodifica el passthrough silenciós",
+    "@settingsAudioPassthroughFallback": {
+        "description": "Title of the Linux switch that decodes a passthrough track on the device when the output plays it silently"
+    },
+    "settingsAudioPassthroughFallbackDescription": "Si la sortida no pot reproduir una pista de passthrough i queda en silenci, descodifica-la en aquest dispositiu.",
+    "@settingsAudioPassthroughFallbackDescription": {
+        "description": "Subtitle of the Linux switch that decodes a passthrough track on the device when the output plays it silently"
+    },
+    "siloSectionBecauseYouWatched": "Perquè vas veure",
+    "@siloSectionBecauseYouWatched": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionBecauseYouWatchedTitle": "Perquè vas veure {title}",
+    "@siloSectionBecauseYouWatchedTitle": {
+        "description": "Title of a row a Silo server offers for Home. {title}: the title of a movie or show the profile watched",
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "siloSectionForYou": "Per a tu",
+    "@siloSectionForYou": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionHiddenGems": "Joies amagades",
+    "@siloSectionHiddenGems": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionHighlyRatedInLibrary": "Molt ben valorat a la teva biblioteca",
+    "@siloSectionHighlyRatedInLibrary": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionNextInYourSeries": "El següent de les teves sèries",
+    "@siloSectionNextInYourSeries": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionPickedFromYourHistory": "Triat del teu historial",
+    "@siloSectionPickedFromYourHistory": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionPopularOnServer": "Popular en aquest servidor",
+    "@siloSectionPopularOnServer": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionProfilesLikeYouEnjoyed": "Han agradat a perfils com el teu",
+    "@siloSectionProfilesLikeYouEnjoyed": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionRandomPicks": "Seleccions aleatòries",
+    "@siloSectionRandomPicks": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionRecentlyAddedAudiobooks": "Audiollibres afegits recentment",
+    "@siloSectionRecentlyAddedAudiobooks": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionRecentlyAddedEbooks": "Llibres electrònics afegits recentment",
+    "@siloSectionRecentlyAddedEbooks": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionRecentlyAddedIn": "Afegit recentment a {library}",
+    "@siloSectionRecentlyAddedIn": {
+        "description": "Title of a row a Silo server offers for Home. {library}: the name of a library on the server, as the server names it",
+        "placeholders": {
+            "library": {
+                "type": "String"
+            }
+        }
+    },
+    "siloSectionRecentlyAddedManga": "Manga afegit recentment",
+    "@siloSectionRecentlyAddedManga": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionRecentlyAddedMovies": "Pel·lícules afegides recentment",
+    "@siloSectionRecentlyAddedMovies": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionRecentlyAddedTv": "TV afegida recentment",
+    "@siloSectionRecentlyAddedTv": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionRecentlyReleasedAudiobooks": "Audiollibres publicats recentment",
+    "@siloSectionRecentlyReleasedAudiobooks": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionRecentlyReleasedEbooks": "Llibres electrònics publicats recentment",
+    "@siloSectionRecentlyReleasedEbooks": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionRecentlyReleasedEpisodesIn": "Episodis publicats recentment a {library}",
+    "@siloSectionRecentlyReleasedEpisodesIn": {
+        "description": "Title of a row a Silo server offers for Home. {library}: the name of a library on the server, as the server names it",
+        "placeholders": {
+            "library": {
+                "type": "String"
+            }
+        }
+    },
+    "siloSectionRecentlyReleasedIn": "Publicat recentment a {library}",
+    "@siloSectionRecentlyReleasedIn": {
+        "description": "Title of a row a Silo server offers for Home. {library}: the name of a library on the server, as the server names it",
+        "placeholders": {
+            "library": {
+                "type": "String"
+            }
+        }
+    },
+    "siloSectionRecentlyReleasedManga": "Manga publicat recentment",
+    "@siloSectionRecentlyReleasedManga": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionRecentlyReleasedMovies": "Pel·lícules publicades recentment",
+    "@siloSectionRecentlyReleasedMovies": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionRecommendedForYou": "Recomanat per a tu",
+    "@siloSectionRecommendedForYou": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionReturningShows": "Sèries en emissió",
+    "@siloSectionReturningShows": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionSeasonalChristmasClassics": "Clàssics de Nadal",
+    "@siloSectionSeasonalChristmasClassics": {
+        "description": "Title of a seasonal row on a Silo server's Home (christmas)"
+    },
+    "siloSectionSeasonalChristmasComedies": "Comèdies de Nadal",
+    "@siloSectionSeasonalChristmasComedies": {
+        "description": "Title of a seasonal row on a Silo server's Home (christmas)"
+    },
+    "siloSectionSeasonalChristmasFamily": "Nadal en família",
+    "@siloSectionSeasonalChristmasFamily": {
+        "description": "Title of a seasonal row on a Silo server's Home (christmas)"
+    },
+    "siloSectionSeasonalChristmasFavorites": "Preferits de Nadal",
+    "@siloSectionSeasonalChristmasFavorites": {
+        "description": "Title of a seasonal row on a Silo server's Home (christmas)"
+    },
+    "siloSectionSeasonalChristmasHallmark": "Nadal de Hallmark",
+    "@siloSectionSeasonalChristmasHallmark": {
+        "description": "Title of a seasonal row on a Silo server's Home (christmas)"
+    },
+    "siloSectionSeasonalChristmasRomcoms": "Comèdies romàntiques de Nadal",
+    "@siloSectionSeasonalChristmasRomcoms": {
+        "description": "Title of a seasonal row on a Silo server's Home (christmas)"
+    },
+    "siloSectionSeasonalEasterFamily": "Pel·lícules de Pasqua",
+    "@siloSectionSeasonalEasterFamily": {
+        "description": "Title of a seasonal row on a Silo server's Home (easter)"
+    },
+    "siloSectionSeasonalFamilyMovieNightFavorites": "Preferits de la família",
+    "@siloSectionSeasonalFamilyMovieNightFavorites": {
+        "description": "Title of a seasonal row on a Silo server's Home (familyMovieNight)"
+    },
+    "siloSectionSeasonalFamilyMovieNight": "Nit de cinema en família",
+    "@siloSectionSeasonalFamilyMovieNight": {
+        "description": "Title of a seasonal row on a Silo server's Home (familyMovieNight)"
+    },
+    "siloSectionSeasonalHalloweenAnimated": "Halloween animat",
+    "@siloSectionSeasonalHalloweenAnimated": {
+        "description": "Title of a seasonal row on a Silo server's Home (halloween)"
+    },
+    "siloSectionSeasonalHalloweenFamily": "Halloween en família",
+    "@siloSectionSeasonalHalloweenFamily": {
+        "description": "Title of a seasonal row on a Silo server's Home (halloween)"
+    },
+    "siloSectionSeasonalHalloweenFavorites": "Preferits de Halloween",
+    "@siloSectionSeasonalHalloweenFavorites": {
+        "description": "Title of a seasonal row on a Silo server's Home (halloween)"
+    },
+    "siloSectionSeasonalHalloweenHorror": "Terror de Halloween",
+    "@siloSectionSeasonalHalloweenHorror": {
+        "description": "Title of a seasonal row on a Silo server's Home (halloween)"
+    },
+    "siloSectionSeasonalHalloweenTv": "TV de Halloween",
+    "@siloSectionSeasonalHalloweenTv": {
+        "description": "Title of a seasonal row on a Silo server's Home (halloween)"
+    },
+    "siloSectionSeasonalSaturdayMorningCartoons": "Dibuixos animats de dissabte al matí",
+    "@siloSectionSeasonalSaturdayMorningCartoons": {
+        "description": "Title of a seasonal row on a Silo server's Home (saturdayMorning)"
+    },
+    "siloSectionSeasonalSaturdayMorningModern": "Preferits de dissabte al matí",
+    "@siloSectionSeasonalSaturdayMorningModern": {
+        "description": "Title of a seasonal row on a Silo server's Home (saturdayMorning)"
+    },
+    "siloSectionSeasonalSaturdayMorningNineties": "Matins de dissabte dels anys 90",
+    "@siloSectionSeasonalSaturdayMorningNineties": {
+        "description": "Title of a seasonal row on a Silo server's Home (saturdayMorning)"
+    },
+    "siloSectionSeasonalStPatricksIrishFilm": "Cinema irlandès",
+    "@siloSectionSeasonalStPatricksIrishFilm": {
+        "description": "Title of a seasonal row on a Silo server's Home (stPatricks)"
+    },
+    "siloSectionSeasonalStPatricksIrishTv": "TV irlandesa",
+    "@siloSectionSeasonalStPatricksIrishTv": {
+        "description": "Title of a seasonal row on a Silo server's Home (stPatricks)"
+    },
+    "siloSectionSeasonalSummerBlockbusters": "Èxits de taquilla d'estiu",
+    "@siloSectionSeasonalSummerBlockbusters": {
+        "description": "Title of a seasonal row on a Silo server's Home (summer)"
+    },
+    "siloSectionSeasonalSummerClassicSummer": "Pel·lícules clàssiques d'estiu",
+    "@siloSectionSeasonalSummerClassicSummer": {
+        "description": "Title of a seasonal row on a Silo server's Home (summer)"
+    },
+    "siloSectionSeasonalSummerNostalgia": "Nostàlgia d'estiu",
+    "@siloSectionSeasonalSummerNostalgia": {
+        "description": "Title of a seasonal row on a Silo server's Home (summer)"
+    },
+    "siloSectionSeasonalThanksgivingFavorites": "Pel·lícules d'Acció de Gràcies",
+    "@siloSectionSeasonalThanksgivingFavorites": {
+        "description": "Title of a seasonal row on a Silo server's Home (thanksgiving)"
+    },
+    "siloSectionSeasonalThanksgivingFeelGood": "Preferits que et fan sentir bé",
+    "@siloSectionSeasonalThanksgivingFeelGood": {
+        "description": "Title of a seasonal row on a Silo server's Home (thanksgiving)"
+    },
+    "siloSectionSeasonalValentinesFavorites": "Preferits de Sant Valentí",
+    "@siloSectionSeasonalValentinesFavorites": {
+        "description": "Title of a seasonal row on a Silo server's Home (valentines)"
+    },
+    "siloSectionSeasonalValentinesLoveStories": "Històries d'amor clàssiques",
+    "@siloSectionSeasonalValentinesLoveStories": {
+        "description": "Title of a seasonal row on a Silo server's Home (valentines)"
+    },
+    "siloSectionSeasonalValentinesRomanticDramas": "Drames romàntics",
+    "@siloSectionSeasonalValentinesRomanticDramas": {
+        "description": "Title of a seasonal row on a Silo server's Home (valentines)"
+    },
+    "siloSectionSeasonalValentinesRomcoms": "Comèdies romàntiques de Sant Valentí",
+    "@siloSectionSeasonalValentinesRomcoms": {
+        "description": "Title of a seasonal row on a Silo server's Home (valentines)"
+    },
+    "siloSectionSeasonalPicks": "Seleccions de temporada",
+    "@siloSectionSeasonalPicks": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionTopPicksToday": "Millors recomanacions d'avui",
+    "@siloSectionTopPicksToday": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionTopRated": "Els més valorats",
+    "@siloSectionTopRated": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionTopRatedMovies": "Pel·lícules més valorades",
+    "@siloSectionTopRatedMovies": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionTopRatedTv": "Sèries més valorades",
+    "@siloSectionTopRatedTv": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionTrendingOnServer": "Tendències al servidor",
+    "@siloSectionTrendingOnServer": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "siloSectionTrendingThisWeek": "Tendències d'aquesta setmana",
+    "@siloSectionTrendingThisWeek": {
+        "description": "Title of a row a Silo server offers for Home"
+    },
+    "detailShowFullDate": "Mostra la data completa",
+    "@detailShowFullDate": {
+        "description": "Label for the detail screen setting to show full release or air dates instead of only the year"
+    },
+    "detailShowFullDateSubtitle": "Mostra la data completa d'estrena o d'emissió en lloc de només l'any a les pàgines de detalls",
+    "@detailShowFullDateSubtitle": {
+        "description": "Explanation under the show full date setting"
+    },
+    "showPlaybackStats": "Mostra les estadístiques de reproducció",
+    "@showPlaybackStats": {
+        "description": "Button in the playback information sheet that shows live network and buffer stats with small graphs over the video"
+    },
+    "hidePlaybackStats": "Amaga les estadístiques de reproducció",
+    "@hidePlaybackStats": {
+        "description": "Button in the playback information sheet that hides the live network and buffer stats over the video"
+    },
+    "playbackStatsNetworkActivity": "Activitat de xarxa",
+    "@playbackStatsNetworkActivity": {
+        "description": "Row in the playback stats over the video: how much data arrived in the last second, like 12.4 Mbps"
+    },
+    "playbackStatsBufferHealth": "Estat del búfer",
+    "@playbackStatsBufferHealth": {
+        "description": "Row in the playback stats over the video: seconds of video loaded ahead of the play position, like 95.3 / 120 s"
+    },
+    "playbackStatsBufferMemory": "Memòria del búfer",
+    "@playbackStatsBufferMemory": {
+        "description": "Row in the playback stats over the video: memory the loaded video uses out of the most it may use, like 210 / 384 MB"
+    },
+    "playbackStatsRebuffers": "Recàrregues del búfer",
+    "@playbackStatsRebuffers": {
+        "description": "Row in the playback stats over the video: how many times playback stopped to load more, not counting seeks"
+    },
+    "removeRequest": "Elimina la sol·licitud",
+    "@removeRequest": {
+        "description": "Button and dialog title for deleting a failed Silo request"
+    },
+    "removeFailedRequestForTitle": "La teva sol·licitud fallida de «{title}» s'eliminarà. La pots tornar a sol·licitar més tard.",
+    "@removeFailedRequestForTitle": {
+        "description": "Confirmation message before deleting a failed Silo request",
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "removeFailedRequestRefused": "La sol·licitud no s'ha eliminat. S'ha tornat a provar o n'ha arribat una part.",
+    "@removeFailedRequestRefused": {
+        "description": "Snackbar when Silo refuses to delete a failed request because it changed"
+    },
+    "removeOthersFailedRequestForTitle": "La sol·licitud fallida de «{title}» feta per {name} s'eliminarà. La podrà tornar a sol·licitar més tard.",
+    "@removeOthersFailedRequestForTitle": {
+        "description": "Confirmation message before an admin deletes another user's failed Silo request",
+        "placeholders": {
+            "title": {
+                "type": "String"
+            },
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "removeFailedRequestError": "No s'ha pogut eliminar la sol·licitud. Torna-ho a provar.",
+    "@removeFailedRequestError": {
+        "description": "Snackbar when deleting a failed Silo request fails for a reason other than the request changing"
+    },
+    "personalRatingIntervals": "Intervals de valoració",
+    "@personalRatingIntervals": {
+        "description": "Selects the step granularity for personal ratings and their display precision."
+    },
+    "personalRatingIntervalWhole": "Enter (1)",
+    "@personalRatingIntervalWhole": {
+        "description": "Short label for whole-number personal rating steps."
+    },
+    "personalRatingIntervalHalf": "Mig (0,5)",
+    "@personalRatingIntervalHalf": {
+        "description": "Short label for half-step (0.5) personal rating intervals."
+    },
+    "personalRatingIntervalQuarter": "Quart (0,25)",
+    "@personalRatingIntervalQuarter": {
+        "description": "Short label for quarter-step (0.25) personal rating intervals."
+    },
+    "siloSectionBecauseYouEnjoy": "Perquè t'agraden {genres}",
+    "@siloSectionBecauseYouEnjoy": {
+        "description": "Title of a row a Silo server offers for Home. {genres}: one or more genre names joined by the server, not translated",
+        "placeholders": {
+            "genres": {
+                "type": "String"
+            }
+        }
+    },
+    "siloSectionSeasonalEasterFaith": "Històries de Pasqua",
+    "@siloSectionSeasonalEasterFaith": {
+        "description": "Title of a seasonal row on a Silo server's Home (easter)"
+    },
+    "siloSectionSeasonalNewYearFavorites": "Pel·lícules de Cap d'Any",
+    "@siloSectionSeasonalNewYearFavorites": {
+        "description": "Title of a seasonal row on a Silo server's Home (newYear)"
+    },
+    "siloSectionTopGenre": "El millor de {genre}",
+    "@siloSectionTopGenre": {
+        "description": "Title of a row a Silo server offers for Home. {genre}: a genre name as the server sends it, not translated",
+        "placeholders": {
+            "genre": {
+                "type": "String"
+            }
+        }
+    },
+    "playerSwipeSeek": "Llisca per avançar o retrocedir",
+    "@playerSwipeSeek": {
+        "description": "Setting that lets a sideways swipe on the video move playback back or ahead"
+    },
+    "playerSwipeSeekDescription": "Llisca cap a l'esquerra o cap a la dreta al reproductor per retrocedir o avançar mentre els controls estan amagats",
+    "@playerSwipeSeekDescription": {
+        "description": "Description for the swipe to seek setting"
+    },
+    "settingsAudioPassthroughOutputIecTrueHd": "Empaquetador de l'app només per a TrueHD",
+    "@settingsAudioPassthroughOutputIecTrueHd": {
+        "description": "Passthrough Output option where the app packs only TrueHD and the system handles every other format (Android TV, Media3 engine)"
+    },
+    "settingsAudioPassthroughOutputIecTrueHdLabel": "App (només TrueHD)",
+    "@settingsAudioPassthroughOutputIecTrueHdLabel": {
+        "description": "Short value shown on the Passthrough Output setting row when the TrueHD-only app packer is selected"
+    },
+    "settingsAudioPassthroughOutputPlatformHint": "Funciona amb la majoria de televisors i receptors. Comença per aquí.",
+    "@settingsAudioPassthroughOutputPlatformHint": {
+        "description": "Hint under the Automatic option in the Passthrough Output picker, saying when to use it"
+    },
+    "settingsAudioPassthroughOutputIecHint": "Prova-ho si el passthrough no fa so o falla amb «Automàtic».",
+    "@settingsAudioPassthroughOutputIecHint": {
+        "description": "Hint under the App packer option in the Passthrough Output picker, saying when to use it"
+    },
+    "settingsAudioPassthroughOutputIecTrueHdHint": "Prova-ho si el TrueHD es reprodueix sense Atmos amb «Automàtic», però els altres formats no s'inicien amb l'empaquetador de l'app.",
+    "@settingsAudioPassthroughOutputIecTrueHdHint": {
+        "description": "Hint under the TrueHD-only app packer option in the Passthrough Output picker, saying when to use it"
+    },
+    "upscaleLowResolutionVideo": "Augmenta la resolució del vídeo per sota de 1080p",
+    "@upscaleLowResolutionVideo": {
+        "description": "Apple player setting that sharpens SD and 720p video up to the screen's resolution on the device"
+    },
+    "upscaleLowResolutionVideoSubtitle": "Fa més nítid el vídeo SD i 720p perquè s'ajusti a la pantalla. Requereix iOS, tvOS o macOS 26 i consumeix més energia. L'HDR i el Dolby Vision es reprodueixen com sempre.",
+    "@upscaleLowResolutionVideoSubtitle": {
+        "description": "Subtitle for the setting that upscales video below 1080p on Apple devices"
+    },
+    "upscaleFullHdVideo": "Augmenta la resolució del vídeo 1080p",
+    "@upscaleFullHdVideo": {
+        "description": "Apple player setting that sharpens 1080p video up to the resolution of a larger screen, such as a 4K TV"
+    },
+    "upscaleFullHdVideoSubtitle": "Fa més nítid el vídeo 1080p en pantalles de resolució superior a 1080p, com ara un televisor 4K. Requereix iOS, tvOS o macOS 26 i consumeix més energia. A l'Apple TV, el Dolby Atmos dins de Dolby Digital Plus es reprodueix com a so envoltant normal.",
+    "@upscaleFullHdVideoSubtitle": {
+        "description": "Subtitle for the setting that upscales 1080p video on Apple devices. Dolby Atmos and Dolby Digital Plus are product names"
+    },
+    "upscaleAnimationLineArt": "Augmenta la resolució de l'anime amb un escalador per a dibuix lineal",
+    "@upscaleAnimationLineArt": {
+        "description": "Apple player setting that upscales anime and other drawn animation with a scaler made for line art"
+    },
+    "upscaleAnimationLineArtSubtitle": "Fa servir un escalador pensat per a l'animació dibuixada a les sèries d'animació i a tot el que sigui del gènere Anime, fins a 1080p. Requereix iOS, tvOS o macOS 26 i consumeix més energia.",
+    "@upscaleAnimationLineArtSubtitle": {
+        "description": "Subtitle for the line art upscaling setting. Anime and Animation are genre names from the media library"
+    },
+    "hdrToneMapping": "Mapatge de tons HDR",
+    "@hdrToneMapping": {
+        "description": "Apple TV and Mac player setting that picks the screen's peak brightness so Moonfin tone maps brighter HDR10 video to it"
+    },
+    "hdrToneMappingDescription": "Estableix aquí la brillantor màxima de la pantalla, i Moonfin aplicarà el mapatge de tons als títols HDR10 masteritzats amb més brillantor, en lloc de fer-ho la pantalla. Requereix tvOS o macOS 26. El Dolby Vision i l'HDR10+ es reprodueixen com sempre. A l'Apple TV, el Dolby Atmos en Dolby Digital Plus es reprodueix com a so envoltant normal.",
+    "@hdrToneMappingDescription": {
+        "description": "Description for the HDR tone mapping setting. HDR10, HDR10+, Dolby Vision, Dolby Atmos and Dolby Digital Plus are product names"
+    },
+    "binauralHeadphones": "Àudio binaural per als auriculars",
+    "@binauralHeadphones": {
+        "description": "iPhone, iPad and Apple TV audio setting that renders surround sound as 3D stereo for headphones"
+    },
+    "binauralHeadphonesSubtitle": "Reprodueix l'àudio 5.1 i 7.1 com a estèreo 3D, de manera que el so envoltant t'arriba de tot arreu. Només s'utilitza mentre hi ha auriculars connectats.",
+    "@binauralHeadphonesSubtitle": {
+        "description": "Subtitle for the binaural headphones setting"
+    },
+    "loudnessTarget": "Sonoritat objectiu",
+    "@loudnessTarget": {
+        "description": "Apple player setting that raises quietly mixed movies and shows to a chosen loudness"
+    },
+    "loudnessTargetDescription": "Apuja les pel·lícules i les sèries mesclades amb poc volum fins a una sonoritat uniforme. Mai no abaixa res. Mentre està activat, l'Atmos es reprodueix com a so envoltant normal i el passthrough es desactiva.",
+    "@loudnessTargetDescription": {
+        "description": "Description for the loudness target setting. Atmos is a product name"
+    },
+    "loudnessTargetStandard": "Estàndard (-24 LUFS)",
+    "@loudnessTargetStandard": {
+        "description": "Loudness target option at broadcast loudness. LUFS is a unit and stays as is"
+    },
+    "loudnessTargetLoud": "Fort (-16 LUFS)",
+    "@loudnessTargetLoud": {
+        "description": "Louder loudness target option. LUFS is a unit and stays as is"
+    },
+    "rewindSubtitles": "Subtítols en els retrocessos curts",
+    "@rewindSubtitles": {
+        "description": "Setting that turns subtitles on for a moment after the viewer goes back a few seconds"
+    },
+    "rewindSubtitlesDescription": "Amb els subtítols desactivats, si tornes enrere 30 segons o menys, es mostren fins que la reproducció arriba al punt on eres.",
+    "@rewindSubtitlesDescription": {
+        "description": "Description for the subtitles on short rewind setting"
+    },
+    "toggleMediaDescriptionVisibility": "Commuta la visibilitat de les descripcions dels mitjans",
+    "@toggleMediaDescriptionVisibility": {
+        "description": "Setting title to open media description visibility subpage"
+    },
+    "toggleMediaDescriptionVisibilityDescription": "Amaga les descripcions dels mitjans a diverses pàgines de detalls.",
+    "@toggleMediaDescriptionVisibilityDescription": {
+        "description": "Setting description to open media description visibility subpage"
+    },
+    "mediaDescriptionVisibilityTitle": "Visibilitat de les descripcions dels mitjans",
+    "@mediaDescriptionVisibilityTitle": {
+        "description": "Title for the media description visibility settings screen"
+    },
+    "hideMediaDescriptionMovie": "Pàgines de pel·lícules",
+    "@hideMediaDescriptionMovie": {
+        "description": "Setting title to hide descriptions on movie pages"
+    },
+    "hideMediaDescriptionMovieSubtitle": "Amaga les descripcions a les pàgines de detalls de les pel·lícules",
+    "@hideMediaDescriptionMovieSubtitle": {
+        "description": "Setting description to hide descriptions on movie detail pages"
+    },
+    "hideMediaDescriptionShow": "Pàgines de sèries",
+    "@hideMediaDescriptionShow": {
+        "description": "Setting title to hide descriptions on show pages"
+    },
+    "hideMediaDescriptionShowSubtitle": "Amaga les descripcions a les pàgines de detalls de les sèries",
+    "@hideMediaDescriptionShowSubtitle": {
+        "description": "Setting description to hide descriptions on TV show detail pages"
+    },
+    "hideMediaDescriptionSeason": "Pàgines de temporades",
+    "@hideMediaDescriptionSeason": {
+        "description": "Setting title to hide descriptions on season pages"
+    },
+    "hideMediaDescriptionSeasonSubtitle": "Amaga les descripcions a les pàgines de detalls de les temporades",
+    "@hideMediaDescriptionSeasonSubtitle": {
+        "description": "Setting description to hide descriptions on season detail pages"
+    },
+    "hideMediaDescriptionEpisode": "Pàgines d'episodis",
+    "@hideMediaDescriptionEpisode": {
+        "description": "Setting title to hide descriptions on episode pages"
+    },
+    "hideMediaDescriptionEpisodeSubtitle": "Amaga les descripcions a les pàgines de detalls dels episodis, a les llistes d'episodis de les temporades i al calaix del reproductor",
+    "@hideMediaDescriptionEpisodeSubtitle": {
+        "description": "Setting description to hide descriptions on episode detail pages, season episode lists, and player drawer"
+    },
+    "hideMediaDescriptionBoxSet": "Pàgines de col·leccions",
+    "@hideMediaDescriptionBoxSet": {
+        "description": "Setting title to hide descriptions on collection pages"
+    },
+    "hideMediaDescriptionBoxSetSubtitle": "Amaga les descripcions a les pàgines de col·leccions i de recopilatoris",
+    "@hideMediaDescriptionBoxSetSubtitle": {
+        "description": "Setting description to hide descriptions on collection and box set pages"
+    },
+    "siloPlaybackStoppedOnServer": "S'ha aturat la reproducció al servidor Silo.",
+    "@siloPlaybackStoppedOnServer": {
+        "description": "Player message above the administrator's reason: an administrator stopped this playback on the Silo server"
+    },
+    "sharedKeep": "Mantenir",
+    "@sharedKeep": {
+        "description": "Button: do not cancel or delete the shared recording"
+    },
+    "liveTvWatchFromStart": "Mira-ho des del principi",
+    "@liveTvWatchFromStart": {
+        "description": "Button label, shown when tuning to a channel whose current program is being recorded, that plays the recording from its beginning instead of the live channel"
+    },
+    "liveTvRecordingFromStartPrompt": "S'està enregistrant aquest programa, així que el pots veure des del principi.",
+    "@liveTvRecordingFromStartPrompt": {
+        "description": "Message in the prompt shown when tuning to a channel whose current program is being recorded, offering to play the recording from its beginning"
+    },
+    "bufferAhead": "Búfer anticipat",
+    "@bufferAhead": {
+        "description": "Setting for how far ahead a video loads while it plays"
+    },
+    "bufferAheadDescription": "Fins on es carrega per endavant un vídeo mentre es reprodueix. Un valor més alt ajuda amb una connexió feble, però fa servir més emmagatzematge. No afecta la TV en directe ni els vídeos transcodificats.",
+    "@bufferAheadDescription": {
+        "description": "Description for the buffer ahead setting"
+    },
+    "bufferAheadWholeVideo": "Vídeo sencer",
+    "@bufferAheadWholeVideo": {
+        "description": "Buffer ahead option that loads as much of the video ahead as storage allows"
+    },
+    "recordingsScopeMine": "Els meus",
+    "@recordingsScopeMine": {
+        "description": "Live TV recordings scope toggle: only recordings the signed-in user asked for"
+    },
+    "recordingsScopeEveryone": "Tothom",
+    "@recordingsScopeEveryone": {
+        "description": "Live TV recordings scope toggle: every recording on the server"
+    },
+    "myRecordings": "Els meus enregistraments",
+    "@myRecordings": {
+        "description": "Title of the list of recordings the signed-in user scheduled"
+    },
+    "myRecordingsEmpty": "Els enregistraments que programis es mostraran aquí.",
+    "@myRecordingsEmpty": {
+        "description": "Empty state of My Recordings"
+    },
+    "addToMyRecordings": "Afegeix als meus enregistraments",
+    "@addToMyRecordings": {
+        "description": "Action: join a recording another user already scheduled"
+    },
+    "addedToMyRecordings": "S'ha afegit als meus enregistraments",
+    "@addedToMyRecordings": {
+        "description": "Confirmation after the user adds a recording, or one being scheduled, to their own recordings"
+    },
+    "addSeriesToMyRecordings": "Afegeix la sèrie als meus enregistraments",
+    "@addSeriesToMyRecordings": {
+        "description": "Action: join a series recording another user already scheduled"
+    },
+    "ownerRecordingOne": "{name} ho està enregistrant",
+    "@ownerRecordingOne": {
+        "description": "Names the other users who are recording this (one other user)",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "ownerRecordingTwo": "{first} i {second} ho estan enregistrant",
+    "@ownerRecordingTwo": {
+        "description": "Names the other users who are recording this (two other users)",
+        "placeholders": {
+            "first": {
+                "type": "String"
+            },
+            "second": {
+                "type": "String"
+            }
+        }
+    },
+    "ownerRecordingMany": "{count, plural, other{{count} altres usuaris ho estan enregistrant}}",
+    "@ownerRecordingMany": {
+        "description": "Names the other users who are recording this (three or more other users)",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "ownerWaitingOne": "{name} també ho està esperant",
+    "@ownerWaitingOne": {
+        "description": "Names the other users also waiting for this incomplete recording (one other user)",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "ownerWaitingTwo": "{first} i {second} també ho estan esperant",
+    "@ownerWaitingTwo": {
+        "description": "Names the other users also waiting for this incomplete recording (two other users)",
+        "placeholders": {
+            "first": {
+                "type": "String"
+            },
+            "second": {
+                "type": "String"
+            }
+        }
+    },
+    "ownerWaitingMany": "{count, plural, other{{count} altres usuaris també ho estan esperant}}",
+    "@ownerWaitingMany": {
+        "description": "Names the other users also waiting for this incomplete recording (three or more other users)",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "sharedCancelOne": "{name} també té això a «Els meus enregistraments». Si ho cancel·les, s'aturarà per a tothom.",
+    "@sharedCancelOne": {
+        "description": "Warning before cancelling a shared recording (one other user)",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "sharedCancelTwo": "{first} i {second} també tenen això a «Els meus enregistraments». Si ho cancel·les, s'aturarà per a tothom.",
+    "@sharedCancelTwo": {
+        "description": "Warning before cancelling a shared recording (two other users)",
+        "placeholders": {
+            "first": {
+                "type": "String"
+            },
+            "second": {
+                "type": "String"
+            }
+        }
+    },
+    "sharedCancelMany": "{count, plural, other{{count} usuaris més també tenen això a «Els meus enregistraments». Si ho cancel·les, s'aturarà per a tothom.}}",
+    "@sharedCancelMany": {
+        "description": "Warning before cancelling a shared recording (three or more other users)",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "sharedDeleteOne": "{name} també té això a «Els meus enregistraments». Si ho suprimeixes, s'eliminarà per a tothom.",
+    "@sharedDeleteOne": {
+        "description": "Warning before deleting a shared recording (one other user)",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "sharedDeleteTwo": "{first} i {second} també tenen això a «Els meus enregistraments». Si ho suprimeixes, s'eliminarà per a tothom.",
+    "@sharedDeleteTwo": {
+        "description": "Warning before deleting a shared recording (two other users)",
+        "placeholders": {
+            "first": {
+                "type": "String"
+            },
+            "second": {
+                "type": "String"
+            }
+        }
+    },
+    "sharedDeleteMany": "{count, plural, other{{count} usuaris més també tenen això a «Els meus enregistraments». Si ho suprimeixes, s'eliminarà per a tothom.}}",
+    "@sharedDeleteMany": {
+        "description": "Warning before deleting a shared recording (three or more other users)",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "sharedCancelForEveryone": "Cancel·la per a tothom",
+    "@sharedCancelForEveryone": {
+        "description": "Button: cancel a shared recording for all users"
+    },
+    "sharedDeleteForEveryone": "Suprimeix per a tothom",
+    "@sharedDeleteForEveryone": {
+        "description": "Button: delete a shared recording for all users"
+    },
+    "sharedSeriesChange": "Altres usuaris també enregistren aquesta sèrie. Els canvis s'aplicaran a tothom.",
+    "@sharedSeriesChange": {
+        "description": "Warning before changing a series recording other users share"
+    },
+    "sharedKeepAsIs": "Deixa-ho tal com està",
+    "@sharedKeepAsIs": {
+        "description": "Button: leave the shared series recording unchanged"
+    },
+    "sharedChangeForEveryone": "Canvia per a tothom",
+    "@sharedChangeForEveryone": {
+        "description": "Button: change a shared series recording for all users"
+    },
+    "settingsAudioPassthroughSystemNote": "El teu dispositiu Apple decideix pel seu compte quin àudio arriba intacte al teu receptor. DTS i TrueHD sempre es descodifiquen primer al dispositiu.",
+    "@settingsAudioPassthroughSystemNote": {
+        "description": "Read-only note in Audio settings on iPhone, iPad, Apple TV and Mac, where the system handles passthrough and the app has no passthrough controls"
+    },
+    "profilePictureChange": "Canvia la imatge",
+    "@profilePictureChange": {
+        "description": "Menu item on the signed-in profile in the Switch User screen that opens a picker for a new profile picture"
+    },
+    "profilePictureRemove": "Elimina la imatge",
+    "@profilePictureRemove": {
+        "description": "Menu item on the signed-in profile in the Switch User screen that removes its profile picture"
+    },
+    "profilePictureEditHint": "Canvia la imatge de perfil",
+    "@profilePictureEditHint": {
+        "description": "Tooltip and screen reader label of the camera button on the signed-in profile's avatar in the Switch User screen"
+    },
+    "profilePictureUnsupported": "Aquesta imatge no es pot fer servir com a imatge de perfil a {server}",
+    "@profilePictureUnsupported": {
+        "description": "Error under the signed-in profile in the Switch User screen when the picked file can't be used. {server} is the server's product name",
+        "placeholders": {
+            "server": {
+                "type": "String",
+                "example": "Jellyfin"
+            }
+        }
+    },
+    "profilePictureFailed": "No s'ha pogut actualitzar la imatge de perfil",
+    "@profilePictureFailed": {
+        "description": "Error under the signed-in profile in the Switch User screen when changing or removing its picture failed"
+    },
+    "mediaBarSortOrder": "Ordre",
+    "@mediaBarSortOrder": {
+        "description": "Setting for how selected media bar slides are ordered"
+    },
+    "mediaBarSortOrderDescription": "Ordre en què es mostren les diapositives seleccionades de la barra multimèdia",
+    "@mediaBarSortOrderDescription": {
+        "description": "Description for the media bar sort order setting"
+    },
+    "mediaBarSortDefault": "Per defecte de la font",
+    "@mediaBarSortDefault": {
+        "description": "Media bar sort order option: keep the order chosen by the selected source"
+    },
+    "mediaBarSortRandom": "Aleatori",
+    "@mediaBarSortRandom": {
+        "description": "Media bar sort order option: display selected slides in random order"
+    },
+    "mediaBarSortDateAddedNewest": "Data d'addició (més recents primer)",
+    "@mediaBarSortDateAddedNewest": {
+        "description": "Media bar sort order option: newest added to library first"
+    },
+    "mediaBarSortDateAddedOldest": "Data d'addició (més antigues primer)",
+    "@mediaBarSortDateAddedOldest": {
+        "description": "Media bar sort order option: oldest added to library first"
+    },
+    "mediaBarSortReleaseDateNewest": "Data de llançament (més recents primer)",
+    "@mediaBarSortReleaseDateNewest": {
+        "description": "Media bar sort order option: newest release or air date first"
+    },
+    "mediaBarSortReleaseDateOldest": "Data de llançament (més antigues primer)",
+    "@mediaBarSortReleaseDateOldest": {
+        "description": "Media bar sort order option: oldest release or air date first"
+    },
+    "showOriginalTitle": "Mostra el títol original",
+    "@showOriginalTitle": {
+        "description": "Settings label for choosing how an item's original title is displayed"
+    },
+    "showOriginalTitleDetailsDescription": "Mostra el títol original a les pàgines de detalls quan és diferent del títol localitzat",
+    "@showOriginalTitleDetailsDescription": {
+        "description": "Subtitle for the Show Original Title setting on the Details Page settings screen"
+    },
+    "showOriginalTitleLibraryDescription": "Mostra el títol original als elements de la biblioteca quan és diferent del títol localitzat",
+    "@showOriginalTitleLibraryDescription": {
+        "description": "Subtitle for the Show Original Title setting on the Libraries settings screen"
+    },
+    "originalTitleModeOff": "Desactivat",
+    "@originalTitleModeOff": {
+        "description": "Option label to show only the localized title"
+    },
+    "originalTitleModeReplace": "Mostra el títol original",
+    "@originalTitleModeReplace": {
+        "description": "Option label to replace the localized title with the original title"
+    },
+    "originalTitleModeParentheses": "Mostra entre parèntesis",
+    "@originalTitleModeParentheses": {
+        "description": "Option label to append the original title in parentheses after the localized title"
+    },
+    "preferFileDefaultAudioTrackDescription": "Tria la pista que el fitxer marca com a predeterminada abans de fer coincidir els idiomes.",
+    "@preferFileDefaultAudioTrackDescription": {
+        "description": "Description for the Prefer Default Audio Track setting, which picks the track the file flags as default before any language matching"
+    },
+    "mediaBarFollowedFirst": "Primer les sèries seguides",
+    "@mediaBarFollowedFirst": {
+        "description": "Setting that puts series the user has started at the front of the media bar"
+    },
+    "mediaBarFollowedFirstDescription": "Les sèries que has començat o que has marcat com a preferides apareixen primer.",
+    "@mediaBarFollowedFirstDescription": {
+        "description": "Description of the followed series first setting"
+    },
+    "shuffleBackdrops": "Telons de fons en ordre aleatori",
+    "@shuffleBackdrops": {
+        "description": "Setting to randomize the order of cycling backdrop images on the details screen"
+    },
+    "shuffleBackdropsDescription": "Mostra els telons de fons en l'ordre del servidor o en ordre aleatori",
+    "@shuffleBackdropsDescription": {
+        "description": "Subtitle explaining the Shuffle Backdrops setting on the details screen"
+    },
+    "backdropDuration": "Durada del teló de fons",
+    "@backdropDuration": {
+        "description": "Setting for how long each backdrop image is displayed before cycling to the next on the details screen"
+    },
+    "originalTitleModeSubtitle": "Mostra com a subtítol",
+    "@originalTitleModeSubtitle": {
+        "description": "Option label to display the original title on a smaller line beneath the localized title"
+    },
+    "goToAlbum": "Vés a l'àlbum",
+    "@goToAlbum": {
+        "description": "Now Playing menu entry that opens the album of the playing track"
+    },
+    "goToArtist": "Vés a Artista",
+    "@goToArtist": {
+        "description": "Now Playing menu entry that opens the artist of the playing track"
+    },
+    "recommendationSystemHybrid": "Híbrid",
+    "@recommendationSystemHybrid": {
+        "description": "Recommendation system option that puts the server's picks first and fills the rest from Moonfin Recommends"
+    },
+    "downloadQualityMedium": "Mitjana",
+    "@downloadQualityMedium": {
+        "description": "Download quality preset between High and Low, shown before its bitrate, like Medium • 2 Mbps"
+    },
+    "downloadQualityMobile": "Mòbil",
+    "@downloadQualityMobile": {
+        "description": "Download quality preset with the smallest converted file, for phones, shown before its bitrate, like Mobile • 500 kbps"
+    },
+    "focusColorThemeDefault": "Predeterminat del tema",
+    "@focusColorThemeDefault": {
+        "description": "Focus border color option that uses the active theme's own focus color"
+    },
+    "themePreview": "Vista prèvia",
+    "@themePreview": {
+        "description": "Button that draws a theme on screen without saving it"
+    },
+    "themePreviewKeep": "Mantenir",
+    "@themePreviewKeep": {
+        "description": "Button in the theme preview bar that picks the theme being previewed"
+    },
+    "goToAlbumOrArtist": "Ves a l'àlbum o a l'artista",
+    "@goToAlbumOrArtist": {
+        "description": "Tooltip of the Now Playing button that lists the playing track's album and artists to open"
+    },
+    "timesUpMessageNamed": "El compte de {name} no està disponible ara mateix.",
+    "@timesUpMessageNamed": {
+        "description": "Explanation on the Time's up screen, naming the user whose access schedule doesn't allow the current time",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "timesUpBackIn": "{minutes, plural, =1{Disponible d'aquí a 1 minut} other{Disponible d'aquí a {minutes} minuts}}",
+    "@timesUpBackIn": {
+        "description": "Countdown on the Time's up screen when the user's access schedule opens again in less than an hour",
+        "placeholders": {
+            "minutes": {
+                "type": "int"
+            }
+        }
+    },
+    "downloadQualityHigh": "Alta",
+    "@downloadQualityHigh": {
+        "description": "Download quality preset with the largest converted file, shown before its bitrate, like High • 4 Mbps"
+    },
+    "downloadQualityLow": "Baixa",
+    "@downloadQualityLow": {
+        "description": "Download quality preset with a small converted file, shown before its bitrate, like Low • 1 Mbps"
+    },
+    "bitrateValueKbps": "{kbps} kbps",
+    "@bitrateValueKbps": {
+        "description": "Bitrate label in kilobits per second, like 500 kbps",
+        "placeholders": {
+            "kbps": {
+                "type": "int"
+            }
+        }
+    },
+    "actionButtonsOnScreenCappedDescription": "Stage mostra com a màxim 5 botons, Quick Look 6 i Frost 5 o 6 segons la pantalla. La resta són a «Més».",
+    "@actionButtonsOnScreenCappedDescription": {
+        "description": "Subtitle of Action Buttons on Screen while Stage, Quick Look or Frost is the details style, since those styles cap the row"
+    },
+    "detailSectionMinimalistFallbackSubtitle": "Es mostra a les pàgines que Minimalista deixa a Spotlight",
+    "@detailSectionMinimalistFallbackSubtitle": {
+        "description": "Subtitle under a Details section switch that the Minimalist style only shows on the pages it leaves to the Spotlight style"
+    },
+    "themeStoreNetworkErrorMessage": "No s'ha pogut baixar aquest tema. Comprova la connexió i torna-ho a provar.",
+    "@themeStoreNetworkErrorMessage": {
+        "description": "Shown when a Theme Store theme can't be downloaded because the network failed"
+    },
+    "savedThemesListDescription": "Temes del teu servidor i els que has desat de la botiga de temes. Aquí només es poden eliminar els temes de la botiga de temes.",
+    "@savedThemesListDescription": {
+        "description": "Description at the top of the Saved Themes screen, which lists server and Theme Store themes"
+    },
+    "themePreviewRevert": "Reverteix",
+    "@themePreviewRevert": {
+        "description": "Button in the theme preview bar that goes back to the theme shown before the preview"
+    },
+    "themeLayoutPromptTitle": "{themeName} té el seu propi disseny",
+    "@themeLayoutPromptTitle": {
+        "description": "Title of the question asked after picking a theme that comes with its own layout settings",
+        "placeholders": {
+            "themeName": {
+                "type": "String"
+            }
+        }
+    },
+    "themeLayoutPromptMessage": "Vols fer servir el seu disseny també en aquest dispositiu? Canviarà: {settings}.",
+    "@themeLayoutPromptMessage": {
+        "description": "Body of the theme layout question. settings is a comma separated list of the setting names it would change",
+        "placeholders": {
+            "settings": {
+                "type": "String"
+            }
+        }
+    },
+    "themeLayoutUse": "Fes servir el seu disseny",
+    "@themeLayoutUse": {
+        "description": "Button that applies a picked theme's layout settings on this device"
+    },
+    "themeLayoutKeepMine": "Mantén el meu",
+    "@themeLayoutKeepMine": {
+        "description": "Button that keeps the user's own layout settings after picking a theme that has its own"
+    },
+    "themeLayoutRestore": "Restaura el meu disseny anterior",
+    "@themeLayoutRestore": {
+        "description": "Theme screen action that puts back the layout settings a theme's layout replaced"
+    },
+    "atmosSpeakerLayout": "Disposició dels altaveus Atmos",
+    "@atmosSpeakerLayout": {
+        "description": "Apple TV setting for the Dolby Atmos speaker layout of the receiver or soundbar. Atmos is a product name"
+    },
+    "atmosSpeakerLayoutDescription": "Manté el Dolby Atmos als vídeos que descodifica el mateix Apple TV, com ara AV1. Tria la disposició dels altaveus del teu receptor o barra de so, o deixa-ho desactivat si no té Atmos.",
+    "@atmosSpeakerLayoutDescription": {
+        "description": "Description for the Atmos speaker layout setting. Atmos and AV1 are names and stay as is"
+    },
+    "quickSubtitleToggle": "Commutació ràpida de subtítols",
+    "@quickSubtitleToggle": {
+        "description": "Setting title for one-press subtitle toggling"
+    },
+    "quickSubtitleToggleDescriptionTv": "Prem Amunt mentre els controls estan amagats o prem breument el botó CC del comandament per activar i desactivar els subtítols. Mantén premut CC per triar una pista.",
+    "@quickSubtitleToggleDescriptionTv": {
+        "description": "Description for quick subtitle toggle on TV devices"
+    },
+    "quickSubtitleToggleDescriptionMobile": "Toca el botó de subtítols per activar i desactivar els subtítols. Mantén-lo premut per triar una pista.",
+    "@quickSubtitleToggleDescriptionMobile": {
+        "description": "Description for quick subtitle toggle on mobile devices"
+    },
+    "quickSubtitleToggleDescriptionDesktop": "Prem C o fes clic al botó de subtítols per activar i desactivar els subtítols. Mantén premut el botó per triar una pista.",
+    "@quickSubtitleToggleDescriptionDesktop": {
+        "description": "Description for quick subtitle toggle on desktop and web"
+    },
+    "quickSubtitleToggleToast": "Notificació de commutació de subtítols",
+    "@quickSubtitleToggleToast": {
+        "description": "Setting title for showing a toast when quick-toggling subtitles"
+    },
+    "quickSubtitleToggleToastDescription": "Mostra una notificació breu en commutar ràpidament els subtítols.",
+    "@quickSubtitleToggleToastDescription": {
+        "description": "Description for showing a toast when quick-toggling subtitles"
+    },
+    "playerSubtitlesOff": "Subtítols: desactivats",
+    "@playerSubtitlesOff": {
+        "description": "Player toast shown when subtitles are toggled off"
+    },
+    "playerSubtitlesOn": "Subtítols: {track}",
+    "@playerSubtitlesOn": {
+        "description": "Player toast shown when subtitles are toggled on",
+        "placeholders": {
+            "track": {
+                "type": "String"
+            }
+        }
+    },
+    "playerNoSubtitlesAvailable": "No hi ha subtítols disponibles",
+    "@playerNoSubtitlesAvailable": {
+        "description": "Player toast shown when quick-toggling subtitles on media with no subtitle tracks"
+    },
+    "setupTopNavbarStyleQuestion": "Quin aspecte ha de tenir la barra superior?",
+    "@setupTopNavbarStyleQuestion": {
+        "description": "Setup question asking which style the top navigation bar should use"
+    },
+    "setupSidebarStyleQuestion": "Quin aspecte ha de tenir la barra lateral?",
+    "@setupSidebarStyleQuestion": {
+        "description": "Setup question asking which style the left navigation sidebar should use"
+    },
+    "readerLayoutVertical": "Vertical",
+    "@readerLayoutVertical": {
+        "description": "Comic reader layout where pages run down one long strip you scroll, like a webtoon"
+    },
+    "readerRightToLeft": "De dreta a esquerra (manga)",
+    "@readerRightToLeft": {
+        "description": "Comic reader reading direction where pages turn right to left, as in manga"
+    },
+    "readerLeftToRight": "D'esquerra a dreta",
+    "@readerLeftToRight": {
+        "description": "Comic reader reading direction where pages turn left to right"
+    },
+    "readerContents": "Continguts",
+    "@readerContents": {
+        "description": "Book reader button and panel listing chapters, bookmarks and highlights"
+    },
+    "readerThemeOriginal": "Original",
+    "@readerThemeOriginal": {
+        "description": "Book reader page color that follows the app light or dark theme"
+    },
+    "readerThemePaper": "Paper",
+    "@readerThemePaper": {
+        "description": "Book reader page color, a warm sepia like old paper"
+    },
+    "readerThemeQuiet": "Tranquil",
+    "@readerThemeQuiet": {
+        "description": "Book reader page color, a soft dark gray"
+    },
+    "readerThemeCalm": "Calma",
+    "@readerThemeCalm": {
+        "description": "Book reader page color, a soft warm tone"
+    },
+    "readerThemeNight": "Nit",
+    "@readerThemeNight": {
+        "description": "Book reader page color, black with light text"
+    },
+    "readerFontSystem": "Sistema",
+    "@readerFontSystem": {
+        "description": "Book reader font choice that uses the device font"
+    },
+    "readerFontSerif": "Serif",
+    "@readerFontSerif": {
+        "description": "Book reader font choice for a serif typeface"
+    },
+    "readerFontSans": "Sans",
+    "@readerFontSans": {
+        "description": "Book reader font choice for a sans serif typeface"
+    },
+    "readerFontMono": "Mono",
+    "@readerFontMono": {
+        "description": "Book reader font choice for a monospaced typeface"
+    },
+    "readerJustify": "Justifica",
+    "@readerJustify": {
+        "description": "Book reader toggle that lines up text on both the left and right edges"
+    },
+    "readerBold": "Negreta",
+    "@readerBold": {
+        "description": "Book reader toggle that makes all text heavier"
+    },
+    "readerInvertColors": "Inverteix els colors",
+    "@readerInvertColors": {
+        "description": "Comic reader button that swaps the page colors, white for black"
+    },
+    "readerFontBook": "Llibre",
+    "@readerFontBook": {
+        "description": "Book reader font choice that keeps the book's own fonts, line spacing and alignment"
+    },
+    "readerZoom": "Zoom",
+    "@readerZoom": {
+        "description": "Comic reader button on TV that zooms into the page, which the remote then moves around"
+    },
+    "readerLayoutSingle": "Pàgina única",
+    "@readerLayoutSingle": {
+        "description": "Comic reader layout showing one page at a time"
+    },
+    "readerLayoutTwoPage": "Doble pàgina",
+    "@readerLayoutTwoPage": {
+        "description": "Comic reader layout showing two pages side by side, like an open book"
+    },
+    "readerThumbnails": "Miniatures",
+    "@readerThumbnails": {
+        "description": "Comic reader button that shows or hides a strip of small page previews"
+    },
+    "readerHighlight": "Subratlla",
+    "@readerHighlight": {
+        "description": "Action that saves the selected text of a book as a highlight"
+    },
+    "readerHighlightSaved": "S'ha desat el subratllat",
+    "@readerHighlightSaved": {
+        "description": "Message shown after the selected text of a book was saved as a highlight"
+    },
+    "readerTextSelected": "Text seleccionat",
+    "@readerTextSelected": {
+        "description": "Message shown while text is selected in a book, next to the Highlight action"
+    },
+    "readerSearchInDocument": "Cerca al document",
+    "@readerSearchInDocument": {
+        "description": "Hint in the search field of the PDF reader"
+    },
+    "readerHighlights": "Subratllats",
+    "@readerHighlights": {
+        "description": "Tab in the book reader contents panel listing the saved highlights"
+    },
+    "readerNoHighlights": "Encara no hi ha cap subratllat",
+    "@readerNoHighlights": {
+        "description": "Shown in the book reader contents panel before any text was highlighted"
+    },
+    "readerSettings": "Configuració de lectura",
+    "@readerSettings": {
+        "description": "Tooltip of the book reader button that opens text size, font and page color settings"
+    },
+    "readerScroll": "Desplaçament",
+    "@readerScroll": {
+        "description": "Book reader toggle that scrolls through the book instead of turning pages"
+    },
+    "readerMarkRead": "Marca com a llegit",
+    "@readerMarkRead": {
+        "description": "Book reader contents panel action that marks the book as finished"
+    },
+    "readerReload": "Torna a carregar",
+    "@readerReload": {
+        "description": "Book reader contents panel action that downloads and opens the book again"
+    },
+    "readerLinkFailed": "No s'ha pogut obrir aquest enllaç",
+    "@readerLinkFailed": {
+        "description": "Message shown when a web or mail link in a book can't be opened on this device"
+    },
+    "readerFitPage": "Ajusta a la pàgina",
+    "@readerFitPage": {
+        "description": "Comic reader button showing the whole page on screen"
+    },
+    "readerFitWidth": "Ajusta a l'amplada",
+    "@readerFitWidth": {
+        "description": "Comic reader button making the page as wide as the screen, scrolling down through it"
+    },
+    "readerFitHeight": "Ajusta a l'alçada",
+    "@readerFitHeight": {
+        "description": "Comic reader button making the page as tall as the screen, scrolling across it"
+    },
+    "readerReadNextIssue": "Llegeix el número següent",
+    "@readerReadNextIssue": {
+        "description": "Button at the end of a comic that opens the next issue in the series"
+    },
+    "readerPdfWrongPassword": "Aquesta contrasenya no obre aquest PDF",
+    "@readerPdfWrongPassword": {
+        "description": "Shown under the password field when the password typed for a locked PDF was wrong"
+    },
+    "searchStillSearching": "Encara s'està cercant a {sources}",
+    "@searchStillSearching": {
+        "description": "Search screen, next to a small spinner while the rest of the results already show. {sources} is the names of the result sections that haven't answered yet, such as \"Seerr · Games\"",
+        "placeholders": {
+            "sources": {
+                "type": "String"
+            }
+        }
+    },
+    "homeRowOptions": "Opcions",
+    "@homeRowOptions": {
+        "description": "Heading on one row's settings page above its Details and Image Type settings"
+    },
+    "marqueePerson": "Persona",
+    "@marqueePerson": {
+        "description": "First tab label on a person's Marquee details page"
+    },
+    "marqueeArtist": "Artista",
+    "@marqueeArtist": {
+        "description": "Tab label on the Marquee details page: on an artist's page the artist's own tab, on an album's page the tab with the other albums of its artist"
+    },
+    "shufflePickAllLibraries": "Totes les biblioteques",
+    "@shufflePickAllLibraries": {
+        "description": "Help me pick shuffle: answer that searches every library"
+    },
+    "detailScreenStyleMarquee": "Marquesina",
+    "@detailScreenStyleMarquee": {
+        "description": "Detail screen style option: tabs ringed with bulbs over the title, a ticket-shaped Play button, and each part of the page behind its own tab"
+    },
+    "playerQueue": "Cua de reproducció",
+    "@playerQueue": {
+        "description": "Video player control and dialog title for the queue of a playlist that's playing"
+    },
+    "playerPreviousQueueItem": "Element anterior de la cua",
+    "@playerPreviousQueueItem": {
+        "description": "Go to the previous queued item, not a chapter"
+    },
+    "playerNextQueueItem": "Element següent de la cua",
+    "@playerNextQueueItem": {
+        "description": "Go to the next queued item, not a chapter"
+    },
+    "settingsAudioDelayDecoded": "Retard d'àudio (descodificat)",
+    "@settingsAudioDelayDecoded": {
+        "description": "Title of the saved audio delay applied to audio the device decodes (Media3 and mpv engines)"
+    },
+    "settingsAudioDelayDecodedDescription": "S'aplica a tots els vídeos quan aquest dispositiu descodifica l'àudio. Un valor negatiu reprodueix el so abans.",
+    "settingsAudioDelayPassthrough": "Retard d'àudio (passthrough)",
+    "@settingsAudioDelayPassthrough": {
+        "description": "Title of the saved audio delay applied to passthrough audio (Media3 and mpv engines)"
+    },
+    "settingsAudioDelayPassthroughDescription": "S'aplica a tots els vídeos quan l'àudio es transmet en passthrough al teu televisor o receptor. Un valor negatiu reprodueix el so abans.",
+    "homeRowsPaddingClassic": "Separació de les files clàssiques",
+    "@homeRowsPaddingClassic": {
+        "description": "Title for a second padding slider, shown when All rows is Modern or Carousel and some rows are set to Classic. It sets the padding under those Classic rows"
+    },
+    "homeRowsPaddingModern": "Separació de les files modernes",
+    "@homeRowsPaddingModern": {
+        "description": "Title for a second padding slider, shown when All rows is Classic and some rows are set to Modern or Carousel. It sets the padding under those rows"
+    },
+    "homeRowsAllRows": "Totes les files",
+    "@homeRowsAllRows": {
+        "description": "Rows settings: heading of the section that sets the type, details and image type for every row that follows it"
+    },
+    "homeRowsAllRowsTypeDescription": "Ho fan servir les files configurades per seguir «Totes les files»",
+    "@homeRowsAllRowsTypeDescription": {
+        "description": "Rows settings: description under the All rows Row type tile"
+    },
+    "homeRowsAllRowsImageTypeDescription": "Imatge de la targeta per a les files configurades per seguir «Totes les files»",
+    "@homeRowsAllRowsImageTypeDescription": {
+        "description": "Rows settings: description under the All rows Image Type tile, shown when All rows is Classic"
+    },
+    "homeRowTypeCarouselDescription": "Panell de detalls sota la fila",
+    "@homeRowTypeCarouselDescription": {
+        "description": "Row type choice: what the Carousel type looks like"
+    },
+    "homeRowTypeModernDescription": "Línia d'informació breu sota la targeta",
+    "@homeRowTypeModernDescription": {
+        "description": "Row type choice: what the Modern type looks like"
+    },
+    "homeRowTypeClassicDescription": "Tria un tipus d'imatge; detalls a dalt de la pantalla d'inici",
+    "@homeRowTypeClassicDescription": {
+        "description": "Row type choice: what the Classic type looks like"
+    },
+    "homeRowTypeClassicPlainDescription": "Les targetes mantenen la forma, sense detalls",
+    "@homeRowTypeClassicPlainDescription": {
+        "description": "Row type choice: what Classic looks like for music and My Media rows, which have no details or image type"
+    },
+    "homeRowFollowAllRows": "Segueix «Totes les files»",
+    "@homeRowFollowAllRows": {
+        "description": "Row type choice: the row uses the type set under All rows"
+    },
+    "homeRowFollowAllRowsNow": "{type} ara mateix",
+    "@homeRowFollowAllRowsNow": {
+        "description": "Row type choice: under Follow All rows, the type All rows has now, such as 'Carousel right now'",
+        "placeholders": {
+            "type": {
+                "type": "String"
+            }
+        }
+    },
+    "homeRowFollowAllRowsLine": "Segueix «Totes les files» ({type})",
+    "@homeRowFollowAllRowsLine": {
+        "description": "Rows list: line under a row that follows All rows, with All rows' type, such as 'Follow All rows (Carousel)'",
+        "placeholders": {
+            "type": {
+                "type": "String"
+            }
+        }
+    },
+    "homeRowDetailsOn": "Detalls activats",
+    "@homeRowDetailsOn": {
+        "description": "Rows list: part of the line under a row whose details are shown"
+    },
+    "homeRowDetailsOff": "Detalls desactivats",
+    "@homeRowDetailsOff": {
+        "description": "Rows list: part of the line under a row whose details are hidden"
+    },
+    "homeRowDetailsCarouselDescription": "Mostra els detalls de l'element enfocat al panell sota la fila",
+    "@homeRowDetailsCarouselDescription": {
+        "description": "Description of the Details switch for a Carousel row"
+    },
+    "homeRowDetailsModernDescription": "Mostra les valoracions i la visió general de l'element enfocat sota la seva targeta",
+    "@homeRowDetailsModernDescription": {
+        "description": "Description of the Details switch for a Modern row"
+    },
+    "homeRowDetailsClassicDescription": "Mostra els detalls de l'element enfocat a la part superior de la pantalla d'inici",
+    "@homeRowDetailsClassicDescription": {
+        "description": "Description of the Details switch for a Classic row"
+    },
+    "homeRowImageTypeDescription": "Imatge de les targetes d'aquesta fila",
+    "@homeRowImageTypeDescription": {
+        "description": "Description of the Image Type tile on one row's settings page"
+    },
+    "homeRowShowOnHome": "Mostra a l'inici",
+    "@homeRowShowOnHome": {
+        "description": "Switch at the top of one row's settings page on TV that turns the row on or off"
+    },
+    "homeRowMusicNote": "Les files de música mantenen les caràtules quadrades i mai no mostren detalls, per això aquí no s'ofereixen «Carrusel», «Tipus d'imatge» ni «Detalls».",
+    "@homeRowMusicNote": {
+        "description": "Note on a music row's settings page"
+    },
+    "homeRowMyMediaNote": "«Els meus mitjans» manté les rajoles de les biblioteques i mai no mostra detalls, per això aquí no s'ofereixen «Carrusel», «Tipus d'imatge» ni «Detalls».",
+    "@homeRowMyMediaNote": {
+        "description": "Note on a My Media row's settings page"
+    },
+    "homeRowMergedNextUpNote": "Fusionada amb «Continua mirant», que defineix l'aspecte d'aquesta fila.",
+    "@homeRowMergedNextUpNote": {
+        "description": "Note on the Next Up row's settings page, and its line in the Rows list, while Continue Watching and Next Up are merged into one row"
+    },
+    "setupStyleMarquee": "Marquesina",
+    "@setupStyleMarquee": {
+        "description": "Name of the detail layout with tabs ringed with bulbs and a ticket-shaped Play button, offered in the setup wizard"
+    },
+    "setupDetailMarqueeHint": "Pestanyes il·luminades sobre el títol, una entrada per reproduir i cada part de la pàgina darrere la seva pròpia pestanya.",
+    "@setupDetailMarqueeHint": {
+        "description": "What the Marquee detail screen style gives you"
+    },
+    "marqueeNowShowing": "En cartellera",
+    "@marqueeNowShowing": {
+        "description": "Small spaced-out label over the title on the Marquee details page, like a cinema sign"
+    },
+    "marqueeDirectorsWriters": "Direcció i guió",
+    "@marqueeDirectorsWriters": {
+        "description": "Title of the row of directors and writers in the Cast & Crew tab of the Marquee details page"
+    },
+    "marqueePartOf": "Forma part de",
+    "@marqueePartOf": {
+        "description": "Title of the row of collections a title belongs to, first row of the Similar tab on the Marquee details page"
+    },
+    "marqueeSeasonEpisode": "T{season} · E{episode}",
+    "@marqueeSeasonEpisode": {
+        "description": "Short season and episode number on the Marquee details page, on the Play ticket and under the logo, like S2 · E3",
+        "placeholders": {
+            "season": {
+                "type": "int"
+            },
+            "episode": {
+                "type": "int"
+            }
+        }
+    },
+    "marqueeEpisodeNumber": "E{episode}",
+    "@marqueeEpisodeNumber": {
+        "description": "Short episode number before an episode's name in the Marquee phone episode list, like E4",
+        "placeholders": {
+            "episode": {
+                "type": "int"
+            }
+        }
+    },
+    "marqueeDirectPlayYes": "Reproducció nativa en aquest dispositiu",
+    "@marqueeDirectPlayYes": {
+        "description": "Chip in the Details tab of the Marquee details page when this device plays the file as it is"
+    },
+    "marqueeEpisodeDetails": "Detalls de l'episodi",
+    "@marqueeEpisodeDetails": {
+        "description": "Title of the block under a season's episodes on the Marquee details page, with the picked episode's file, streams and Direct Play check"
+    },
+    "marqueeOpenSeason": "Obre la temporada",
+    "@marqueeOpenSeason": {
+        "description": "Tooltip of the button on a season poster of the Marquee details page that opens that season's tab"
+    },
+    "marqueeNowReading": "Llegint ara",
+    "@marqueeNowReading": {
+        "description": "Kicker above a book's title on the Marquee details page, like 'Now showing' for a film"
+    },
+    "marqueeSeriesBook": "{series}, llibre {number}",
+    "@marqueeSeriesBook": {
+        "description": "Under a book's title on the Marquee details page: its series and its number in it, e.g. 'Dune Chronicles, book 2'",
+        "placeholders": {
+            "series": {
+                "type": "String"
+            },
+            "number": {
+                "type": "int"
+            }
+        }
+    },
+    "marqueeChapterOf": "Capítol {number} de {count}",
+    "@marqueeChapterOf": {
+        "description": "Above an audiobook's chapter list on the Marquee details page: the chapter being listened to, e.g. 'Chapter 4 of 32'",
+        "placeholders": {
+            "number": {
+                "type": "int"
+            },
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "marqueeInTitles": "{count, plural, =1{En 1 títol} other{En {count} títols}}",
+    "@marqueeInTitles": {
+        "description": "Kicker over a person's name on the Marquee details page: how many titles of the library they appear in",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "marqueeComingSoon": "Properament",
+    "@marqueeComingSoon": {
+        "description": "Kicker over a title on the Marquee details page when it is not out yet"
+    },
+    "marqueeNotInLibrary": "No és a la teva biblioteca",
+    "@marqueeNotInLibrary": {
+        "description": "On the Marquee details page of a title from Seerr that the library does not have, where a library title shows its file"
+    },
+    "marqueeRequestedOn": "Sol·licitat: {date}",
+    "@marqueeRequestedOn": {
+        "description": "On the Marquee details page of a title from Seerr: when it was requested, e.g. 'Requested Nov 28'",
+        "placeholders": {
+            "date": {
+                "type": "String"
+            }
+        }
+    },
+    "marqueeItemCount": "{count, plural, =1{1 element} other{{count} elements}}",
+    "@marqueeItemCount": {
+        "description": "How many items a playlist holds, on the Marquee details page (kicker, info line, Play button stub)",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "marqueeFilmCount": "{count, plural, =1{1 pel·lícula} other{{count} pel·lícules}}",
+    "@marqueeFilmCount": {
+        "description": "How many films a collection holds, on the Marquee details page (kicker, info line, Play button stub)",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "marqueeFilmOf": "{position} de {count}",
+    "@marqueeFilmOf": {
+        "description": "Stub of a collection's Resume button on the Marquee details page: which film Play resumes, e.g. '2 of 3'",
+        "placeholders": {
+            "position": {
+                "type": "int"
+            },
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "marqueeInLibrary": "{count} a la teva biblioteca",
+    "@marqueeInLibrary": {
+        "description": "Info line of a collection on the Marquee details page: how many of its films the library holds, when Seerr lists the others",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "marqueeDirectPlayNo": "Es transcodifica en aquest dispositiu",
+    "@marqueeDirectPlayNo": {
+        "description": "Chip in the Details tab of the Marquee details page when the server has to convert the file for this device, followed by the reason"
+    },
+    "arrangeRows": "Organitza les files",
+    "@arrangeRows": {
+        "description": "Switch above the Home rows list on TV. While on, Select turns rows on and off and Left/Right moves them instead of opening each row's page"
+    },
+    "arrangeRowsSubtitle": "Activa i desactiva les files i mou-les amb Esquerra i Dreta",
+    "@arrangeRowsSubtitle": {
+        "description": "Subtitle for the Arrange Rows switch"
+    },
+    "shufflePickBadge": "AJUDA'M A TRIAR",
+    "@shufflePickBadge": {
+        "description": "Help me pick shuffle: label on the pill at the top of the shuffle opened from the nav"
+    },
+    "shufflePickProgress": "Pregunta {current} de {total}",
+    "@shufflePickProgress": {
+        "description": "Help me pick shuffle: which question is showing",
+        "placeholders": {
+            "current": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "shufflePickProgressShort": "{current} de {total}",
+    "@shufflePickProgressShort": {
+        "description": "Help me pick shuffle: short question counter on phones",
+        "placeholders": {
+            "current": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "shufflePickYourAnswers": "LES TEVES RESPOSTES",
+    "@shufflePickYourAnswers": {
+        "description": "Help me pick shuffle: heading over the list of questions and answers on TV"
+    },
+    "shufflePickChange": "Canvia",
+    "@shufflePickChange": {
+        "description": "Help me pick shuffle: button beside an answer that reopens its question"
+    },
+    "shufflePickQuestionCaption": "PREGUNTA {number}",
+    "@shufflePickQuestionCaption": {
+        "description": "Help me pick shuffle: small caption above the question",
+        "placeholders": {
+            "number": {
+                "type": "int"
+            }
+        }
+    },
+    "shufflePickTypeTitle": "Pel·lícula o sèrie?",
+    "@shufflePickTypeTitle": {
+        "description": "Help me pick shuffle: first question"
+    },
+    "shufflePickTypeSub": "Tria'n una o deixa que sigui qualsevol de les dues.",
+    "@shufflePickTypeSub": {
+        "description": "Help me pick shuffle: hint under the first question"
+    },
+    "shufflePickMovie": "Una pel·lícula",
+    "@shufflePickMovie": {
+        "description": "Help me pick shuffle: answer and answer chip for a movie"
+    },
+    "shufflePickShow": "Una sèrie",
+    "@shufflePickShow": {
+        "description": "Help me pick shuffle: answer and answer chip for a TV show"
+    },
+    "shufflePickEither": "Qualsevol de les dues",
+    "@shufflePickEither": {
+        "description": "Help me pick shuffle: answer that leaves a question open"
+    },
+    "shufflePickAnythingGoes": "Tant se val",
+    "@shufflePickAnythingGoes": {
+        "description": "Help me pick shuffle: hint under Either on the movie or show question"
+    },
+    "shufflePickMovieOrShow": "Pel·lícula o sèrie",
+    "@shufflePickMovieOrShow": {
+        "description": "Help me pick shuffle: answer chip when the user picked Either for movie or show"
+    },
+    "shufflePickMovieCount": "{count, plural, =1{1 pel·lícula} other{{count} pel·lícules}}",
+    "@shufflePickMovieCount": {
+        "description": "Help me pick shuffle: how many movies a choice holds",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "shufflePickShowCount": "{count, plural, =1{1 sèrie} other{{count} sèries}}",
+    "@shufflePickShowCount": {
+        "description": "Help me pick shuffle: how many shows a choice holds",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "shufflePickTitleCount": "{count, plural, =1{1 títol} other{{count} títols}}",
+    "@shufflePickTitleCount": {
+        "description": "Help me pick shuffle: how many movies and shows a library holds",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "shufflePickLibraryTitle": "Quina biblioteca?",
+    "@shufflePickLibraryTitle": {
+        "description": "Help me pick shuffle: library question"
+    },
+    "shufflePickLibrarySubMovies": "Només es mostren les biblioteques amb pel·lícules.",
+    "@shufflePickLibrarySubMovies": {
+        "description": "Help me pick shuffle: hint under the library question after picking a movie"
+    },
+    "shufflePickLibrarySubShows": "Només es mostren les biblioteques amb sèries.",
+    "@shufflePickLibrarySubShows": {
+        "description": "Help me pick shuffle: hint under the library question after picking a show"
+    },
+    "shufflePickLibrarySubBoth": "Només es mostren les biblioteques amb pel·lícules o sèries.",
+    "@shufflePickLibrarySubBoth": {
+        "description": "Help me pick shuffle: hint under the library question after picking Either"
+    },
+    "shufflePickGenreTitle": "Tens algun gènere en ment?",
+    "@shufflePickGenreTitle": {
+        "description": "Help me pick shuffle: genre question"
+    },
+    "shufflePickGenreSub": "Tria'n un o deixa-ho obert.",
+    "@shufflePickGenreSub": {
+        "description": "Help me pick shuffle: hint under the genre question"
+    },
+    "shufflePickAnyGenre": "Qualsevol gènere",
+    "@shufflePickAnyGenre": {
+        "description": "Help me pick shuffle: answer that allows every genre"
+    },
+    "shufflePickTimeTitle": "Quant de temps tens?",
+    "@shufflePickTimeTitle": {
+        "description": "Help me pick shuffle: runtime question, asked for movies only"
+    },
+    "shufflePickTimeSub": "Només triarem pel·lícules que hi encaixin.",
+    "@shufflePickTimeSub": {
+        "description": "Help me pick shuffle: hint under the runtime question"
+    },
+    "shufflePickTimeShort": "Menys de 90 minuts",
+    "@shufflePickTimeShort": {
+        "description": "Help me pick shuffle: runtime answer for short movies"
+    },
+    "shufflePickTimeShortHint": "Alguna cosa ràpida",
+    "@shufflePickTimeShortHint": {
+        "description": "Help me pick shuffle: hint under Under 90 minutes"
+    },
+    "shufflePickTimeNormal": "Unes 2 hores",
+    "@shufflePickTimeNormal": {
+        "description": "Help me pick shuffle: runtime answer for movies between 90 and 140 minutes"
+    },
+    "shufflePickTimeNormalHint": "Una nit de cinema normal",
+    "@shufflePickTimeNormalHint": {
+        "description": "Help me pick shuffle: hint under About 2 hours"
+    },
+    "shufflePickTimeLong": "Una epopeia",
+    "@shufflePickTimeLong": {
+        "description": "Help me pick shuffle: runtime answer for movies over 140 minutes"
+    },
+    "shufflePickTimeLongHint": "Les llargues són benvingudes",
+    "@shufflePickTimeLongHint": {
+        "description": "Help me pick shuffle: hint under An epic"
+    },
+    "shufflePickDoesntMatter": "Tant se val",
+    "@shufflePickDoesntMatter": {
+        "description": "Help me pick shuffle: answer or hint that leaves a question open"
+    },
+    "shufflePickAnyLength": "Qualsevol durada",
+    "@shufflePickAnyLength": {
+        "description": "Help me pick shuffle: hint and answer chip when runtime doesn't matter"
+    },
+    "shufflePickSeenTitle": "Ja l'has vista?",
+    "@shufflePickSeenTitle": {
+        "description": "Help me pick shuffle: watched question"
+    },
+    "shufflePickSeenSub": "Limita't a les noves o torna a una de les teves preferides de sempre.",
+    "@shufflePickSeenSub": {
+        "description": "Help me pick shuffle: hint under the watched question"
+    },
+    "shufflePickSomethingNew": "Alguna cosa nova",
+    "@shufflePickSomethingNew": {
+        "description": "Help me pick shuffle: answer and chip for titles not watched yet"
+    },
+    "shufflePickSomethingNewHint": "No l'he vista",
+    "@shufflePickSomethingNewHint": {
+        "description": "Help me pick shuffle: hint under Something new"
+    },
+    "shufflePickRewatch": "Una per tornar a veure",
+    "@shufflePickRewatch": {
+        "description": "Help me pick shuffle: answer and chip for titles already watched"
+    },
+    "shufflePickRewatchHint": "Una preferida de sempre",
+    "@shufflePickRewatchHint": {
+        "description": "Help me pick shuffle: hint under A rewatch"
+    },
+    "shufflePickSeenOrNot": "Vist o no",
+    "@shufflePickSeenOrNot": {
+        "description": "Help me pick shuffle: answer chip when watched doesn't matter"
+    },
+    "shufflePickProgressTitle": "Alguna cosa nova o continuar veient?",
+    "@shufflePickProgressTitle": {
+        "description": "Help me pick shuffle: question for shows about whether they were started"
+    },
+    "shufflePickProgressSub": "Comença una sèrie nova o reprèn-ne una.",
+    "@shufflePickProgressSub": {
+        "description": "Help me pick shuffle: hint under the show progress question"
+    },
+    "shufflePickStartNew": "Comença alguna cosa nova",
+    "@shufflePickStartNew": {
+        "description": "Help me pick shuffle: answer for shows not started yet"
+    },
+    "shufflePickStartNewHint": "Sèries que no has començat",
+    "@shufflePickStartNewHint": {
+        "description": "Help me pick shuffle: hint under Start something new"
+    },
+    "shufflePickKeepWatching": "Continua veient",
+    "@shufflePickKeepWatching": {
+        "description": "Help me pick shuffle: answer and chip for shows already started"
+    },
+    "shufflePickKeepWatchingHint": "Reprèn on ho vas deixar",
+    "@shufflePickKeepWatchingHint": {
+        "description": "Help me pick shuffle: hint under Keep watching"
+    },
+    "shufflePickNewOrStarted": "Nou o començat",
+    "@shufflePickNewOrStarted": {
+        "description": "Help me pick shuffle: answer chip when show progress doesn't matter"
+    },
+    "shufflePickSurprise": "Sorprèn-me",
+    "@shufflePickSurprise": {
+        "description": "Help me pick shuffle: the nav entry that opens it, in the top bar, sidebar and phone hub"
+    },
+    "shufflePickPicked": "TRIAT PER A TU",
+    "@shufflePickPicked": {
+        "description": "Help me pick shuffle: caption above the pick"
+    },
+    "shufflePickClosest": "COINCIDÈNCIA MÉS PROPERA",
+    "@shufflePickClosest": {
+        "description": "Help me pick shuffle: caption above a pick that ignores some answers"
+    },
+    "shufflePickRelaxed": "{count, plural, =1{Res no coincidia amb totes les respostes, així que aquesta proposta no té en compte la teva resposta de {answers}.} other{Res no coincidia amb totes les respostes, així que aquesta proposta no té en compte les teves respostes de {answers}.}}",
+    "@shufflePickRelaxed": {
+        "description": "Help me pick shuffle: note when answers were dropped to find a pick. answers is a list like 'time and genre'",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            },
+            "answers": {
+                "type": "String"
+            }
+        }
+    },
+    "shufflePickRelaxSeen": "ja l'he vista",
+    "@shufflePickRelaxSeen": {
+        "description": "Help me pick shuffle: names the watched answer inside the note about ignored answers"
+    },
+    "shufflePickRelaxProgress": "nou o començat",
+    "@shufflePickRelaxProgress": {
+        "description": "Help me pick shuffle: names the show progress answer inside the note about ignored answers"
+    },
+    "shufflePickRelaxTime": "temps",
+    "@shufflePickRelaxTime": {
+        "description": "Help me pick shuffle: names the runtime answer inside the note about ignored answers"
+    },
+    "shufflePickRelaxGenre": "gènere",
+    "@shufflePickRelaxGenre": {
+        "description": "Help me pick shuffle: names the genre answer inside the note about ignored answers"
+    },
+    "shufflePickRelaxLibrary": "biblioteca",
+    "@shufflePickRelaxLibrary": {
+        "description": "Help me pick shuffle: names the library answer inside the note about ignored answers"
+    },
+    "shufflePickAnd": "{first} i {second}",
+    "@shufflePickAnd": {
+        "description": "Help me pick shuffle: joins two ignored answers in the note",
+        "placeholders": {
+            "first": {
+                "type": "String"
+            },
+            "second": {
+                "type": "String"
+            }
+        }
+    },
+    "shufflePickMoreInfo": "Més informació",
+    "@shufflePickMoreInfo": {
+        "description": "Help me pick shuffle: opens the pick's details page"
+    },
+    "shufflePickNotThisOne": "Aquest no",
+    "@shufflePickNotThisOne": {
+        "description": "Help me pick shuffle: shows the next pick"
+    },
+    "shufflePickShuffleAgain": "Torna a barrejar",
+    "@shufflePickShuffleAgain": {
+        "description": "Help me pick shuffle: picks again when only one title matched"
+    },
+    "shufflePickStartOver": "Torna a començar",
+    "@shufflePickStartOver": {
+        "description": "Help me pick shuffle: clears the answers and asks again"
+    },
+    "shufflePickCount": "{total, plural, =1{Proposta {current} d'1 coincidència} other{Proposta {current} de {total} coincidències}}",
+    "@shufflePickCount": {
+        "description": "Help me pick shuffle: which pick is showing out of every match",
+        "placeholders": {
+            "current": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "shufflePickAlsoFits": "TAMBÉ ENCAIXA",
+    "@shufflePickAlsoFits": {
+        "description": "Help me pick shuffle: heading over other titles that match"
+    },
+    "shufflePickInProgress": "En curs",
+    "@shufflePickInProgress": {
+        "description": "Help me pick shuffle: badge on a pick the user started"
+    },
+    "shufflePickNothing": "No hi ha res per triar",
+    "@shufflePickNothing": {
+        "description": "Help me pick shuffle: shown when no title matches even after ignoring answers"
+    },
+    "shufflePickLoadFailed": "No s'ha pogut carregar des del servidor.",
+    "@shufflePickLoadFailed": {
+        "description": "Help me pick shuffle: shown when a request fails, above a retry button"
+    },
+    "issueTypeMetadata": "Detalls o il·lustracions",
+    "@issueTypeMetadata": {
+        "description": "Issue type option on Silo: wrong title details or artwork"
+    },
+    "issueTypeVersion": "Versió o edició incorrecta",
+    "@issueTypeVersion": {
+        "description": "Issue type option on Silo"
+    },
+    "issueDetailsOptional": "Detalls (opcional)",
+    "@issueDetailsOptional": {
+        "description": "Label of the text box in Silo's Report Issue dialog when a description isn't required"
+    },
+    "issueDetailsRequiredHint": "Descriu la incidència per informar-ne a «Altres».",
+    "@issueDetailsRequiredHint": {
+        "description": "Hint in Silo's Report Issue dialog when Other is picked and the text box is empty"
+    },
+    "issueDetailsTooLong": "Fes servir {max} caràcters com a màxim.",
+    "@issueDetailsTooLong": {
+        "description": "Hint in Silo's Report Issue dialog when the description is too long",
+        "placeholders": {
+            "max": {
+                "type": "int"
+            }
+        }
+    },
+    "issueReportPrivate": "Només tu i els administradors podeu veure el teu informe.",
+    "@issueReportPrivate": {
+        "description": "Note in Silo's Report Issue dialog"
+    },
+    "issueReportSharedWithTracker": "Només tu i els administradors podeu veure el teu informe a Silo. També s'envia, amb el teu nom, al sistema de seguiment d'incidències que fan servir els administradors.",
+    "@issueReportSharedWithTracker": {
+        "description": "Note in Silo's Report Issue dialog when the server forwards reports to an issue tracker such as Seerr"
+    },
+    "issueReported": "S'ha informat de la incidència",
+    "@issueReported": {
+        "description": "Message after a Silo issue report was sent"
+    },
+    "issueReportDisabled": "Les incidències estan desactivades en aquest servidor.",
+    "@issueReportDisabled": {
+        "description": "Error when reporting an issue on a Silo server where issues were turned off"
+    },
+    "issueReportUnavailable": "Aquest títol ja no està disponible per a tu.",
+    "@issueReportUnavailable": {
+        "description": "Error when reporting an issue for a title the profile can no longer open"
+    },
+    "issueReportQuota": "Tens massa incidències obertes. Podràs informar-ne de més quan se n'hagin resolt algunes.",
+    "@issueReportQuota": {
+        "description": "Error when the account has too many open issue reports"
+    },
+    "issueReportLater": "Ara mateix no pots informar de més incidències. Torna-ho a provar més tard.",
+    "@issueReportLater": {
+        "description": "Error when the account reached the daily issue report limit"
+    },
+    "issueReportFailed": "No s'ha pogut informar d'aquesta incidència. Torna-ho a provar.",
+    "@issueReportFailed": {
+        "description": "Generic error when an issue report fails"
+    },
+    "seriesStatusUnreleased": "No publicat",
+    "@seriesStatusUnreleased": {
+        "description": "Series status badge for a series that hasn't started airing"
+    },
+    "reportedByNameAndOthers": "Informat per {name} i {count} més",
+    "@reportedByNameAndOthers": {
+        "description": "On an issue card in a Silo admin's Issues tab when several people reported the same issue",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            },
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "issueCommentSharedWithTracker": "Els comentaris també s'envien al gestor d'incidències que fan servir els administradors del teu servidor.",
+    "@issueCommentSharedWithTracker": {
+        "description": "Under the comment box of a Silo issue whose comments are also sent to an issue tracker such as Seerr"
+    },
+    "mediaBarNewEpisode": "Nou episodi",
+    "@mediaBarNewEpisode": {
+        "description": "Media bar label on a series with a single episode that aired recently"
+    },
+    "issueStatusDismissed": "Descartada",
+    "@issueStatusDismissed": {
+        "description": "Status of a Silo issue the admins closed without a fix"
+    },
+    "issueReportCount": "{count, plural, =1{1 informe} other{{count} informes}}",
+    "@issueReportCount": {
+        "description": "On an issue card in a Silo admin's Issues tab: how many people reported it",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "withdrawIssueAction": "Retira la incidència",
+    "@withdrawIssueAction": {
+        "description": "Button that removes the viewer's own issue report from a Silo server"
+    },
+    "withdrawIssueConfirm": "Vols retirar aquesta incidència? Se suprimiran el teu informe i els teus comentaris.",
+    "@withdrawIssueConfirm": {
+        "description": "Confirmation before withdrawing the viewer's own issue report on Silo"
+    },
+    "deleteSiloIssueConfirm": "Vols suprimir aquesta incidència? Se suprimiran els seus informes i la cronologia. Qualsevol còpia al gestor d'incidències es mantindrà.",
+    "@deleteSiloIssueConfirm": {
+        "description": "Confirmation before a Silo admin deletes an issue with everyone's reports"
+    },
+    "issueActionFailed": "No s'ha pogut actualitzar aquesta incidència. Torna-ho a provar.",
+    "@issueActionFailed": {
+        "description": "Snackbar when resolving, reopening or deleting an issue fails"
+    },
+    "subtitleSyncTitle": "Sincronitza amb l'àudio",
+    "@subtitleSyncTitle": {
+        "description": "Silo subtitle sync: track picker row and panel title"
+    },
+    "subtitleSyncAction": "Sincronitza",
+    "@subtitleSyncAction": {
+        "description": "Silo subtitle sync: button that starts lining the subtitle up with the audio"
+    },
+    "subtitleSyncReset": "Restableix la temporització",
+    "@subtitleSyncReset": {
+        "description": "Silo subtitle sync: button that puts back the subtitle's original timing"
+    },
+    "subtitleSyncOriginalTiming": "Temporització original",
+    "@subtitleSyncOriginalTiming": {
+        "description": "Silo subtitle sync: the subtitle's timing was never moved"
+    },
+    "subtitleSyncHint": "El servidor escolta l'àudio i desplaça els subtítols perquè hi coincideixin. En un vídeo llarg, això pot trigar uns minuts.",
+    "@subtitleSyncHint": {
+        "description": "Silo subtitle sync: explanation under the panel title"
+    },
+    "subtitleSyncQueued": "S'està esperant el servidor",
+    "@subtitleSyncQueued": {
+        "description": "Silo subtitle sync: job is queued"
+    },
+    "subtitleSyncAnalyzing": "S'està escoltant l'àudio",
+    "@subtitleSyncAnalyzing": {
+        "description": "Silo subtitle sync: job is reading the audio"
+    },
+    "subtitleSyncMatching": "S'estan ajustant els subtítols",
+    "@subtitleSyncMatching": {
+        "description": "Silo subtitle sync: job is aligning the cues"
+    },
+    "subtitleSyncAlreadySynced": "Els subtítols ja coincideixen amb l'àudio.",
+    "@subtitleSyncAlreadySynced": {
+        "description": "Silo subtitle sync: job found nothing to change"
+    },
+    "subtitleSyncNoMatch": "Aquests subtítols no coincideixen amb l'àudio. Probablement són d'una altra versió.",
+    "@subtitleSyncNoMatch": {
+        "description": "Silo subtitle sync: job found no alignment"
+    },
+    "subtitleSyncNoAudio": "El servidor no pot llegir l'àudio d'aquest vídeo.",
+    "@subtitleSyncNoAudio": {
+        "description": "Silo subtitle sync: job failed, no readable audio"
+    },
+    "subtitleSyncUnavailable": "Ara mateix el servidor no pot sincronitzar els subtítols. Torna-ho a provar més tard.",
+    "@subtitleSyncUnavailable": {
+        "description": "Silo subtitle sync: job failed, no worker could analyze the audio"
+    },
+    "subtitleSyncChanged": "Els subtítols han canviat mentre es sincronitzaven. Torna-ho a provar.",
+    "@subtitleSyncChanged": {
+        "description": "Silo subtitle sync: job failed because the subtitle changed"
+    },
+    "subtitleSyncFailed": "No s'han pogut sincronitzar els subtítols.",
+    "@subtitleSyncFailed": {
+        "description": "Silo subtitle sync: job failed for another reason"
+    },
+    "subtitleSyncResetDone": "S'ha restaurat la temporització original.",
+    "@subtitleSyncResetDone": {
+        "description": "Silo subtitle sync: after Reset timing"
+    },
+    "subtitleSyncError": "No s'ha pogut connectar amb la sincronització de subtítols del servidor.",
+    "@subtitleSyncError": {
+        "description": "Silo subtitle sync: a request failed"
+    },
+    "subtitleSyncForbidden": "Aquest compte no pot sincronitzar subtítols.",
+    "@subtitleSyncForbidden": {
+        "description": "Silo subtitle sync: the server refused (demo account)"
+    },
+    "subtitleSyncSynced": "Sincronitzats ({offset})",
+    "@subtitleSyncSynced": {
+        "description": "Silo subtitle sync: job moved the subtitles; offset like +1200 ms",
+        "placeholders": {
+            "offset": {
+                "type": "String"
+            }
+        }
+    },
+    "subtitleSyncStillRunning": "El servidor encara està sincronitzant. La nova temporització es mostrarà la pròxima vegada que es carreguin els subtítols.",
+    "@subtitleSyncStillRunning": {
+        "description": "Silo subtitle sync: Moonfin stopped following a job that was still running"
+    },
+    "appIconClassic": "Clàssic",
+    "@appIconClassic": {
+        "description": "Name of the default app icon, the logo on black"
+    },
+    "appIconAurora": "Aurora",
+    "@appIconAurora": {
+        "description": "Name of an app icon with a white logo on a purple to blue gradient, named after the northern lights"
+    },
+    "notificationsTitle": "Notificacions",
+    "@notificationsTitle": {
+        "description": "Title of the notification settings screen and of the entries that open it"
+    },
+    "notificationsLibrarySection": "Biblioteca",
+    "@notificationsLibrarySection": {
+        "description": "Section header for new media and recording notifications"
+    },
+    "notificationsNewEpisodes": "Episodis nous",
+    "@notificationsNewEpisodes": {
+        "description": "Title of the choice between notifying about every show or only shows the user watches"
+    },
+    "notificationsRecordings": "Enregistraments",
+    "@notificationsRecordings": {
+        "description": "Title of the toggle for Live TV recording notifications"
+    },
+    "notificationsOtherSection": "Altres",
+    "@notificationsOtherSection": {
+        "description": "Section header for watch party alerts and other notifications"
+    },
+    "quietHoursStart": "Començarà",
+    "@quietHoursStart": {
+        "description": "Label for the quiet hours start time"
+    },
+    "notificationChannelGeneral": "General",
+    "@notificationChannelGeneral": {
+        "description": "Android notification channel for test and other server notifications"
+    },
+    "notificationChannelIssues": "Incidències",
+    "@notificationChannelIssues": {
+        "description": "Android notification channel for media issue reports"
+    },
+    "notificationChannelRecordings": "Enregistraments",
+    "@notificationChannelRecordings": {
+        "description": "Android notification channel for Live TV recordings"
+    },
+    "appIcon": "Icona de l'aplicació",
+    "@appIcon": {
+        "description": "Setting on iPhone, iPad, Apple TV and Android that picks which icon Moonfin shows on the home screen"
+    },
+    "appIconDeepSea": "Fons marí",
+    "@appIconDeepSea": {
+        "description": "Name of an app icon with the logo on dark navy blue, like the deep ocean"
+    },
+    "appIconPearl": "Perla",
+    "@appIconPearl": {
+        "description": "Name of an app icon with the logo on white, named after the gem"
+    },
+    "appIconDusk": "Capvespre",
+    "@appIconDusk": {
+        "description": "Name of an app icon with a white logo on deep purple, like the sky after sunset"
+    },
+    "appIconEmber": "Brasa",
+    "@appIconEmber": {
+        "description": "Name of an app icon with a gold to pink logo on warm black, like glowing coals"
+    },
+    "appIconLagoon": "Llacuna",
+    "@appIconLagoon": {
+        "description": "Name of an app icon with a white logo on teal and cyan, like shallow tropical water"
+    },
+    "appIconGilded": "Daurat",
+    "@appIconGilded": {
+        "description": "Name of an app icon with a gold logo on dark ink, meaning covered in gold"
+    },
+    "appIconNeon": "Neó",
+    "@appIconNeon": {
+        "description": "Name of an app icon drawing the logo as glowing pink and cyan neon tubes on black"
+    },
+    "appIconGraphite": "Grafit",
+    "@appIconGraphite": {
+        "description": "Name of an app icon with a silver logo on dark gray, named after the gray mineral"
+    },
+    "appIconBlossom": "Flor",
+    "@appIconBlossom": {
+        "description": "Name of an app icon with a white logo on peach and pink, like flower petals"
+    },
+    "appIconStarlight": "Llum d'estels",
+    "@appIconStarlight": {
+        "description": "Name of an app icon with a white logo under a navy night sky with stars"
+    },
+    "appIconAndroidCloses": "Moonfin es tancarà per canviar-ne la icona. Torna a obrir-la des de la icona nova.",
+    "@appIconAndroidCloses": {
+        "description": "Shown on Android before the app icon changes, because Android closes the app to switch its launcher icon"
+    },
+    "notificationsSettingsSubtitle": "Alertes del teu servidor, hores de silenci i historial",
+    "@notificationsSettingsSubtitle": {
+        "description": "Subtitle for the Notifications settings category"
+    },
+    "notificationsSeerrLink": "Tria quines alertes de sol·licituds, incidències i biblioteques reps",
+    "@notificationsSeerrLink": {
+        "description": "Subtitle of the tile in the Seerr settings that opens the notification settings"
+    },
+    "notificationsNewEpisodesDescription": "Les pel·lícules sempre envien notificacions. Les sèries que veus són les que has marcat com a preferides o que has començat.",
+    "@notificationsNewEpisodesDescription": {
+        "description": "Description of the new episodes choice"
+    },
+    "notificationsNewEpisodesAll": "Totes les sèries",
+    "@notificationsNewEpisodesAll": {
+        "description": "Option that notifies about new episodes of every show"
+    },
+    "notificationsNewEpisodesWatching": "Només les sèries que veig",
+    "@notificationsNewEpisodesWatching": {
+        "description": "Option that notifies only about new episodes of shows the user favorited or started"
+    },
+    "notificationsRecordingsSubtitle": "Quan un enregistrament que has programat acaba o falla",
+    "@notificationsRecordingsSubtitle": {
+        "description": "Subtitle of the Live TV recording notifications toggle"
+    },
+    "quietHours": "Hores de silenci",
+    "@quietHours": {
+        "description": "Title of the quiet hours setting for notifications"
+    },
+    "quietHoursSubtitle": "Reté les notificacions del telèfon i envia un resum quan s'acaben",
+    "@quietHoursSubtitle": {
+        "description": "Subtitle of the quiet hours switch"
+    },
+    "quietHoursEnd": "Acaba",
+    "@quietHoursEnd": {
+        "description": "Label for the quiet hours end time"
+    },
+    "notificationHistory": "Historial de notificacions",
+    "@notificationHistory": {
+        "description": "Title of the screen listing past notifications"
+    },
+    "notificationHistoryUnread": "{count, plural, =0{No hi ha res sense llegir} =1{1 sense llegir} other{{count} sense llegir}}",
+    "@notificationHistoryUnread": {
+        "description": "Unread count shown on the notification history entry",
+        "placeholders": {
+            "count": {
+                "type": "num",
+                "format": "compact"
+            }
+        }
+    },
+    "notificationHistoryEmpty": "Encara no hi ha cap notificació",
+    "@notificationHistoryEmpty": {
+        "description": "Shown when the notification history is empty"
+    },
+    "testNotificationSent": "S'ha enviat a {count, plural, =1{1 dispositiu} other{{count} dispositius}}.",
+    "@testNotificationSent": {
+        "description": "Test notification result when the push reached devices",
+        "placeholders": {
+            "count": {
+                "type": "num",
+                "format": "compact"
+            }
+        }
+    },
+    "testNotificationRemoved": "{count, plural, =1{1 dispositiu ja no està registrat i s'ha eliminat.} other{{count} dispositius ja no estan registrats i s'han eliminat.}}",
+    "@testNotificationRemoved": {
+        "description": "Test notification result for devices whose push registration had expired",
+        "placeholders": {
+            "count": {
+                "type": "num",
+                "format": "compact"
+            }
+        }
+    },
+    "testNotificationUnreachable": "{count, plural, =1{No s'ha pogut contactar amb 1 dispositiu.} other{No s'ha pogut contactar amb {count} dispositius.}}",
+    "@testNotificationUnreachable": {
+        "description": "Test notification result for devices the push failed to reach",
+        "placeholders": {
+            "count": {
+                "type": "num",
+                "format": "compact"
+            }
+        }
+    },
+    "testNotificationNoDevices": "S'ha enviat la notificació dins l'aplicació. No hi ha cap dispositiu registrat per a les notificacions push.",
+    "@testNotificationNoDevices": {
+        "description": "Test notification result when no device is registered for push"
+    },
+    "notificationChannelRequests": "Sol·licituds noves",
+    "@notificationChannelRequests": {
+        "description": "Android notification channel for new media requests"
+    },
+    "notificationChannelRequestUpdates": "Actualitzacions de sol·licituds",
+    "@notificationChannelRequestUpdates": {
+        "description": "Android notification channel for approved, declined and available requests"
+    },
+    "notificationChannelNewMedia": "Contingut nou",
+    "@notificationChannelNewMedia": {
+        "description": "Android notification channel for media added to the library"
+    },
+    "notificationChannelReminders": "Recordatoris",
+    "@notificationChannelReminders": {
+        "description": "Android notification channel for calendar reminders"
+    },
+    "notificationChannelMessages": "Missatges del servidor",
+    "@notificationChannelMessages": {
+        "description": "Android notification channel for messages from the server admin"
+    },
+    "notificationChannelWatchParty": "Watch Parties",
+    "@notificationChannelWatchParty": {
+        "description": "Android notification channel for watch party alerts"
+    },
+    "kidsModeNoPin": "No hi ha cap PIN del mode infantil en aquest dispositiu, així que el mode infantil es manté activat. Si esborres les dades de l'aplicació, es desactiva.",
+    "@kidsModeNoPin": {
+        "description": "Shown when Exit Kids Mode is picked but no PIN was ever saved on this device"
+    },
+    "kidsShowsTitle": "Les meves sèries",
+    "@kidsShowsTitle": {
+        "description": "Kids Mode Home tile and the title of its screen, which shows every allowed show as a big round picture. Written for a young child"
+    },
+    "kidsShowsSayIt": "Digues-ho",
+    "@kidsShowsSayIt": {
+        "description": "Kids Mode button that starts voice search. Written for a young child"
+    },
+    "kidsShowsSpellIt": "Lletreja-ho",
+    "@kidsShowsSpellIt": {
+        "description": "Kids Mode button that opens a big A to Z letter pad for spelling the name of a show or movie. Written for a young child"
+    },
+    "kidsShowsEmpty": "Encara no hi ha sèries aquí",
+    "@kidsShowsEmpty": {
+        "description": "Shown on the Kids Mode My Shows screen when there are no shows to show"
+    },
+    "kidsSpellPickLetter": "Tria una lletra",
+    "@kidsSpellPickLetter": {
+        "description": "Hint in the empty box above the Kids Mode letter pad, before any letter is picked. Written for a young child"
+    },
+    "kidsSpellNoMatch": "No hi ha res que es digui «{letters}»",
+    "@kidsSpellNoMatch": {
+        "description": "Shown on the Kids Mode letter pad when no show or movie matches the picked letters. {letters} is what the child spelled, like BXQ. Written for a young child",
+        "placeholders": {
+            "letters": {
+                "type": "String"
+            }
+        }
+    },
+    "kidsSpellTryAnother": "Prova una altra lletra o tria'n un d'aquests",
+    "@kidsSpellTryAnother": {
+        "description": "Shown under the no-match line on the Kids Mode letter pad, above a few favorite shows. Written for a young child"
+    },
+    "kidsMoviesTitle": "Les meves pel·lícules",
+    "@kidsMoviesTitle": {
+        "description": "Kids Mode Home tile and the title of its screen, which shows every allowed movie as a big round picture. Written for a young child"
+    },
+    "kidsMoviesEmpty": "Encara no hi ha pel·lícules aquí",
+    "@kidsMoviesEmpty": {
+        "description": "Shown on the Kids Mode My Movies screen when there are no movies to show"
+    },
+    "kidsGamesTitle": "Els meus jocs",
+    "@kidsGamesTitle": {
+        "description": "Kids Mode Home tile and the title of its screen, which shows the retro games the child may play. Written for a young child"
+    },
+    "kidsGamesEmpty": "Encara no hi ha jocs aquí",
+    "@kidsGamesEmpty": {
+        "description": "Shown on the Kids Mode My Games screen when there are no games to show"
+    },
+    "kidsHomeGreeting": "Hola, {name}!",
+    "@kidsHomeGreeting": {
+        "description": "Greeting at the top of Kids Mode Home. {name} is the profile's name. Written for a young child",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "kidsModeAsk": "Demana-ho a {names}",
+    "@kidsModeAsk": {
+        "description": "Kids Mode entry that asks grown-ups to turn Kids Mode off. {names} is a list of titles like Mom or Dad. Written for a young child",
+        "placeholders": {
+            "names": {
+                "type": "String"
+            }
+        }
+    },
+    "kidsModeAskSubtitle": "Els envia un missatge perquè desactivin el mode infantil",
+    "@kidsModeAskSubtitle": {
+        "description": "Explanation under the Ask entry in Kids Mode"
+    },
+    "kidsModeAskOr": "{first} o {last}",
+    "@kidsModeAskOr": {
+        "description": "Joins the last grown-up title onto the list in Ask Mom or Dad. {first} is one title or a comma separated list of them, {last} is the final title",
+        "placeholders": {
+            "first": {
+                "type": "String"
+            },
+            "last": {
+                "type": "String"
+            }
+        }
+    },
+    "kidsModeAskWaiting": "S'està esperant que {names} respongui",
+    "@kidsModeAskWaiting": {
+        "description": "Shown while Kids Mode waits on a grown-up's answer. {names} is a list of titles like Mom or Dad. Written for a young child",
+        "placeholders": {
+            "names": {
+                "type": "String"
+            }
+        }
+    },
+    "kidsModeAskYes": "{title} ha dit que sí",
+    "@kidsModeAskYes": {
+        "description": "Shown when a grown-up approves leaving Kids Mode. {title} is what the child calls them, like Mom. Written for a young child",
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "kidsModeAskNo": "{title} ha dit que ara no",
+    "@kidsModeAskNo": {
+        "description": "Shown when a grown-up denies leaving Kids Mode. {title} is what the child calls them, like Dad. Written for a young child",
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "kidsModeAskEnded": "No ha respost ningú. Ho pots tornar a demanar més tard.",
+    "@kidsModeAskEnded": {
+        "description": "Shown when an ask to leave Kids Mode ran out without an answer. Written for a young child"
+    },
+    "kidsModeAskFailed": "No s'ha pogut enviar el missatge. Torna-ho a provar.",
+    "@kidsModeAskFailed": {
+        "description": "Shown when the ask to leave Kids Mode couldn't reach the server. Written for a young child"
+    },
+    "kidsAskTitle": "{name} vol sortir del mode infantil",
+    "@kidsAskTitle": {
+        "description": "Heading on a grown-up's device when a child asks to leave Kids Mode. {name} is the child's user name",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "kidsAskBody": "Si ho aproves, es desactivarà el mode infantil al dispositiu que fa servir {name}.",
+    "@kidsAskBody": {
+        "description": "Explanation on a grown-up's device under the ask to leave Kids Mode. {name} is the child's user name",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "kidsAskApproved": "S'està desactivant el mode infantil per a {name}",
+    "@kidsAskApproved": {
+        "description": "Shown on a grown-up's device after approving a child's ask. {name} is the child's user name",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "kidsAskDenied": "El mode infantil continua activat per a {name}",
+    "@kidsAskDenied": {
+        "description": "Shown on a grown-up's device after denying a child's ask. {name} is the child's user name",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "kidsAskAlreadyAnswered": "{title} ja ha respost",
+    "@kidsAskAlreadyAnswered": {
+        "description": "Shown when another grown-up answered the ask first. {title} is what the child calls them, like Mom",
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "kidsAskGone": "Aquesta sol·licitud ja ha acabat",
+    "@kidsAskGone": {
+        "description": "Shown when a child's ask to leave Kids Mode expired or can't be found"
+    },
+    "kidsAskInKidsMode": "Aquest dispositiu és en mode infantil, així que un adult ha de respondre des del seu propi dispositiu.",
+    "@kidsAskInKidsMode": {
+        "description": "Shown instead of Approve and Deny when the device that opened a child's ask is itself in Kids Mode"
+    },
+    "kidsPlayerWords": "Paraules a la pantalla",
+    "@kidsPlayerWords": {
+        "description": "Switch in the Kids Mode player that turns subtitles on and off. Written for a young child"
+    },
+    "kidsPlayerAlmostDone": "Ja gairebé està!",
+    "@kidsPlayerAlmostDone": {
+        "description": "Shown next to the Kids Mode player's progress bar near the end of an episode or movie. Written for a young child"
+    },
+    "themeLayoutScreens": "Disposició de la pàgina de detalls",
+    "@themeLayoutScreens": {
+        "description": "Item in the list of what a theme's layout changes, for a theme that lays out the details page itself. Shown inside themeLayoutPromptMessage with the other setting names"
+    },
+    "themeLayoutMediaBar": "Disposició de la barra multimèdia",
+    "@themeLayoutMediaBar": {
+        "description": "Item in the list of what a theme's layout changes, for a theme that lays out the media bar itself. Shown inside themeLayoutPromptMessage with the other setting names"
+    },
+    "themeScreenLayouts": "Utilitza la disposició del tema",
+    "@themeScreenLayouts": {
+        "description": "Switch on the details page and media bar settings that lays the details page and the media bar out the way the active theme does. One switch covers both"
+    },
+    "themeMediaBarLayoutSubtitle": "{themeName} organitza la barra multimèdia a la seva manera, en lloc del mode de dalt",
+    "@themeMediaBarLayoutSubtitle": {
+        "description": "Subtitle of the switch on the media bar settings that lays the media bar out the way the active theme does",
+        "placeholders": {
+            "themeName": {
+                "type": "String"
+            }
+        }
+    },
+    "themeScreenLayoutsSubtitle": "{themeName} organitza aquesta pàgina a la seva manera, en lloc de l'estil de dalt",
+    "@themeScreenLayoutsSubtitle": {
+        "description": "Subtitle of the switch that lays the details page out the way the active theme does",
+        "placeholders": {
+            "themeName": {
+                "type": "String"
+            }
+        }
+    },
+    "minimalistEpisodeDetails": "Detalls dels episodis a Minimalista",
+    "@minimalistEpisodeDetails": {
+        "description": "Setting title to show each episode's description, runtime and progress on the Minimalist details style"
+    },
+    "minimalistEpisodeDetailsSubtitle": "Mostra la descripció, la durada i el progrés de cada episodi a les targetes d'episodi de Minimalista.",
+    "@minimalistEpisodeDetailsSubtitle": {
+        "description": "Description for the setting that shows episode details on the Minimalist details style's episode cards"
+    },
+    "mediaBarOverlayColor": "Color de la superposició",
+    "@mediaBarOverlayColor": {
+        "description": "Media bar setting for the color the bar tints its info card and wash with"
+    },
+    "mediaBarOverlayOpacity": "Opacitat de la superposició",
+    "@mediaBarOverlayOpacity": {
+        "description": "Media bar setting for how strong the overlay color is"
     }
 }

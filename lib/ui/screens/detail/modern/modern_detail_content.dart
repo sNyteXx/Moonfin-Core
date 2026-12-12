@@ -1,9 +1,11 @@
 import 'dart:async';
-import 'dart:math' show Random;
+import 'dart:math' show Random, max;
 import 'dart:ui' show ImageFilter;
 import 'package:collection/collection.dart';
+import '../../../widgets/baked_gradient.dart';
 import '../../../widgets/offline_aware_image.dart';
 import '../../../widgets/anime_marker_badge.dart';
+import '../../../widgets/separated_wrap.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,11 +20,9 @@ import '../../../mixins/focus_state_mixin.dart';
 import '../../../../data/models/aggregated_item.dart';
 import '../../../../data/viewmodels/item_detail_view_model.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../preference/detail_metadata_layout.dart';
 import '../../../../preference/detail_section_layout.dart';
 import '../../../../preference/user_preferences.dart';
 import '../../../../preference/preference_constants.dart';
-import '../upcoming_episode_badge.dart';
 import '../../../../util/seerr_credits.dart';
 import '../../../../util/detail_playback_info.dart';
 import '../../../../util/detail_track_highlight.dart';
@@ -32,7 +32,9 @@ import '../../../../util/item_watch_state.dart';
 import '../../../../util/media_source_summary.dart';
 import '../../../../util/overview_text.dart';
 import '../../../../util/playback_time_label.dart';
+import '../../../../util/wheel_scroll_controller.dart';
 import '../../../../util/platform_detection.dart';
+import '../../../../util/original_title.dart';
 import '../../../../util/focus/dpad_keys.dart';
 import '../../../../util/focus/focus_scroll.dart';
 import '../../../navigation/destinations.dart';
@@ -52,14 +54,17 @@ import '../../../widgets/navigation_layout.dart';
 import '../../../widgets/quick_return_wrapper.dart';
 import '../../../widgets/top_toolbar.dart';
 import '../../../widgets/skeleton/skeleton_home_row.dart';
-import '../../../../data/repositories/seerr_repository.dart';
 import '../../../../data/repositories/tmdb_repository.dart';
 import '../../../../data/services/seerr/seerr_api_models.dart';
 import '../../../../data/services/plugin_sync_service.dart';
 import '../../../../data/services/book_reader_service.dart';
 import '../collection_sort_dialog.dart';
+import '../detail_backdrop.dart';
+import '../detail_extras.dart';
+import '../detail_logo.dart';
 import '../detail_layout_metrics.dart';
 import '../playlist_sort_filter_bar.dart';
+import '../detail_metadata_parts.dart';
 import '../item_detail_screen.dart'
     show
         DetailActionButtons,
@@ -70,12 +75,14 @@ import '../item_detail_screen.dart'
         DetailSimilarRow,
         DetailTrackList,
         ExpandableBiography,
+        playDetailTracks,
         selectedMediaSourceForItem,
         PersonDates,
         FilmographyRow,
+        filmographyLabels,
         SeerrAppearancesRow,
         SeerrCrewCreditsRow,
-        technicalDetailsFor;
+        detailTechRow;
 import 'modern_landscape_layout.dart';
 import 'modern_portrait_layout.dart';
 import 'widgets/details_tab_bar.dart';
@@ -85,12 +92,10 @@ import '../../../../data/viewmodels/seerr_media_detail_view_model.dart';
 import '../../../../preference/seerr_preferences.dart';
 import '../../../widgets/overlay_sheet.dart';
 import '../../../widgets/seerr/seerr_collection_banner.dart';
-import '../../../widgets/seerr/seerr_item_chips.dart';
+import '../../../widgets/seerr/seerr_image_urls.dart';
+import '../../../widgets/seerr/seerr_facts.dart';
 import '../../../widgets/seerr/seerr_request_dialog.dart';
 import '../../../widgets/seerr/seerr_item_status.dart';
-import '../../../widgets/seerr/seerr_status_pill.dart';
-import '../../../widgets/seerr/seerr_stats_card.dart';
-import '../../../widgets/seerr/seerr_streaming_row.dart';
 import '../../../widgets/detail_reviews.dart';
 import '../../../widgets/seerr_icons.dart';
 
@@ -200,6 +205,12 @@ class ModernDetailContent extends StatefulWidget {
 
 class _ModernDetailContentState extends State<ModernDetailContent> {
   int _selectedTab = 0;
+
+  /// Set when the episodes tab opens, so the page is brought to the episode
+  /// up next once its card exists. Focus only scrolls on arrival, so a mouse
+  /// or a touch would otherwise see the list from its top.
+  bool _showNextUpEpisode = false;
+  final _nextUpEpisodeKey = GlobalKey();
   String? _selectedTabId;
   String? _lastItemId;
   bool _tabPickedByUser = false;
@@ -208,8 +219,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
   /// Expanded Tabs preference: when on, tabs behave like the search pill, with
   /// the first tab expanded and focusing a tab showing its content. When off,
   /// tabs start collapsed and are opened or closed by pressing them.
-  bool get _expandedTabs =>
-      widget.prefs.get(UserPreferences.detailExpandedTabs);
+  bool get _expandedTabs => widget.prefs.effectiveDetailExpandedTabs;
 
   /// The sections the viewer left on, read once per build so the tabs, the
   /// hero and every focus hand-off agree on what is on screen.
@@ -296,7 +306,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
       () => FocusNode(debugLabel: 'modernCollectionRow_$colId'),
     );
   }
-  late final ScrollController _scrollController = ScrollController();
+  late final ScrollController _scrollController = WheelScrollController();
 
   // The scroll extent the last collection page was asked for at. A page landing
   // grows the extent, so holding the previous one stops the notifications that
@@ -304,16 +314,16 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
   double _boxSetLastTriggerMaxExtent = -1;
   String? _seriesLogoTag;
   String? _seriesLogoId;
+
+  /// Built for the card's copy, which is replaced once the full item lands.
+  bool _builtForCardCopy = false;
   bool _showNavbarState = true;
   bool _audioExpanded = false;
   bool _subtitlesExpanded = false;
   int? _loadedAudioIndex;
   int? _loadedSubtitleIndex;
-  List<SeerrDiscoverItem>? _seerrAppearances;
-  List<SeerrDiscoverItem>? _seerrCrewCredits;
-  // Item ids these one-shot loaders already ran for, so repeated view-model
-  // notifications don't re-issue the network calls or re-roll the backdrop.
-  String? _seerrLoadedForItemId;
+  // The person the backdrop was rolled for, so repeated view-model
+  // notifications don't roll it again.
   String? _randomBackdropForItemId;
   String? _randomBackdropUrl;
 
@@ -366,6 +376,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
       final effectiveAudio = highlightedAudioIndex(
         audioStreams: audioStreams,
         seriesId: item.seriesId,
+        originalLanguage: item.originalLanguage,
         selectedIndex: _vm.selectedAudioIndex,
         activePlaybackIndex: isPlayingThisItem ? manager.audioStreamIndex : null,
       );
@@ -437,51 +448,9 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     }
   }
 
-  Future<void> _loadSeerrAppearances() async {
-    final item = _vm.item;
-    if (item == null || item.type != 'Person') return;
-    final tmdbId = item.tmdbId;
-    if (tmdbId == null || tmdbId.isEmpty) return;
-    if (!GetIt.instance<PluginSyncService>().seerrAvailable) {
-      return;
-    }
-    // Run once per person; the view-model notifies many times as data streams
-    // in and each call would otherwise re-issue the same combined-credits fetch.
-    if (_seerrLoadedForItemId == item.id) return;
-    _seerrLoadedForItemId = item.id;
-
-    try {
-      final repo = await GetIt.instance.getAsync<SeerrRepository>();
-      await repo.ensureInitialized();
-      final personId = int.tryParse(tmdbId);
-      if (personId != null) {
-        final credits = await loadSeerrPersonCredits(repo, personId);
-        if (mounted) {
-          setState(() {
-            _seerrAppearances = credits.cast;
-            _seerrCrewCredits = credits.crew;
-          });
-        }
-      }
-    } catch (e) {
-      debugPrint('Error loading Seerr appearances: $e');
-    }
-  }
-
   List<AggregatedItem> _sortJellyfinItems(List<AggregatedItem> list) =>
       sortJellyfinFilmography(
         list,
-        widget.prefs.get(UserPreferences.personPageSortOption),
-      );
-
-  List<SeerrDiscoverItem> _groupSeerrItems(List<SeerrDiscoverItem> list, bool isCrew) {
-    if (!widget.prefs.get(UserPreferences.personPageGroupItems)) return list;
-    return groupSeerrCredits(list, isCrew: isCrew);
-  }
-
-  List<SeerrDiscoverItem> _sortSeerrItems(List<SeerrDiscoverItem> items) =>
-      sortSeerrCredits(
-        items,
         widget.prefs.get(UserPreferences.personPageSortOption),
       );
 
@@ -570,6 +539,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
       return leftToSidebarHandler(node, event);
     };
 
+    _builtForCardCopy = _vm.isCardCopy;
     _vm.addListener(_onViewModelChanged);
     _scrollController.addListener(_onScroll);
     // With Expanded Tabs off the tabs start collapsed on every platform and are
@@ -591,7 +561,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     }
     _loadSeriesLogo();
     _loadStudioLogos();
-    _loadSeerrAppearances().then((_) {
+    Future<void>.microtask(() {
       if (mounted) _selectRandomBackdrop();
     });
   }
@@ -614,7 +584,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
       });
       NavigationLayout.focusDetailsPlayButtonNotifier.value = widget.initialFocusNode;
     }
-    _loadSeerrAppearances().then((_) {
+    Future<void>.microtask(() {
       if (mounted) _selectRandomBackdrop();
     });
   }
@@ -664,7 +634,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
       setState(() {});
       _loadSeriesLogo();
       _loadStudioLogos();
-      _loadSeerrAppearances().then((_) {
+      Future<void>.microtask(() {
         if (mounted) _selectRandomBackdrop();
       });
     }
@@ -739,7 +709,9 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
 
   Future<void> _loadSeriesLogo() async {
     final item = _vm.item;
-    if (item == null) return;
+    // The full item's content asks for the series once it's here, if the
+    // item doesn't carry the logo tag already.
+    if (item == null || _builtForCardCopy) return;
     final seriesId = item.seriesId;
     if (seriesId == null || _seriesLogoId == seriesId) return;
 
@@ -765,8 +737,9 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     _tmdbStudiosItemId = item.id;
 
     final tmdbId = item.tmdbId;
+    final tmdbType = TmdbRepository.tmdbMediaTypeForItemType(item.type);
     final pluginAvailable = GetIt.instance<PluginSyncService>().pluginAvailable;
-    if (tmdbId == null || !pluginAvailable) {
+    if (tmdbType == null || tmdbId == null || !pluginAvailable) {
       if (_tmdbStudios.isNotEmpty && mounted) {
         setState(() => _tmdbStudios = const []);
       }
@@ -775,7 +748,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
 
     final companies = await GetIt.instance<TmdbRepository>().getProductionCompanies(
       tmdbId: tmdbId,
-      type: item.type == 'Series' ? 'tv' : 'movie',
+      type: tmdbType,
     );
     if (!mounted || companies == null) return;
     setState(() => _tmdbStudios = companies);
@@ -784,7 +757,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
   /// Right of the action buttons goes to the Up Next card when it's present,
   /// otherwise into the tab rail.
   void _focusRightOfActions() {
-    if (_upNextFocusNode.context != null) {
+    if (_upNextFocusNode.context?.mounted == true) {
       _upNextFocusNode.requestFocus();
     } else {
       _focusSelectedTab();
@@ -886,7 +859,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
               break;
             case 'episodes':
               // Opens on the episode being viewed when it isn't the first one.
-              (_episodesCurrentFocusNode.context != null
+              (_episodesCurrentFocusNode.context?.mounted == true
                       ? _episodesCurrentFocusNode
                       : _episodesFirstFocusNode)
                   .requestFocus();
@@ -944,13 +917,6 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     });
   }
 
-  bool _isAudioItem(AggregatedItem item) {
-    final mediaType = item.rawData['MediaType'] as String?;
-    return item.type == 'Audio' ||
-        item.type == 'AudioBook' ||
-        mediaType == 'Audio';
-  }
-
   bool _isAudiobook(AggregatedItem item) =>
       item.type == 'AudioBook' ||
       (item.type == 'Book' && item.rawData['MediaType'] == 'Audio');
@@ -1003,17 +969,42 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     final hasReviews =
         sections.shows(DetailSection.reviews) && _vm.reviews.isNotEmpty;
     final reviews = _ModernTab('reviews', l10n.reviews, (_, _) => _reviewsTab());
-
-    // A title that isn't in the library has no episodes to list, no chapters,
-    // no extras and no file to describe, so the rest would all be empty.
-    if (_vm.isSeerrOnly) {
-      return [if (hasCast) cast, if (hasReviews) reviews, ?seerrTab];
-    }
-
     final hasCrew = sections.shows(DetailSection.crew) &&
         (_vm.directors.isNotEmpty || _vm.writers.isNotEmpty);
     final hasStudios =
         sections.shows(DetailSection.studios) && item.studios.isNotEmpty;
+    final crew = _ModernTab('crew', l10n.crewSection, _crewTab);
+    final studios = _ModernTab('studios', l10n.studios, _studiosTab);
+
+    // A title that isn't in the library has no episodes to list, no chapters,
+    // no extras and no file to describe, so the rest would all be empty.
+    if (_vm.isSeerrOnly) {
+      // A collection only in Seerr lists its titles, every one of them missing.
+      final titles = item.type == 'BoxSet'
+          ? _vm.missingCollectionItems
+          : const <AggregatedItem>[];
+      return [
+        // Each season card asks Seerr for that season.
+        if (item.type == 'Series' && _vm.seasons.isNotEmpty)
+          _ModernTab('seasons', l10n.seasons, _seasonsTab),
+        if (titles.isNotEmpty)
+          _ModernTab(
+            'movies',
+            l10n.movies,
+            (context, item) => _mediaGrid(
+              context,
+              titles,
+              firstFocusNode: _moviesFirstFocusNode,
+            ),
+          ),
+        if (hasCast) cast,
+        if (hasCrew) crew,
+        if (hasStudios) studios,
+        if (hasReviews) reviews,
+        ?seerrTab,
+      ];
+    }
+
     final hasChapters =
         sections.shows(DetailSection.chapters) && item.chapters.isNotEmpty;
     final hasSimilar =
@@ -1022,28 +1013,18 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
         _vm.parentCollections.isNotEmpty;
     final showDetails = sections.shows(DetailSection.mediaInfo);
 
-    final groupedFeatures = <String, List<AggregatedItem>>{};
-    if (sections.shows(DetailSection.extras)) {
-      for (final f in _vm.features) {
-        final cat = getExtraCategory(f);
-        groupedFeatures.putIfAbsent(cat, () => []).add(f);
-      }
-    }
-
     final List<_ModernTab> extraTabs = [];
-    for (final cat in extraCategoriesOrder) {
-      final items = groupedFeatures[cat];
-      if (items != null && items.isNotEmpty) {
+    if (sections.shows(DetailSection.extras)) {
+      _vm.pickSeason(_vm.nextUpSeason);
+      for (final group in groupExtras(_vm.extras, l10n)) {
         extraTabs.add(_ModernTab(
-          'extra_$cat',
-          getExtraCategoryLabel(cat, l10n),
-          (context, item) => _extrasTab(context, item, items, _featuresFirstFocusNodes[cat]),
+          'extra_${group.key}',
+          group.label,
+          (context, item) => _extrasTab(context, item, group.items, _featuresFirstFocusNodes[group.key]),
         ));
       }
     }
 
-    final crew = _ModernTab('crew', l10n.crewSection, _crewTab);
-    final studios = _ModernTab('studios', l10n.studios, _studiosTab);
     final chapters = _ModernTab('chapters', l10n.chapters, _chaptersTab);
     final details = _ModernTab('details', l10n.details, _detailsTab);
     final similar = _ModernTab('similar', l10n.similar, (_, _) => _similarTab(context, _vm.similar));
@@ -1076,6 +1057,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
           if (hasStudios) studios,
           if (hasChapters) chapters,
           ...extraTabs,
+          if (hasSimilar) similar,
         ];
       case 'Episode':
         return [
@@ -1114,11 +1096,11 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
         final movies = _sortJellyfinItems(_vm.filmographyMovies);
         final series = _sortJellyfinItems(_vm.filmographySeries);
         final hasSeerrAppearances = sections.shows(DetailSection.seerrPersonAppearances) &&
-            _seerrAppearances != null && _seerrAppearances!.isNotEmpty;
+            (_vm.seerrCredits?.cast.isNotEmpty ?? false);
         final hasSeerrCrewCredits = sections.shows(DetailSection.seerrPersonCrew) &&
-            _seerrCrewCredits != null && _seerrCrewCredits!.isNotEmpty;
-        final sortedSeerrAppearances = hasSeerrAppearances ? _sortSeerrItems(_groupSeerrItems(_seerrAppearances!, false)) : const <SeerrDiscoverItem>[];
-        final sortedSeerrCrewCredits = hasSeerrCrewCredits ? _sortSeerrItems(_groupSeerrItems(_seerrCrewCredits!, true)) : const <SeerrDiscoverItem>[];
+            (_vm.seerrCredits?.crew.isNotEmpty ?? false);
+        final sortedSeerrAppearances = hasSeerrAppearances ? arrangeSeerrCredits(_vm.seerrCredits!.cast, widget.prefs, isCrew: false) : const <SeerrDiscoverItem>[];
+        final sortedSeerrCrewCredits = hasSeerrCrewCredits ? arrangeSeerrCredits(_vm.seerrCredits!.crew, widget.prefs, isCrew: true) : const <SeerrDiscoverItem>[];
         return [
           if (movies.isNotEmpty)
             _ModernTab('movies', l10n.movies, (context, item) => _moviesTab(context, movies)),
@@ -1132,9 +1114,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
             _ModernTab('appearances', l10n.appearances, (_, _) => _itemGrid(_sortJellyfinItems(_vm.filmography))),
         ];
       case 'BoxSet':
-        final showMissing = widget.prefs.get(
-          UserPreferences.seerrShowMissingCollectionItems,
-        );
+        final showMissing = _vm.showsMissingCollectionItems(widget.prefs);
         final libraryMovies = _vm.collectionItems.where((i) => i.type == 'Movie').toList();
         libraryMovies.sort((a, b) {
           final aIndex = _vm.playlistItems.indexWhere((p) => p.id == a.id);
@@ -1196,6 +1176,8 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                   getFocusNode: (id) =>
                       _trackFocusNodes.putIfAbsent(id, () => FocusNode()),
                   onPlayTrack: (index) => _playPlaylistTrack(context, index),
+                  onPlayTrackFromStart: (index) =>
+                      _playPlaylistTrack(context, index, fromStart: true),
                   reorderable: hasPlaylistItems && _vm.collectionSort == CollectionSortOption.custom,
                   onReorder: hasPlaylistItems
                       ? (oldIndex, newIndex) {
@@ -1393,11 +1375,15 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
       );
 
       return SeasonCard(
+        posterBadgeItemId: seerrOnlyVm != null ? null : season.id,
         seerrStatus: seerrSeasonStatus[season.indexNumber],
         badge: AnimeSeasonAudioBadge(
           seriesId: season.seriesId,
           seasonId: season.id,
           scale: 0.85,
+          padding: seerrOnlyVm != null
+              ? EdgeInsets.zero
+              : const EdgeInsets.only(bottom: 4),
         ),
         title: season.name,
         subtitle: l10n.episodeCount(
@@ -1415,12 +1401,10 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
         height: height,
         autoScroll: true,
         onTap: () => seerrOnlyVm != null
-            ? showSeerrRequestDialog(
-                context: context,
-                vm: seerrOnlyVm,
-                is4k: false,
-                qualityToggle: true,
-                season: season.indexNumber,
+            ? showSeerrSeasonRequestDialog(
+                context,
+                seerrOnlyVm,
+                season.indexNumber ?? 0,
               )
             : context.push(
                 Destinations.item(
@@ -1578,6 +1562,28 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
   final Set<int> _expandedSeasons = {};
   bool _initializedExpandedSeasons = false;
 
+  /// Once per opening of the tab. Runs after the tab's own scroll to its
+  /// content, which it replaces.
+  void _scrollToNextUpEpisode() {
+    if (!_showNextUpEpisode) return;
+    _showNextUpEpisode = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _nextUpEpisodeKey.currentContext;
+      // A tab focused while the episodes loaded has to stay in view.
+      if (!mounted ||
+          context == null ||
+          _tabFocusNodes.any((node) => node.hasFocus)) {
+        return;
+      }
+      Scrollable.ensureVisible(
+        context,
+        alignment: 0.2,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    });
+  }
+
   /// All episodes of a Series grouped into collapsible season containers.
   Widget _seriesEpisodesTab(BuildContext context, AggregatedItem item) {
     final l10n = AppLocalizations.of(context);
@@ -1610,6 +1616,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
       }
     }
 
+    var nextUpKeyed = false;
     final children = <Widget>[];
     for (final entry in seasonGroups.entries) {
       final season = entry.key;
@@ -1672,13 +1679,21 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: eps.map((episode) {
+                final isNextUp = episode.id == _vm.nextUp?.id;
+                // A list holding an episode twice gets one key.
+                final keyed = isNextUp && !nextUpKeyed;
+                if (keyed) {
+                  nextUpKeyed = true;
+                  _scrollToNextUpEpisode();
+                }
                 return Padding(
+                  key: keyed ? _nextUpEpisodeKey : null,
                   padding: const EdgeInsets.only(bottom: 8),
                   child: DetailEpisodeCard(
                     episode: episode,
                     imageApi: _vm.imageApi,
                     onChanged: () => _vm.load(),
-                    isActive: episode.id == _vm.nextUp?.id,
+                    isActive: isNextUp,
                   ),
                 );
               }).toList(),
@@ -1687,6 +1702,9 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
         );
       }
     }
+    // Next up isn't in an open season: the page isn't moved later on, when
+    // the viewer opens it or next up changes.
+    if (!nextUpKeyed) _showNextUpEpisode = false;
 
     return Focus(
       canRequestFocus: false,
@@ -2389,6 +2407,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                       : null,
                   borderRadius: 12,
                   suppressFocusGlow: true,
+                  disableScale: true,
                   onNavigateUp: _focusSelectedTab,
                   onNavigateRight: index == studios.length - 1 ? () {} : null,
                   child: Container(
@@ -2416,7 +2435,9 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                               fit: BoxFit.contain,
                               imageBuilder: (context, imageProvider) {
                                 return Container(
-                                  color: Colors.white,
+                                  color: imageUrl.contains('duotone,ffffff')
+                                      ? const Color(0xFF1A1A1A)
+                                      : Colors.white,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
                                     vertical: 8,
@@ -2567,16 +2588,15 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     }
 
     final sections = <Widget>[
-      if (pieces.chips)
-        SeerrItemChips(
+      if (SeerrFacts.shown(pieces).isNotEmpty)
+        SeerrFacts(
           state: state,
-          firstFocusNode: _seerrChipsFocusNode,
+          pieces: pieces,
+          spacing: 16,
+          tagsFocusNode: _seerrChipsFocusNode,
           onNavigateUp: above(_seerrChipsFocusNode),
           onNavigateDown: below(_seerrChipsFocusNode),
         ),
-      if (pieces.stats) SeerrStatsCard(state: state),
-      if (pieces.streaming)
-        SeerrStreamingRow(providers: state.streamingProviders),
       if (pieces.recommendations)
         _seerrTabRow(
           l10n.recommendations,
@@ -2588,7 +2608,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
       if (pieces.similar)
         _seerrTabRow(
           l10n.similar,
-          state.similar,
+          pieces.similarItems,
           firstFocusNode: _seerrSimilarFocusNode,
           onNavigateUp: above(_seerrSimilarFocusNode),
           onNavigateDown: below(_seerrSimilarFocusNode),
@@ -2611,7 +2631,12 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (var i = 0; i < sections.length; i++) ...[
-            if (i > 0) const SizedBox(height: 16),
+            if (i > 0)
+              SizedBox(
+                height: sections[i - 1] is HorizontalScrollSection
+                    ? detailRowGap(landscape: _landscape)
+                    : 16,
+              ),
             sections[i],
           ],
         ],
@@ -2633,7 +2658,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
         color: Colors.white,
         fontWeight: FontWeight.w700,
       ),
-      contentSpacing: 8,
+      contentSpacing: detailRowHeadingGap,
       builder: (context, controller) => SeerrAppearancesRow(
         items: items,
         prefs: widget.prefs,
@@ -2756,9 +2781,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
       return const SizedBox.shrink();
     }
 
-    final showMissing = widget.prefs.get(
-      UserPreferences.seerrShowMissingCollectionItems,
-    );
+    final showMissing = _vm.showsMissingCollectionItems(widget.prefs);
 
     if (collections.length == 1) {
       final col = collections.first;
@@ -2772,6 +2795,10 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
 
     final isMobile = _landscape == false;
     final desktopScale = _desktopUiScale(prefs: widget.prefs);
+    final cardWidth = isMobile ? 96.0 : 120.0 * desktopScale;
+    final rowHeight =
+        2 * detailRowRingRoom +
+        MediaCard.layoutHeight(context, width: cardWidth, aspectRatio: 2 / 3);
 
     return Focus(
       canRequestFocus: false,
@@ -2794,7 +2821,8 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         itemCount: collections.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 32),
+        separatorBuilder: (_, _) =>
+            SizedBox(height: detailRowGap(landscape: _landscape)),
         itemBuilder: (context, index) {
           final col = collections[index];
           final rowFocusNode = _collectionRowFocusNodeFor(col.id);
@@ -2826,13 +2854,13 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                             fontWeight: FontWeight.bold,
                           ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: detailRowHeadingGap),
                     DetailSimilarRow(
                       items: items,
                       imageApi: _vm.imageApi,
                       prefs: widget.prefs,
-                      customCardWidth: isMobile ? 96.0 : 120.0 * desktopScale,
-                      customHeight: isMobile ? 182.0 : 225.0 * desktopScale,
+                      customCardWidth: cardWidth,
+                      customHeight: rowHeight,
                       onItemLongPress: widget.onBackdropItemFocused,
                       firstItemFocusNode: rowFocusNode,
                       onItemKeyEvent: (itemIndex, event) {
@@ -3073,6 +3101,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     final activeAudioIndex = highlightedAudioIndex(
       audioStreams: audioStreams,
       seriesId: item.seriesId,
+      originalLanguage: item.originalLanguage,
       selectedIndex: _vm.selectedAudioIndex,
       activePlaybackIndex: isPlayingThisItem ? manager.audioStreamIndex : null,
     );
@@ -3386,6 +3415,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     final mediaSourceMap = <String, dynamic>{
       'Container': source.container ?? selectedSource?['Container'],
       'Bitrate': source.bitrate ?? selectedSource?['Bitrate'],
+      'TranscodingUrl': source.transcodingUrl,
       'MediaStreams': mediaStreams,
     };
 
@@ -3465,12 +3495,11 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
   }
 
   Widget _itemGrid(List<AggregatedItem> items, {double aspectRatio = 2 / 3, FocusNode? focusNode}) {
-    final isNeon = ThemeRegistry.active.id == ThemeRegistry.neonPulseId;
-    final cardExpansion = widget.prefs.get(UserPreferences.cardFocusExpansion);
-    final focusColor = isNeon
-        ? AppColorScheme.accent
-        : Color(widget.prefs.get(UserPreferences.focusColor).colorValue);
-    final titleColor = isNeon ? AppColorScheme.accent : null;
+    final focusColor =
+        Color(widget.prefs.get(UserPreferences.focusColor).colorValue);
+    final titleColor =
+        AppColorScheme.accentTitles ? AppColorScheme.accent : null;
+    final edgeGlow = AppColorScheme.edgeGlow;
     final watchedBehavior =
         widget.prefs.get(UserPreferences.watchedIndicatorBehavior);
 
@@ -3482,20 +3511,23 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
             ((constraints.maxWidth + minSpacing) / (desiredWidth + minSpacing))
                 .floor()
                 .clamp(2, 8);
-        double cellWidthWith(double gap) =>
-            (constraints.maxWidth - (crossAxisCount - 1) * gap) /
+        final cellWidth =
+            (constraints.maxWidth - (crossAxisCount - 1) * minSpacing) /
             crossAxisCount;
-        final spacing = cardExpansion
-            ? MediaCard.focusGap(cellWidthWith(minSpacing), minimum: minSpacing)
-            : minSpacing;
-        final cellWidth = cellWidthWith(spacing);
         final cardRatio = aspectRatio;
         const textHeight = 44.0;
-        final cellHeight = cellWidth / cardRatio + textHeight;
+        // An episode credit adds its show under the title, and large text
+        // needs more than the fixed allowance.
+        final cellHeight = max(
+          cellWidth / cardRatio + textHeight,
+          MediaCard.layoutHeight(
+            context,
+            width: cellWidth,
+            aspectRatio: cardRatio,
+            hasSubtitle: items.any((e) => e.type == 'Episode'),
+          ),
+        );
         final childAspectRatio = cellWidth / cellHeight;
-        final rowSpacing = cardExpansion
-            ? MediaCard.focusGap(cellHeight, minimum: minSpacing)
-            : minSpacing;
         return Focus(
           canRequestFocus: false,
           onFocusChange: (focused) {
@@ -3515,26 +3547,27 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
           child: GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            padding: cardExpansion
-                ? EdgeInsets.symmetric(vertical: rowSpacing)
-                : EdgeInsets.zero,
+            padding: const EdgeInsets.symmetric(vertical: detailRowRingRoom),
             itemCount: items.length,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
-              crossAxisSpacing: spacing,
-              mainAxisSpacing: rowSpacing,
+              crossAxisSpacing: minSpacing,
+              mainAxisSpacing: minSpacing,
               childAspectRatio: childAspectRatio,
             ),
             itemBuilder: (context, i) {
               final entry = items[i];
+              final labels =
+                  entry.type == 'Episode' ? filmographyLabels(entry) : null;
               return MediaCard(
                 posterBadgeItemId: entry.id,
-                title: entry.name,
+                title: labels?.title ?? entry.name,
+                subtitle: labels?.subtitle,
                 titleColor: titleColor,
                 focusNode: i == 0 ? (focusNode ?? _gridFirstFocusNode) : null,
                 focusColor: focusColor,
-                cardFocusExpansion: cardExpansion,
-                suppressFocusGlow: isNeon,
+                cardFocusExpansion: detailCardFocusExpansion,
+                suppressFocusGlow: edgeGlow,
                 imageUrl: _imageUrl(entry),
                 width: double.infinity,
                 aspectRatio: cardRatio,
@@ -3604,12 +3637,11 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
   }) {
     if (items.isEmpty) return const SizedBox.shrink();
     const cardRatio = 2 / 3;
-    final isNeon = ThemeRegistry.active.id == ThemeRegistry.neonPulseId;
-    final cardExpansion = widget.prefs.get(UserPreferences.cardFocusExpansion);
-    final focusColor = isNeon
-        ? AppColorScheme.accent
-        : Color(widget.prefs.get(UserPreferences.focusColor).colorValue);
-    final titleColor = isNeon ? AppColorScheme.accent : null;
+    final focusColor =
+        Color(widget.prefs.get(UserPreferences.focusColor).colorValue);
+    final titleColor =
+        AppColorScheme.accentTitles ? AppColorScheme.accent : null;
+    final edgeGlow = AppColorScheme.edgeGlow;
     final watchedBehavior =
         widget.prefs.get(UserPreferences.watchedIndicatorBehavior);
 
@@ -3620,24 +3652,15 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
         final columns = (constraints.maxWidth / (_landscape ? 160.0 : 130.0))
             .floor()
             .clamp(3, _landscape ? 10 : 6);
-        double cardWidthWith(double gap) =>
-            (((constraints.maxWidth - gap * (columns - 1)) / columns)
+        final cardWidth =
+            (((constraints.maxWidth - minSpacing * (columns - 1)) / columns)
                     .floorToDouble())
                 .clamp(0.0, 260.0 * _desktopUiScale(prefs: widget.prefs));
-        final spacing = cardExpansion
-            ? MediaCard.focusGap(cardWidthWith(minSpacing), minimum: minSpacing)
-            : minSpacing;
-        final cardWidth = cardWidthWith(spacing);
-        final runSpacing = cardExpansion
-            ? MediaCard.focusGap(cardWidth / cardRatio, minimum: minRunSpacing)
-            : minRunSpacing;
         return Padding(
-          padding: cardExpansion
-              ? EdgeInsets.symmetric(vertical: runSpacing)
-              : EdgeInsets.zero,
+          padding: const EdgeInsets.symmetric(vertical: detailRowRingRoom),
           child: Wrap(
-            spacing: spacing,
-            runSpacing: runSpacing,
+            spacing: minSpacing,
+            runSpacing: minRunSpacing,
             children: [
               for (var i = 0; i < items.length; i++)
                 Builder(
@@ -3658,8 +3681,8 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                       itemType: entry.type,
                       focusNode: i == 0 ? firstFocusNode : null,
                       focusColor: focusColor,
-                      cardFocusExpansion: cardExpansion,
-                      suppressFocusGlow: isNeon,
+                      cardFocusExpansion: detailCardFocusExpansion,
+                      suppressFocusGlow: edgeGlow,
                       watchedBehavior: isSeerrItem
                           ? WatchedIndicatorBehavior.never
                           : watchedBehavior,
@@ -3776,7 +3799,9 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
       groupByDisc: item.type == 'MusicAlbum',
       getFocusNode: (id) =>
           _trackFocusNodes.putIfAbsent(id, () => FocusNode()),
-      onPlayTrack: (index) => _playTrack(context, index, displayedTracks),
+      onPlayTrack: (index) => playDetailTracks(context, displayedTracks, index),
+      onPlayTrackFromStart: (index) =>
+          playDetailTracks(context, displayedTracks, index, fromStart: true),
       reorderable: canManagePlaylistTracks,
       onReorder: canManagePlaylistTracks
           ? (oldIndex, newIndex) {
@@ -4008,54 +4033,26 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     );
   }
 
-  Future<void> _playTrack(BuildContext context, int index, [List<AggregatedItem>? tracksOverride]) async {
-    final manager = GetIt.instance<PlaybackManager>();
-    final tracks = tracksOverride ?? _vm.tracks;
-    final isAudio = tracks.every(_isAudioItem);
-    await launchPlayerWhilePreparing(
-      context,
-      manager: manager,
-      destination: isAudio
-          ? Destinations.audioPlayer
-          : Destinations.videoPlayer,
-      startPlayback: (launchSession) async {
-        await runPlaybackStart(
-          launchSession,
-          () => manager.playItems(tracks, startIndex: index),
-        );
-        return true;
-      },
-    );
-  }
-
-  Future<void> _playPlaylistTrack(BuildContext context, int index) async {
+  Future<void> _playPlaylistTrack(
+    BuildContext context,
+    int index, {
+    bool fromStart = false,
+  }) async {
     if (_vm.playlistSortRefreshing) return;
-    final manager = GetIt.instance<PlaybackManager>();
-    final tracks = _vm.collectionPlaylistItems;
-    final isAudio = tracks.every(_isAudioItem);
-    await launchPlayerWhilePreparing(
+    await playDetailTracks(
       context,
-      manager: manager,
-      destination: isAudio
-          ? Destinations.audioPlayer
-          : Destinations.videoPlayer,
-      startPlayback: (launchSession) async {
-        await runPlaybackStart(
-          launchSession,
-          () => manager.playItems(tracks, startIndex: index),
-        );
-        return true;
-      },
+      _vm.collectionPlaylistItems,
+      index,
+      fromStart: fromStart,
     );
   }
 
-  Color get _titleColor =>
-      ThemeRegistry.active.id == ThemeRegistry.neonPulseId
-          ? AppColorScheme.accent
-          : AppColorScheme.onBackground;
+  Color get _titleColor => AppColorScheme.accentTitles
+      ? AppColorScheme.accent
+      : AppColorScheme.onBackground;
 
-  List<Shadow>? _neonTextGlow(double blurRadius) =>
-      ThemeRegistry.active.id == ThemeRegistry.neonPulseId
+  List<Shadow>? _titleGlow(double blurRadius) =>
+      ThemeRegistry.active.textGlow.isNotEmpty
           ? [Shadow(color: AppColorScheme.accent, blurRadius: blurRadius)]
           : null;
 
@@ -4148,26 +4145,24 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     final isSeason = item.type == 'Season';
     // A hidden logo falls back to the title text, as a missing one does.
     final showLogo = _sections.shows(DetailSection.logo);
-    final logoTag = showLogo
-        ? item.logoImageTag ?? (isEpisode ? item.seriesLogoImageTag : null)
-        : null;
-    final logoId = logoTag != null ? (item.logoImageTag != null ? item.id : item.seriesId) : null;
-    final overview = cleanOverview(item.overview?.trim());
+    final logo = detailLogoRef(item, _sections, seriesLogoFor: const {'Episode'});
+    final overview =
+        detailOverview(item, widget.prefs, isSeerr: _vm.isSeerrOnly) ?? '';
     final hideTitleAndLogo = _landscape && _buildUpNext(context, item) != null;
     final hasUpNext = _landscape && _buildUpNext(context, item) != null;
-    final showRatings = _vm.ratings.isNotEmpty ||
-        item.communityRating != null ||
-        item.criticRating != null ||
-        item.personalRating != null;
+    final ratingsRow = RatingsRow.forDetailScreen(
+      item: item,
+      extraRatings: _vm.ratings,
+      prefs: widget.prefs,
+    );
 
     final desktopScale = _desktopUiScale(prefs: widget.prefs);
     final logoScaleFactor = desktopScale > 1.1 ? 0.70 : 1.0;
 
     if (item.type == 'Person') {
       final profileUrl = _imageUrl(item);
-      final isNeon = ThemeRegistry.active.id == ThemeRegistry.neonPulseId;
-      final focusColor = Color(widget.prefs.get(UserPreferences.focusColor).colorValue);
-      final profileBorderColor = isNeon ? AppColorScheme.accent : focusColor;
+      final profileBorderColor =
+          Color(widget.prefs.get(UserPreferences.focusColor).colorValue);
 
 
       final avatar = Container(
@@ -4320,7 +4315,11 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
               : item.albumArtist
           : item.name;
 
-      final itemName = series?.name ?? item.name;
+      final origSubtitle = detailOriginalTitleLine(
+        widget.prefs,
+        series ?? item,
+        hasLogo: false,
+      );
 
       final playlistInfo = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -4331,14 +4330,26 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
               maxWidth: _landscape ? 600 : (MediaQuery.sizeOf(context).width - 40),
             ),
             child: MarqueeText(
-              text: itemName,
+              text: detailHeading(widget.prefs, series ?? item),
               style: textTheme.displaySmall?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: _titleColor,
-                shadows: _neonTextGlow(12),
+                shadows: _titleGlow(12),
               ) ?? const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 28),
             ),
           ),
+          if (origSubtitle != null) ...[
+            const SizedBox(height: 4),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: _landscape ? 600 : (MediaQuery.sizeOf(context).width - 40),
+              ),
+              child: OriginalTitleSubtitle(
+                text: origSubtitle,
+                fontSize: _landscape ? 16 : 14,
+              ),
+            ),
+          ],
           if (authorOrArtistName != null && authorOrArtistName.trim().isNotEmpty) ...[
             const SizedBox(height: 6),
             Focus(
@@ -4398,7 +4409,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                         style: textTheme.titleMedium?.copyWith(
                           color: AppColorScheme.accent,
                           fontWeight: FontWeight.bold,
-                          shadows: _neonTextGlow(8),
+                          shadows: _titleGlow(8),
                         ),
                       ),
                     ),
@@ -4506,8 +4517,8 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     }
 
     final selectedSource = selectedMediaSourceForItem(item, widget.selectedMediaSourceId);
-    final showTech = widget.prefs.get(UserPreferences.detailShowTechnicalDetails);
-    final techRow = showTech ? _buildTechnicalDetailsRow(context, item, selectedSource) : null;
+    final showTech = widget.prefs.effectiveDetailShowTechnicalDetails;
+    final techRow = showTech ? detailTechRow(context, item, selectedSource, sizeSeparator: true) : null;
 
     final seriesLogoHeight = (_landscape ? 90.0 : 64.0) * logoScaleFactor;
     final seriesLogoWidth = (_landscape ? 360.0 : 260.0) * logoScaleFactor;
@@ -4518,9 +4529,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     final hasSeriesLogo = showLogo &&
         effectiveSeriesLogoTag != null &&
         effectiveSeriesLogoId != null;
-    final tagline = _sections.shows(DetailSection.tagline)
-        ? item.tagline?.trim() ?? ''
-        : '';
+    final tagline = detailTagline(item, _sections) ?? '';
 
     final Column childrenCol = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4583,7 +4592,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                       : textTheme.headlineMedium)
                   ?.copyWith(fontWeight: FontWeight.w700, color: _titleColor),
             ),
-          ] else if (logoTag != null && logoId != null) ...[
+          ] else if (logo != null) ...[
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: SizedBox(
@@ -4594,7 +4603,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                   children: [
                     LogoView(
                       imageUrl: _vm.imageApi
-                          .getLogoImageUrl(logoId, maxWidth: 350, tag: logoTag),
+                          .getLogoImageUrl(logo.id, maxWidth: 350, tag: logo.tag),
                       maxHeight: itemLogoHeight,
                       maxWidth: itemLogoWidth,
                     ),
@@ -4603,6 +4612,15 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                 ),
               ),
             ),
+            if (detailOriginalTitleLine(widget.prefs, item, hasLogo: true)
+                case final origSubtitle?)
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 2),
+                child: OriginalTitleSubtitle(
+                  text: origSubtitle,
+                  fontSize: _landscape ? 16 : 14,
+                ),
+              ),
           ] else ...[
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -4610,7 +4628,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
               children: [
                 Flexible(
                   child: Text(
-                    item.name,
+                    detailHeading(widget.prefs, item),
                     style: (_landscape
                             ? textTheme.displaySmall
                             : textTheme.headlineMedium)
@@ -4620,27 +4638,32 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                 ..._versionBadge(item, selectedSource, textTheme),
               ],
             ),
+            if (detailOriginalTitleLine(widget.prefs, item, hasLogo: false)
+                case final origSubtitle?)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: OriginalTitleSubtitle(
+                  text: origSubtitle,
+                  fontSize: _landscape ? 16 : 14,
+                ),
+              ),
           ],
           const SizedBox(height: 6),
-          _metadataRow(context, item, selectedSource),
+          modernMetadataLine(
+            context,
+            item,
+            _vm,
+            prefs: GetIt.instance<UserPreferences>(),
+            mediaSource: selectedSource,
+          ),
           IncompleteRecordingDetailLine(itemId: item.id),
           if (techRow != null) ...[
             const SizedBox(height: 6),
             techRow,
           ],
-          if (showRatings) ...[
+          if (ratingsRow != null) ...[
             const SizedBox(height: 6),
-            RatingsRow(
-              ratings: _vm.ratings,
-              communityRating: item.communityRating,
-              criticRating: item.criticRating,
-              personalRating: item.personalRating,
-              enableAdditionalRatings:
-                  widget.prefs.get(UserPreferences.enableAdditionalRatings),
-              enabledRatings: widget.prefs.get(UserPreferences.enabledRatings),
-              showLabels: widget.prefs.get(UserPreferences.showRatingLabels),
-              showBadges: widget.prefs.get(UserPreferences.showRatingBadges),
-            ),
+            ratingsRow,
           ],
           const SizedBox(height: 6),
         ],
@@ -4658,13 +4681,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
             ),
           ),
         ],
-        if (overview.isNotEmpty &&
-            !hidesMediaDescription(
-              itemType: item.type,
-              hideMediaDescription: widget.prefs.get(
-                UserPreferences.hideDetailsMediaDescription,
-              ),
-            )) ...[
+        if (overview.isNotEmpty) ...[
           if (!hideTitleAndLogo || tagline.isNotEmpty)
             const SizedBox(height: 8),
           _buildOverviewText(
@@ -4725,225 +4742,6 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     return childrenCol;
   }
 
-  Widget _metadataRow(BuildContext context, AggregatedItem item, Map<String, dynamic>? selectedMediaSource) {
-    final l10n = AppLocalizations.of(context);
-    final textTheme = Theme.of(context).textTheme;
-    final muted = AppColorScheme.onBackground.withValues(alpha: 0.75);
-    final style = textTheme.bodyMedium?.copyWith(color: muted);
-
-    final prefs = GetIt.instance<UserPreferences>();
-    final hidden = detailMetadataLayout.hidden(prefs);
-    final ordered = detailMetadataLayout.ordered(
-      DetailMetadataItem.values,
-      (entry) => entry.id,
-      prefs,
-    );
-
-    final pieces = <Widget>[];
-    void addText(String? value) {
-      if (value == null || value.isEmpty) return;
-      pieces.add(Text(value, style: style));
-    }
-
-    for (final entry in ordered) {
-      if (hidden.contains(entry.id)) continue;
-      switch (entry) {
-        case DetailMetadataItem.year:
-          addText(item.productionYear?.toString());
-        case DetailMetadataItem.parentalRating:
-          addText(item.officialRating);
-        case DetailMetadataItem.runtimeAndSeasons:
-          if (item.type == 'Series' && item.childCount != null) {
-            addText(l10n.seasonCount(item.childCount!));
-          }
-          if (item.type == 'Season') {
-            final epCount = _vm.episodes.isNotEmpty ? _vm.episodes.length : (item.childCount ?? 0);
-            if (epCount > 0) {
-              addText(l10n.episodeCount(epCount));
-            }
-          }
-          if (item.type == 'Episode') {
-            final s = item.parentIndexNumber;
-            final e = item.indexNumber;
-            if (s != null && e != null) {
-              addText('S$s:E$e');
-            }
-          }
-          var runtime = _runtimeForItem(item, selectedMediaSource);
-          if (runtime == null && item.type == 'Season' && _vm.episodes.isNotEmpty) {
-            var totalMs = 0;
-            for (final ep in _vm.episodes) {
-              totalMs += ep.runtime?.inMilliseconds ?? 0;
-            }
-            if (totalMs > 0) {
-              runtime = Duration(milliseconds: totalMs);
-            }
-          }
-          if (runtime != null && item.type != 'Series') {
-            pieces.add(
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.schedule, size: 14, color: muted),
-                  const SizedBox(width: 4),
-                  Text(formatRuntimeShort(runtime), style: style),
-                ],
-              ),
-            );
-            final position = item.playbackPosition ?? Duration.zero;
-            var remaining = runtime - position;
-            if (remaining.isNegative || remaining == Duration.zero) {
-              remaining = runtime;
-            }
-            final use24 = prefs.get(UserPreferences.use24HourClock);
-            final end = _endsAt(item, runtime, use24Hour: use24);
-            if (end != null && item.type != 'Series') {
-              addText(l10n.endsAt(end));
-            }
-          }
-        case DetailMetadataItem.status:
-          final status = item.status;
-          if (item.type == 'Series' && status != null && status.isNotEmpty) {
-            pieces.add(_statusBadge(context, status));
-          }
-        case DetailMetadataItem.upcomingEpisodeDate:
-          if (item.type == 'Series' && _vm.upcomingEpisode != null) {
-            pieces.add(
-              UpcomingEpisodeBadge(
-                text: _vm.upcomingEpisode!.format(context),
-                borderRadius: JellyfinTokens.shapes.smallRadius,
-              ),
-            );
-          }
-        case DetailMetadataItem.genres:
-          if (item.genres.isNotEmpty) {
-            addText(item.genres.take(3).join(' · '));
-          }
-        case DetailMetadataItem.seerrAvailability:
-          final seerrStatus = seerrItemStatus(_vm);
-          if (seerrStatus != null) {
-            pieces.add(SeerrStatusPills(state: seerrStatus, onlyNoteworthy: true));
-          }
-      }
-    }
-
-    if (pieces.isEmpty) return const SizedBox.shrink();
-
-    final separated = <Widget>[];
-    for (var i = 0; i < pieces.length; i++) {
-      if (i > 0) {
-        separated.add(Text('·', style: style));
-      }
-      separated.add(pieces[i]);
-    }
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 8,
-      runSpacing: 6,
-      children: separated,
-    );
-  }
-
-  Widget _statusBadge(BuildContext context, String status) {
-    final isEnded = status.toLowerCase() == 'ended';
-    final color =
-        isEnded ? const Color(0xFFB71C1C) : const Color(0xFF2E7D32);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: JellyfinTokens.shapes.smallRadius,
-      ),
-      child: Text(
-        status,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-            ),
-      ),
-    );
-  }
-
-  Widget _techChip(ThemeData theme, String label) {
-    final isNeon = ThemeRegistry.active.id == ThemeRegistry.neonPulseId;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        border: Border.fromBorderSide(
-          ThemeRegistry.active.borders.chipBorder.copyWith(
-            color: isNeon
-                ? AppColorScheme.accent.withValues(alpha: 0.7)
-                : Colors.white.withValues(alpha: 0.3),
-          ),
-        ),
-        borderRadius: AppRadius.circular(4),
-      ),
-      child: Text(
-        label,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: AppColorScheme.onSurface,
-          shadows: const [Shadow(blurRadius: 4, color: Colors.black54)],
-        ),
-      ),
-    );
-  }
-
-  Widget? _buildTechnicalDetailsRow(
-    BuildContext context,
-    AggregatedItem item,
-    Map<String, dynamic>? selectedMediaSource,
-  ) {
-    final theme = Theme.of(context);
-    final isNeon = ThemeRegistry.active.id == ThemeRegistry.neonPulseId;
-    final muted = AppColorScheme.onSurface.withValues(alpha: 0.75);
-    final style = theme.textTheme.bodyMedium?.copyWith(color: muted);
-
-    final tech = technicalDetailsFor(item, selectedMediaSource);
-    final badges = tech.badges;
-
-    final pieces = <Widget>[];
-
-    if (tech.formattedSize != null) {
-      pieces.add(
-        Text(
-          tech.formattedSize!,
-          style: style?.copyWith(
-            fontWeight: FontWeight.w700,
-            shadows: const [Shadow(blurRadius: 4, color: Colors.black54)],
-          ),
-        ),
-      );
-    }
-
-    if (badges.isNotEmpty) {
-      if (pieces.isNotEmpty) {
-        pieces.add(
-          Text(
-            ' · ',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: isNeon
-                  ? AppColorScheme.onSurface.withValues(alpha: 0.6)
-                  : AppColorScheme.onBackground.withValues(alpha: 0.6),
-              shadows: const [Shadow(blurRadius: 4, color: Colors.black54)],
-            ),
-          ),
-        );
-      }
-      pieces.addAll(
-        badges.map((b) => _techChip(theme, b)),
-      );
-    }
-
-    if (pieces.isEmpty) return null;
-
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 8,
-      runSpacing: 6,
-      children: pieces,
-    );
-  }
-
   Widget? _buildUpNext(BuildContext context, AggregatedItem item) {
     // Queried several times per build but inserted once; build it once.
     if (!_upNextResolvedThisBuild) {
@@ -4969,8 +4767,14 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
       final seasonAllWatched = _vm.episodes.every((e) => e.isPlayed);
       final seasonAllUnwatched = _vm.episodes.every((e) => !e.isPlayed && (e.playedPercentage == null || e.playedPercentage == 0));
       if (seasonAllWatched) {
-        episode = _vm.episodes[0];
-        customLabel = l10n.rewatchSeasonEpisode(item.indexNumber ?? 0, 1);
+        // The episode being rewatched, as Play resumes it, else the first.
+        episode =
+            latestRewatch(_vm.episodes.where(isEligibleNextEpisodeCandidate)) ??
+            _vm.episodes[0];
+        customLabel = l10n.rewatchSeasonEpisode(
+          episode.parentIndexNumber ?? item.indexNumber ?? 0,
+          episode.indexNumber ?? 1,
+        );
       } else if (!seasonAllUnwatched) {
         try {
           episode = _vm.episodes.firstWhere((e) => !e.isPlayed);
@@ -4990,7 +4794,11 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
         try {
           episode = _vm.seriesEpisodes.firstWhere((e) => !e.isPlayed);
         } catch (_) {
-          episode = _vm.seriesEpisodes.first;
+          episode =
+              latestRewatch(
+                _vm.seriesEpisodes.where(isEligibleNextEpisodeCandidate),
+              ) ??
+              _vm.seriesEpisodes.first;
           final s = episode.parentIndexNumber ?? 1;
           final e = episode.indexNumber ?? 1;
           customLabel = l10n.rewatchSeasonEpisode(s, e);
@@ -5008,16 +4816,14 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
         ? '$customLabel - ${episode.name}'
         : '${l10n.nextUp} - $title';
     final progress = (episode.playedPercentage ?? 0) / 100.0;
-    final hideOverview = hidesMediaDescription(
-      itemType: episode.type,
-      hideMediaDescription: widget.prefs.get(
-        UserPreferences.hideDetailsMediaDescription,
-      ),
-    );
     return UpNextCard(
       label: combinedLabel,
       title: '',
-      description: hideOverview ? null : episode.overview?.trim(),
+      description: detailOverview(
+        episode,
+        widget.prefs,
+        isSeerr: episode.serverId == 'seerr',
+      ),
       imageUrl: _imageUrl(episode),
       aspectRatio: episode.primaryImageAspectRatio,
       progress: progress,
@@ -5026,9 +4832,9 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
       minimal: isBoxSet,
       width: isBoxSet ? 200.0 : double.infinity,
       onNavigateLeft: () {
-        if (_overviewFocusNode.context != null && _overviewFocusNode.canRequestFocus) {
+        if (_overviewFocusNode.context?.mounted == true && _overviewFocusNode.canRequestFocus) {
           _overviewFocusNode.requestFocus();
-        } else if (_actionRowRightFocusNode.context != null && _actionRowRightFocusNode.canRequestFocus) {
+        } else if (_actionRowRightFocusNode.context?.mounted == true && _actionRowRightFocusNode.canRequestFocus) {
           _actionRowRightFocusNode.requestFocus();
         } else {
           widget.initialFocusNode?.requestFocus();
@@ -5090,8 +4896,9 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     return l10n.timeRemaining(formatRuntimeShort(remaining));
   }
 
-  /// Full-bleed cinematic backdrop owned by the Modern screen (deliberately
-  /// ignores the global backdrop-hide / blur prefs; no blur). In landscape the
+  /// Full-bleed cinematic backdrop owned by the Modern screen. The blur
+  /// preference darkens it rather than blurring it, and with the backdrop
+  /// switched off only the plain background is left. In landscape the
   /// image is right-aligned and embedded into the page with layered scrims: a
   /// strong left-to-right gradient keeping the left content readable, a
   /// bottom-to-top gradient blending the lower UI into the background, and a
@@ -5099,11 +4906,10 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
   Widget _buildBackdrop(bool landscape, String? backdropUrl) {
     final base = AppColorScheme.background;
     final item = _vm.item;
-    final url = backdropUrl ?? (item?.type == 'Person' ? (_randomBackdropUrl ?? _imageUrl(item!)) : null);
-    final blurAmount = widget.prefs
-        .get(UserPreferences.detailsBackgroundBlurAmount)
-        .toDouble();
-    final opacityFactor = blurAmount / 25.0;
+    final url = !widget.prefs.get(UserPreferences.detailsBackdropEnabled)
+        ? null
+        : backdropUrl ?? (item?.type == 'Person' ? (_randomBackdropUrl ?? _imageUrl(item!)) : null);
+    final opacityFactor = detailBackdropAmount(widget.prefs) / 25.0;
     final maxAlpha = item?.type == 'Person' ? 0.40 : 0.80;
     final alpha = opacityFactor * maxAlpha;
     final gradientScale = 0.3 + 0.7 * opacityFactor;
@@ -5113,18 +4919,11 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
       children: [
         ColoredBox(color: base),
         if (url != null && url.isNotEmpty) ...[
-          DetailBackdropFit(
+          DetailBackdropImage(
+            url: url,
             prefs: widget.prefs,
-            child: OfflineAwareImage(
-              imageUrl: url,
-              fit: BoxFit.cover,
-              alignment: landscape ? Alignment.centerRight : Alignment.topCenter,
-              fadeInDuration: Duration.zero,
-              sourceAspectRatio: 16 / 9,
-              maxDecodeWidth: ArtworkDecode.maxSourceWidth,
-              priority: ImageFetchPriority.high,
-              errorWidget: (context, url, error) => const SizedBox.shrink(),
-            ),
+            alignment: landscape ? Alignment.centerRight : Alignment.topCenter,
+            crossfade: false,
           ),
           if (item?.type == 'Person' && _randomBackdropUrl == null)
             Positioned.fill(
@@ -5135,76 +4934,66 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                         sigmaY: GlassSettings.capSigma(12),
                       ),
                       child: Container(
-                        color: Colors.black.withValues(alpha: 0.2),
+                        color: AppColorScheme.scrim.withValues(alpha: 0.2),
                       ),
                     )
-                  : Container(color: Colors.black.withValues(alpha: 0.35)),
+                  : Container(
+                      color: AppColorScheme.scrim.withValues(alpha: 0.35),
+                    ),
             ),
-          ColoredBox(
-            color: Colors.black.withValues(
-              alpha: alpha,
-            ),
-          ),
+          ColoredBox(color: AppColorScheme.scrim.withValues(alpha: alpha)),
         ],
         if (landscape) ...[
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  base.withValues(alpha: gradientScale),
-                  base.withValues(alpha: 0.90 * gradientScale),
-                  base.withValues(alpha: 0.45 * gradientScale),
-                  base.withValues(alpha: 0.0),
-                ],
-                stops: const [0.0, 0.35, 0.60, 0.85],
-              ),
+          BakedGradient(
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [
+                base.withValues(alpha: gradientScale),
+                base.withValues(alpha: 0.90 * gradientScale),
+                base.withValues(alpha: 0.45 * gradientScale),
+                base.withValues(alpha: 0.0),
+              ],
+              stops: const [0.0, 0.35, 0.60, 0.85],
             ),
           ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.bottomCenter,
-                end: Alignment.topCenter,
-                colors: [
-                  base.withValues(alpha: gradientScale),
-                  base.withValues(alpha: 0.80 * gradientScale),
-                  base.withValues(alpha: 0.0),
-                ],
-                stops: const [0.0, 0.45, 0.80],
-              ),
+          BakedGradient(
+            gradient: LinearGradient(
+              begin: Alignment.bottomCenter,
+              end: Alignment.topCenter,
+              colors: [
+                base.withValues(alpha: gradientScale),
+                base.withValues(alpha: 0.80 * gradientScale),
+                base.withValues(alpha: 0.0),
+              ],
+              stops: const [0.0, 0.45, 0.80],
             ),
           ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment.center,
-                radius: 1.05,
-                colors: [
-                  base.withValues(alpha: 0.0),
-                  base.withValues(alpha: 0.0),
-                  base.withValues(alpha: 0.32 * gradientScale),
-                ],
-                stops: const [0.0, 0.7, 1.0],
-              ),
+          BakedGradient(
+            gradient: RadialGradient(
+              center: Alignment.center,
+              radius: 1.05,
+              colors: [
+                base.withValues(alpha: 0.0),
+                base.withValues(alpha: 0.0),
+                base.withValues(alpha: 0.32 * gradientScale),
+              ],
+              stops: const [0.0, 0.7, 1.0],
             ),
           ),
         ] else
           // Never reaches full opacity, so the image carries all the way down
           // rather than stopping partway.
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  base.withValues(alpha: 0.15 * gradientScale),
-                  base.withValues(alpha: 0.45 * gradientScale),
-                  base.withValues(alpha: 0.85 * gradientScale),
-                ],
-                stops: const [0.0, 0.55, 1.0],
-              ),
+          BakedGradient(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                base.withValues(alpha: 0.15 * gradientScale),
+                base.withValues(alpha: 0.45 * gradientScale),
+                base.withValues(alpha: 0.85 * gradientScale),
+              ],
+              stops: const [0.0, 0.55, 1.0],
             ),
           ),
       ],
@@ -5218,7 +5007,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     }
     final posterPath = item.rawData['PosterPath'] as String?;
     if (posterPath != null && posterPath.isNotEmpty) {
-      return 'https://image.tmdb.org/t/p/w342$posterPath';
+      return seerrImageUrl(seerrPosterBase, posterPath);
     }
     final profilePath = item.rawData['ProfilePath'] as String?;
     if (profilePath != null && profilePath.isNotEmpty) {
@@ -5254,6 +5043,12 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
       final tabs = _tabsFor(item, l10n);
       if (index >= 0 && index < tabs.length) {
         _selectedTabId = tabs[index].id;
+        // A focused tab has to stay in view, and focus coming down brings
+        // the list along.
+        _showNextUpEpisode =
+            tabs[index].id == 'episodes' &&
+            item.type == 'Series' &&
+            !_tabNode(index).hasFocus;
       }
     }
     setState(() => _selectedTab = index);
@@ -5336,7 +5131,9 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     if (tabs.isNotEmpty && _selectedTab >= 0 && _selectedTab < tabs.length && tabs[_selectedTab].id == 'details') {
       final targetItem = _getRelevantEpisode(item) ?? item;
       final isPlayable = targetItem.type != 'Series' && targetItem.type != 'Season' && targetItem.type != 'Person';
-      if (isPlayable) {
+      // The card's copy is thrown away when the full item lands, and the
+      // request with it.
+      if (isPlayable && !_builtForCardCopy) {
         _loadPlaybackInfo(targetItem);
       }
     }
@@ -5382,7 +5179,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
           style: textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.bold,
             color: Colors.white,
-            shadows: _neonTextGlow(10),
+            shadows: _titleGlow(10),
           ),
         ),
       );
@@ -5403,16 +5200,13 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     );
     final topInset = TopToolbar.baseHeightFor(context);
 
-    final isEpisode = item.type == 'Episode';
-    final logoTag = _sections.shows(DetailSection.logo)
-        ? item.logoImageTag ?? (isEpisode ? item.seriesLogoImageTag : null)
-        : null;
-    final logoId = logoTag != null ? (item.logoImageTag != null ? item.id : item.seriesId) : null;
+    final logo = detailLogoRef(item, _sections, seriesLogoFor: const {'Episode'});
 
-    final showRatings = _vm.ratings.isNotEmpty ||
-        item.communityRating != null ||
-        item.criticRating != null ||
-        item.personalRating != null;
+    final ratingsRow = RatingsRow.forDetailScreen(
+      item: item,
+      extraRatings: _vm.ratings,
+      prefs: widget.prefs,
+    );
 
     final selectedSource = selectedMediaSourceForItem(item, widget.selectedMediaSourceId);
 
@@ -5422,7 +5216,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 24),
-              if (logoTag != null && logoId != null) ...[
+              if (logo != null) ...[
                 SizedBox(
                   height: 75 * logoScaleFactor,
                   child: Row(
@@ -5431,7 +5225,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                     children: [
                       LogoView(
                         imageUrl: _vm.imageApi
-                            .getLogoImageUrl(logoId, maxWidth: 350, tag: logoTag),
+                            .getLogoImageUrl(logo.id, maxWidth: 350, tag: logo.tag),
                         maxHeight: 75 * logoScaleFactor,
                         maxWidth: 300 * logoScaleFactor,
                       ),
@@ -5439,6 +5233,11 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                     ],
                   ),
                 ),
+                if (detailOriginalTitleLine(widget.prefs, item, hasLogo: true)
+                    case final origSubtitle?) ...[
+                  const SizedBox(height: 4),
+                  OriginalTitleSubtitle(text: origSubtitle),
+                ],
                 const SizedBox(height: 6),
               ] else ...[
                 Row(
@@ -5447,30 +5246,31 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                   children: [
                     Flexible(
                       child: Text(
-                        item.name,
+                        detailHeading(widget.prefs, item),
                         style: textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w700, color: _titleColor),
                       ),
                     ),
                     ..._versionBadge(item, selectedSource, textTheme),
                   ],
                 ),
+                if (detailOriginalTitleLine(widget.prefs, item, hasLogo: false)
+                    case final origSubtitle?) ...[
+                  const SizedBox(height: 4),
+                  OriginalTitleSubtitle(text: origSubtitle),
+                ],
                 const SizedBox(height: 6),
               ],
-              _metadataRow(context, item, selectedSource),
+              modernMetadataLine(
+                context,
+                item,
+                _vm,
+                prefs: GetIt.instance<UserPreferences>(),
+                mediaSource: selectedSource,
+              ),
               IncompleteRecordingDetailLine(itemId: item.id),
-              if (showRatings) ...[
+              if (ratingsRow != null) ...[
                 const SizedBox(height: 6),
-                RatingsRow(
-                  ratings: _vm.ratings,
-                  communityRating: item.communityRating,
-                  criticRating: item.criticRating,
-                  personalRating: item.personalRating,
-                  enableAdditionalRatings:
-                      widget.prefs.get(UserPreferences.enableAdditionalRatings),
-                  enabledRatings: widget.prefs.get(UserPreferences.enabledRatings),
-                  showLabels: widget.prefs.get(UserPreferences.showRatingLabels),
-                  showBadges: widget.prefs.get(UserPreferences.showRatingBadges),
-                ),
+                ratingsRow,
               ],
             ],
           )
@@ -5578,7 +5378,6 @@ class _DetailsContainerState extends State<_DetailsContainer> with FocusStateMix
           .get(UserPreferences.focusColor)
           .colorValue,
     );
-    final isNeon = ThemeRegistry.active.id == ThemeRegistry.neonPulseId;
 
     return Focus(
       focusNode: widget.focusNode,
@@ -5693,7 +5492,7 @@ class _DetailsContainerState extends State<_DetailsContainer> with FocusStateMix
           borderRadius: AppRadius.circular(12),
           border: Border.all(
             color: showFocusBorder
-                ? (isNeon ? AppColorScheme.accent : focusColor)
+                ? focusColor
                 : Colors.white.withValues(alpha: 0.08),
             width: showFocusBorder ? 1.5 : 1.0,
           ),
@@ -5711,101 +5510,38 @@ class _DetailsContainerState extends State<_DetailsContainer> with FocusStateMix
   }
 }
 
-Duration? _runtimeForItem(
+/// The info line under the title: date, rating, runtime, status pills and
+/// the rest, as the viewer ordered them. Spotlight draws the same line.
+Widget modernMetadataLine(
+  BuildContext context,
   AggregatedItem item,
+  ItemDetailViewModel vm, {
+  required UserPreferences prefs,
   Map<String, dynamic>? mediaSource,
-) {
-  final ticks = mediaSource?['RunTimeTicks'];
-  if (ticks is num && ticks > 0) {
-    return Duration(microseconds: (ticks ~/ 10));
-  }
-  return item.runtime;
-}
-
-String? _endsAt(
-  AggregatedItem item,
-  Duration? runtime, {
-  required bool use24Hour,
 }) {
-  if (runtime == null) {
-    return null;
-  }
-  final percentage = item.playedPercentage;
-  final Duration left;
-  if (percentage != null && percentage > 0) {
-    left = Duration(
-      microseconds: (runtime.inMicroseconds * (1.0 - percentage / 100.0)).round(),
-    );
-  } else {
-    left = runtime;
-  }
-  final end = DateTime.now().add(left);
-  final hour = end.hour;
-  final minute = end.minute.toString().padLeft(2, '0');
-  if (use24Hour) {
-    return '${hour.toString().padLeft(2, '0')}:$minute';
-  }
-  final amPm = hour >= 12 ? 'PM' : 'AM';
-  final h12 = hour > 12 ? hour - 12 : (hour == 0 ? 12 : hour);
-  return '$h12:$minute $amPm';
-}
+  final muted = AppColorScheme.onBackground.withValues(alpha: 0.75);
+  final style = Theme.of(context).textTheme.bodyMedium?.copyWith(color: muted);
+  final pieces = detailMetadataWidgets(
+    context,
+    detailMetadataParts(
+      item,
+      prefs: prefs,
+      locale: Localizations.localeOf(context).toString(),
+      mediaSource: mediaSource,
+      episodes: vm.episodes,
+      upcoming: vm.upcomingEpisode,
+      seerr: seerrItemStatus(vm),
+    ),
+    style: style,
+    runtimeIcon: Icon(Icons.schedule, size: 14, color: muted),
+    episodeLabel: (season, episode) => 'S$season:E$episode',
+  );
+  if (pieces.isEmpty) return const SizedBox.shrink();
 
-const extraCategoriesOrder = [
-  'additionalParts',
-  'extras',
-  'behindTheScenes',
-  'deletedScenes',
-  'featurettes',
-  'interviews',
-  'scenes',
-  'shorts',
-  'trailers',
-];
-
-String getExtraCategory(AggregatedItem item) {
-  if (item.rawData['__moonfinAdditionalPart'] == true) return 'additionalParts';
-  final extraType = item.rawData['ExtraType'] as String?;
-  if (extraType == null) return 'extras';
-  switch (extraType) {
-    case 'BehindTheScenes':
-      return 'behindTheScenes';
-    case 'DeletedScene':
-      return 'deletedScenes';
-    case 'Featurette':
-      return 'featurettes';
-    case 'Interview':
-      return 'interviews';
-    case 'Scene':
-      return 'scenes';
-    case 'Short':
-      return 'shorts';
-    case 'Trailer':
-      return 'trailers';
-    default:
-      return 'extras';
-  }
-}
-
-String getExtraCategoryLabel(String key, AppLocalizations l10n) {
-  switch (key) {
-    case 'additionalParts':
-      return l10n.additionalParts;
-    case 'behindTheScenes':
-      return l10n.behindTheScenes;
-    case 'deletedScenes':
-      return l10n.deletedScenes;
-    case 'featurettes':
-      return l10n.featurettes;
-    case 'interviews':
-      return l10n.interviews;
-    case 'scenes':
-      return l10n.scenes;
-    case 'shorts':
-      return l10n.shorts;
-    case 'trailers':
-      return l10n.trailers;
-    case 'extras':
-    default:
-      return l10n.extras;
-  }
+  return SeparatedWrap(
+    separator: Text('·', style: style),
+    spacing: 8,
+    runSpacing: 6,
+    children: pieces,
+  );
 }

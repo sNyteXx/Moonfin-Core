@@ -14,19 +14,23 @@ import 'package:playback_core/playback_core.dart';
 import '../../../data/models/aggregated_item.dart';
 import '../../../data/utils/alphabet_bucket.dart';
 import '../../../data/repositories/mdblist_repository.dart';
+import '../../../data/repositories/multi_server_repository.dart';
 import '../../../data/services/background_service.dart';
 import '../../../data/services/media_server_client_factory.dart';
+import '../../../data/utils/merged_copies.dart';
 import '../../../data/viewmodels/library_browse_view_model.dart';
 import '../../../preference/preference_constants.dart';
 import '../../../preference/user_preferences.dart';
 import '../../../ui/mixins/focus_state_mixin.dart';
 import '../../../util/accent_folding.dart';
+import '../../../util/original_title.dart';
 import '../../../util/artwork_request_size.dart';
 import '../home/home_row_prefetch.dart';
 import '../../../util/focus/dpad_keys.dart';
 import '../../../util/focus/grid_focus_node_mixin.dart';
 import '../../../util/focus/grid_section_target.dart';
 import '../../../util/platform_detection.dart';
+import '../../../util/wheel_scroll_controller.dart';
 import '../../navigation/destinations.dart';
 import '../../navigation/route_lifecycle_observer.dart';
 import '../../widgets/alphabet_scrub_rail.dart';
@@ -36,6 +40,7 @@ import '../../widgets/focus/context_menu_sheet.dart';
 import '../../widgets/focus/focusable_toolbar_button.dart';
 import '../../widgets/focus/request_initial_focus.dart';
 import '../../widgets/media_card.dart';
+import '../../widgets/merged_copy_picker.dart';
 import '../../widgets/overlay_sheet.dart';
 import '../../widgets/quick_return_wrapper.dart';
 import '../../widgets/rating_display.dart';
@@ -46,6 +51,7 @@ import '../../widgets/local_search_field.dart';
 import '../../widgets/skeleton/skeleton_library_grid.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../util/error_message.dart';
+import '../../widgets/marquee_text.dart';
 
 Color get _navyBackground => AppColorScheme.background;
 Color get _jellyfinBlue => AppColorScheme.accent;
@@ -172,7 +178,7 @@ class LibraryBrowseScreen extends StatefulWidget {
 class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     with GridFocusNodeMixin<LibraryBrowseScreen>, RouteAware {
   late final LibraryBrowseViewModel _vm;
-  final _scrollController = ScrollController();
+  final _scrollController = WheelScrollController();
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
   final _homeButtonFocusNode = FocusNode(debugLabel: 'library_home_button');
@@ -191,6 +197,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     super.initState();
     final client = GetIt.instance<MediaServerClientFactory>()
         .clientForServerOrActive(widget.serverId);
+    final mergedType = mergedLibraryType(widget.libraryId);
     _vm = LibraryBrowseViewModel(
       libraryId: widget.libraryId,
       client: client,
@@ -201,6 +208,11 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
       overrideName: widget.genreName ?? widget.studioName,
       includeItemTypes: widget.includeItemTypes,
       favoritesOnly: widget.favoritesOnly,
+      loadMergedLibrary: mergedType == null
+          ? null
+          : () => GetIt.instance<MultiServerRepository>().mergedLibrary(
+              mergedType,
+            ),
     );
     _vm.addListener(_onChanged);
     _vm.load();
@@ -292,7 +304,20 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     }
   }
 
+  LibraryBrowseState? _lastState;
+
   void _onChanged() {
+    // A new sort or filter starts over at the top. The grid stayed up through
+    // the reload, so its scroll and remembered card belong to the old list.
+    if (_lastState == LibraryBrowseState.loading &&
+        _vm.state == LibraryBrowseState.ready) {
+      if (_scrollController.hasClients) _scrollController.jumpTo(0);
+      if (lastFocusedGridIndex != null) lastFocusedGridIndex = 0;
+      // A new list that starts like the old one still needs the grid's focus
+      // nodes and fill count reset.
+      _lastGridItemsLength = -1;
+    }
+    _lastState = _vm.state;
     _hasSubtitlesCache = null;
     if (widget.previewStyle != null &&
         _vm.focusedItem == null &&
@@ -313,6 +338,10 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
       );
 
   bool get _showCardTitles => _prefs.get(UserPreferences.libraryCardTitles);
+  bool get _hideWatchProgress =>
+      _prefs.get(UserPreferences.hideLibraryWatchProgress);
+  bool get _hideUnwatchedCount =>
+      _prefs.get(UserPreferences.hideLibraryUnwatchedCount);
 
   @override
   void didChangeDependencies() {
@@ -540,20 +569,23 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
       return;
     }
 
-    context
-        .push(
-          Destinations.itemOrPhoto(
-            item.id,
-            serverId: item.serverId,
-            type: item.type,
-            channelId: item.channelId,
-          ),
-        )
-        .then((result) {
-          if (result == true && mounted) {
-            _vm.load();
-          }
-        });
+    openPickedCopy(context, item, (copy) {
+      context
+          .push(
+            Destinations.itemOrPhoto(
+              copy.id,
+              serverId: copy.serverId,
+              type: copy.type,
+              channelId: copy.channelId,
+            ),
+            extra: copy,
+          )
+          .then((result) {
+            if (result == true && mounted) {
+              _vm.refresh();
+            }
+          });
+    });
   }
 
   double? _displayPlayedPercentage(AggregatedItem item) {
@@ -661,7 +693,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
       );
 
   String? _imageUrl(AggregatedItem item, {double? cellWidth}) {
-    final api = _vm.imageApi;
+    final api = _vm.imageApiFor(item);
     final width = cellWidth ?? _cardWidth();
     final posterMaxW = _requestWidthFor(width, ArtworkShape.poster);
     final landscapeMaxW = _requestWidthFor(width, ArtworkShape.landscape);
@@ -1191,22 +1223,8 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
                     padding: EdgeInsets.symmetric(
                       horizontal: _horizontalPadding * scale,
                     ),
-                    // The panel leaves less width than the HUD's ratings need
-                    // on one line, and its height is fixed, so it shrinks
-                    // rather than wrapping out of its box.
-                    child: SizedBox(
-                      height: _FocusedItemHud.heightFor(
-                        _prefs.get(UserPreferences.showRatingLabels),
-                      ),
-                      child: Align(
-                        alignment: Alignment.topLeft,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.topLeft,
-                          child: model.hud,
-                        ),
-                      ),
-                    ),
+                    // The HUD gets the panel's width so a long title can scroll.
+                    child: model.hud,
                   ),
                 Expanded(child: _buildGridArea(context)),
               ],
@@ -1389,7 +1407,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
   Widget _buildBody() {
     final showHorizChevrons =
         _horizontalGridIsScrollable &&
-        _vm.state == LibraryBrowseState.ready &&
+        _vm.state != LibraryBrowseState.error &&
         PlatformDetection.useDesktopUi &&
         !PlatformDetection.isTV;
     return Column(
@@ -1425,7 +1443,8 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
           ),
         Expanded(
           child: switch (_vm.state) {
-            LibraryBrowseState.loading => SkeletonLibraryGrid(
+            LibraryBrowseState.loading when _vm.items.isEmpty =>
+              SkeletonLibraryGrid(
                 cardWidth: _cardWidth(),
                 aspectRatio: _gridBaseAspectRatio(),
                 isSongs: _isSongsBrowse,
@@ -1448,7 +1467,8 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
                   ],
                 ),
               ),
-            LibraryBrowseState.ready =>
+            // A reload keeps the old cards up until the new ones arrive.
+            LibraryBrowseState.loading || LibraryBrowseState.ready =>
               _isSongsBrowse ? _buildSongsList() : _buildGrid(),
           },
         ),
@@ -1456,14 +1476,20 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     );
   }
 
+  /// A search still reading the rest of the library may find something yet,
+  /// so it shows a spinner until it has looked everywhere.
+  Widget _buildNothingFound() => Center(
+    child: _vm.searchFilling
+        ? CircularProgressIndicator(color: _jellyfinBlue)
+        : Text(
+            AppLocalizations.of(context).noItemsFound,
+            style: const TextStyle(color: Colors.white70),
+          ),
+  );
+
   Widget _buildSongsList() {
     if (_vm.items.isEmpty) {
-      return Center(
-        child: Text(
-          AppLocalizations.of(context).noItemsFound,
-          style: const TextStyle(color: Colors.white70),
-        ),
-      );
+      return _buildNothingFound();
     }
     final isMobile = _isCompact(context);
     final hPad = isMobile ? 16.0 : _horizontalPadding;
@@ -1502,12 +1528,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
 
   Widget _buildGrid() {
     if (_vm.items.isEmpty) {
-      return Center(
-        child: Text(
-          AppLocalizations.of(context).noItemsFound,
-          style: const TextStyle(color: Colors.white70),
-        ),
-      );
+      return _buildNothingFound();
     }
 
     if (_vm.scrollDirection == LibraryScrollDirection.horizontal) {
@@ -1576,8 +1597,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
             : Color(
                 _prefs.get(UserPreferences.focusColor).colorValue,
               );
-        final isNeon =
-            ThemeRegistry.active.id == ThemeRegistry.neonPulseId;
+        final edgeGlow = AppColorScheme.edgeGlow;
 
         // Grouping and the type checkboxes both move cards around, so focus
         // nodes key on a card's place in the full list to stay with it.
@@ -1666,7 +1686,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
                         cellWidth: cellWidth,
                         itemAspectRatio: itemAspectRatio,
                         focusColor: focusColor,
-                        isNeon: isNeon,
+                        edgeGlow: edgeGlow,
                         watchedBehavior: watchedBehavior,
                         isMobile: isMobile,
                         onTvUp: onTvUp,
@@ -1744,7 +1764,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
                     cellWidth: cellWidth,
                     itemAspectRatio: itemAspectRatio,
                     focusColor: focusColor,
-                    isNeon: isNeon,
+                    edgeGlow: edgeGlow,
                     watchedBehavior: watchedBehavior,
                     isMobile: isMobile,
                   );
@@ -1811,7 +1831,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     required double cellWidth,
     required double itemAspectRatio,
     required Color focusColor,
-    required bool isNeon,
+    required bool edgeGlow,
     required WatchedIndicatorBehavior watchedBehavior,
     required bool isMobile,
     VoidCallback? onCardFocused,
@@ -1830,7 +1850,12 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
         animeMarkerItemId: item.id,
         posterBadgeItemId: item.id,
         recordingItemId: item.id,
-        title: item.name,
+        imageOverlays: mergedServerCountOverlays(context, item),
+        title: formatInlineTitle(
+          item.name,
+          item.originalTitle,
+          _prefs.get(UserPreferences.libraryOriginalTitleMode),
+        ),
         subtitle: _cardSubtitle(item),
         showLabel: _showCardTitles,
         imageUrl: _imageUrl(item, cellWidth: cellWidth),
@@ -1840,11 +1865,12 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
         focusColor: focusColor,
         focusNode: getGridItemFocusNode(index),
         cardFocusExpansion: _prefs.get(UserPreferences.cardFocusExpansion),
-        suppressFocusGlow: isNeon,
+        suppressFocusGlow: edgeGlow,
         isPlayed: item.isPlayed,
         isFavorite: item.isFavorite,
-        unplayedCount: item.unplayedItemCount,
-        playedPercentage: _displayPlayedPercentage(item),
+        unplayedCount: _hideUnwatchedCount ? null : item.unplayedItemCount,
+        playedPercentage:
+            _hideWatchProgress ? null : _displayPlayedPercentage(item),
         watchedBehavior: watchedBehavior,
         itemType: item.type,
         onFocus: isMobile
@@ -1935,12 +1961,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     Map<String, List<AggregatedItem>> categories,
   ) {
     if (categories.isEmpty) {
-      return Center(
-        child: Text(
-          AppLocalizations.of(context).noItemsFound,
-          style: const TextStyle(color: Colors.white70),
-        ),
-      );
+      return _buildNothingFound();
     }
 
     final cardWidth = _cardWidth() * _kGroupedRowCardScale;
@@ -1958,7 +1979,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     final focusColor = _vm.isFilterBrowse
         ? ThemeRegistry.active.borders.focusBorder.color
         : Color(_prefs.get(UserPreferences.focusColor).colorValue);
-    final isNeon = ThemeRegistry.active.id == ThemeRegistry.neonPulseId;
+    final edgeGlow = AppColorScheme.edgeGlow;
 
     final keys = categories.keys.toList();
 
@@ -1993,7 +2014,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
             rowContainerHeight: rowContainerHeight,
             gridPadding: gridPadding,
             focusColor: focusColor,
-            isNeon: isNeon,
+            edgeGlow: edgeGlow,
             watchedBehavior: watchedBehavior,
             isMobile: isMobile,
             buildGridCard: _buildGridCard,
@@ -2019,7 +2040,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     final cardFocusExpansion = _prefs.get(UserPreferences.cardFocusExpansion);
     final watchedBehavior = _prefs.get(UserPreferences.watchedIndicatorBehavior);
     final focusColor = Color(_prefs.get(UserPreferences.focusColor).colorValue);
-    final isNeon = ThemeRegistry.active.id == ThemeRegistry.neonPulseId;
+    final edgeGlow = AppColorScheme.edgeGlow;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -2069,12 +2090,12 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
 
         return Listener(
           onPointerSignal: (signal) {
-            if (signal is PointerScrollEvent && _scrollController.hasClients) {
-              final pos = _scrollController.position;
-              final newOffset =
-                  (_scrollController.offset + signal.scrollDelta.dy)
-                      .clamp(pos.minScrollExtent, pos.maxScrollExtent);
-              _scrollController.jumpTo(newOffset);
+            // A sideways notch is left to the scroll view, and passing on its
+            // zero here would cut a glide short.
+            if (signal is PointerScrollEvent &&
+                signal.scrollDelta.dy != 0 &&
+                _scrollController.hasClients) {
+              _scrollController.position.pointerScroll(signal.scrollDelta.dy);
             }
           },
           child: CustomScrollView(
@@ -2106,7 +2127,12 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
                       return MediaCard(
                         posterBadgeItemId: item.id,
                         recordingItemId: item.id,
-                        title: item.name,
+                        imageOverlays: mergedServerCountOverlays(context, item),
+                        title: formatInlineTitle(
+                          item.name,
+                          item.originalTitle,
+                          _prefs.get(UserPreferences.libraryOriginalTitleMode),
+                        ),
                         subtitle: _cardSubtitle(item),
                         showLabel: _showCardTitles,
                         imageUrl: _imageUrl(item, cellWidth: actualCellWidth),
@@ -2115,11 +2141,15 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
                         focusColor: focusColor,
                         focusNode: getGridItemFocusNode(index),
                         cardFocusExpansion: cardFocusExpansion,
-                        suppressFocusGlow: isNeon,
+                        suppressFocusGlow: edgeGlow,
                         isPlayed: item.isPlayed,
                         isFavorite: item.isFavorite,
-                        unplayedCount: item.unplayedItemCount,
-                        playedPercentage: _displayPlayedPercentage(item),
+                        unplayedCount: _hideUnwatchedCount
+                            ? null
+                            : item.unplayedItemCount,
+                        playedPercentage: _hideWatchProgress
+                            ? null
+                            : _displayPlayedPercentage(item),
                         watchedBehavior: watchedBehavior,
                         itemType: item.type,
                         onFocus: () => _onItemFocused(item),
@@ -2560,10 +2590,14 @@ class _FocusedItemHud extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    item!.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  MarqueeText(
+                    text: formatInlineTitle(
+                      item!.name,
+                      item!.originalTitle,
+                      GetIt.instance<UserPreferences>().get(
+                        UserPreferences.libraryOriginalTitleMode,
+                      ),
+                    ),
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w600,
@@ -2571,17 +2605,27 @@ class _FocusedItemHud extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  _MetadataRow(item: item!),
+                  // The HUD's height is fixed, so these rows shrink to fit a
+                  // narrow panel instead of wrapping out of it.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: _MetadataRow(item: item!),
+                  ),
                   const SizedBox(height: 4),
-                  RatingsRow(
-                    ratings: ratings,
-                    communityRating: item!.communityRating,
-                    criticRating: item!.criticRating,
-                    personalRating: item!.personalRating,
-                    enableAdditionalRatings: enableAdditionalRatings,
-                    enabledRatings: enabledRatings,
-                    showLabels: showLabels,
-                    showBadges: showBadges,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: RatingsRow(
+                      ratings: ratings,
+                      communityRating: item!.communityRating,
+                      criticRating: item!.criticRating,
+                      personalRating: item!.personalRating,
+                      enableAdditionalRatings: enableAdditionalRatings,
+                      enabledRatings: enabledRatings,
+                      showLabels: showLabels,
+                      showBadges: showBadges,
+                    ),
                   ),
                   const SizedBox(height: 2),
                 ],
@@ -3879,7 +3923,7 @@ class _GroupedCategoryRow extends StatefulWidget {
   final double rowContainerHeight;
   final double gridPadding;
   final Color focusColor;
-  final bool isNeon;
+  final bool edgeGlow;
   final WatchedIndicatorBehavior watchedBehavior;
   final bool isMobile;
   final Widget Function({
@@ -3891,7 +3935,7 @@ class _GroupedCategoryRow extends StatefulWidget {
     required double cellWidth,
     required double itemAspectRatio,
     required Color focusColor,
-    required bool isNeon,
+    required bool edgeGlow,
     required WatchedIndicatorBehavior watchedBehavior,
     required bool isMobile,
     VoidCallback? onCardFocused,
@@ -3907,7 +3951,7 @@ class _GroupedCategoryRow extends StatefulWidget {
     required this.rowContainerHeight,
     required this.gridPadding,
     required this.focusColor,
-    required this.isNeon,
+    required this.edgeGlow,
     required this.watchedBehavior,
     required this.isMobile,
     required this.buildGridCard,
@@ -3993,7 +4037,7 @@ class _GroupedCategoryRowState extends State<_GroupedCategoryRow> {
                     cellWidth: widget.cardWidth,
                     itemAspectRatio: itemAspectRatio,
                     focusColor: widget.focusColor,
-                    isNeon: widget.isNeon,
+                    edgeGlow: widget.edgeGlow,
                     watchedBehavior: widget.watchedBehavior,
                     isMobile: widget.isMobile,
                     paginateOnEdge: false,

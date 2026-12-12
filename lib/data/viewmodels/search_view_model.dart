@@ -2,12 +2,15 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:get_it/get_it.dart';
 import 'package:server_core/server_core.dart';
 import 'package:server_plex/server_plex.dart'
     show plexItemToJellyfin, plexPersonToJellyfin;
 
 import '../../l10n/current_app_localizations.dart';
+import '../../preference/user_preferences.dart';
 import '../../util/accent_folding.dart';
+import '../../util/trace.dart';
 import '../models/aggregated_item.dart';
 import '../repositories/multi_server_repository.dart';
 import '../repositories/search_repository.dart';
@@ -15,6 +18,7 @@ import '../repositories/seerr_repository.dart';
 import '../services/plugin_sync_service.dart';
 import '../services/seerr/seerr_api_models.dart';
 import '../utils/blocked_ratings.dart';
+import '../utils/merged_copies.dart';
 
 class SearchResultGroup {
   final String title;
@@ -116,7 +120,10 @@ class SearchViewModel extends ChangeNotifier {
        _scopedParentId =
            (scopedParentId != null && scopedParentId.isNotEmpty)
                ? scopedParentId
-               : null;
+               : null {
+    _wasKidsMode = _kidsMode;
+    _prefs?.addListener(_onPreferencesChanged);
+  }
 
   void setSeerrRepository(SeerrRepository repo) {
     _seerrRepository = repo;
@@ -140,14 +147,45 @@ class SearchViewModel extends ChangeNotifier {
   List<SearchResultGroup> _results = const [];
   List<SearchResultGroup> get results => _results;
 
+  final UserPreferences? _prefs = GetIt.instance.isRegistered<UserPreferences>()
+      ? GetIt.instance<UserPreferences>()
+      : null;
+  bool _wasKidsMode = false;
+
+  // Kids Mode hides Seerr, even results that came back before it was turned on.
+  bool get _kidsMode => _prefs?.get(UserPreferences.kidsModeEnabled) ?? false;
+
+  // Searches skip Seerr while Kids Mode is on, so turning it off runs the
+  // current search again to bring Seerr back.
+  void _onPreferencesChanged() {
+    final kidsMode = _kidsMode;
+    if (kidsMode == _wasKidsMode) return;
+    _wasKidsMode = kidsMode;
+    if (!kidsMode && _query.isNotEmpty) {
+      unawaited(_executeSearch(_query));
+    } else {
+      notifyListeners();
+    }
+  }
+
   List<SeerrDiscoverItem> _seerrResults = const [];
-  List<SeerrDiscoverItem> get seerrResults => _seerrResults;
+  List<SeerrDiscoverItem> get seerrResults =>
+      _kidsMode ? const [] : _seerrResults;
 
   List<GameSearchResult> _gameResults = const [];
   List<GameSearchResult> get gameResults => _gameResults;
 
+  // Seerr and Games come from the Moonbase plugin. When it answers slowly the
+  // results show without them, and these say they're still on the way.
+  bool _seerrPending = false;
+  bool get seerrPending => _seerrPending && !_kidsMode;
+  bool _gamesPending = false;
+  bool get gamesPending => _gamesPending;
+
   SmartSearchResults _smartResults = SmartSearchResults.empty;
-  SmartSearchResults get smartResults => _smartResults;
+  SmartSearchResults get smartResults => _kidsMode
+      ? SmartSearchResults(items: _smartResults.items)
+      : _smartResults;
   // The query [_smartResults] answered, so searching it again (on submit after
   // the debounce already ran) keeps the rows up until the new answer lands.
   String _smartQuery = '';
@@ -170,6 +208,8 @@ class SearchViewModel extends ChangeNotifier {
   static const _peopleGrace = Duration(seconds: 1);
   static const _peopleTimeout = Duration(seconds: 10);
   static const _smartTimeout = Duration(seconds: 10);
+  // How long the results wait for Seerr and Games before showing without them.
+  static const _pluginGrace = Duration(seconds: 1);
 
   // Counts searches, so people that answer late only fill in their own search.
   int _searchRun = 0;
@@ -228,6 +268,8 @@ class SearchViewModel extends ChangeNotifier {
       _results = const [];
       _seerrResults = const [];
       _gameResults = const [];
+      _seerrPending = false;
+      _gamesPending = false;
       _smartResults = SmartSearchResults.empty;
       _smartQuery = '';
       _state = SearchState.idle;
@@ -235,6 +277,8 @@ class SearchViewModel extends ChangeNotifier {
       return;
     }
 
+    _seerrPending = false;
+    _gamesPending = false;
     _state = SearchState.loading;
     notifyListeners();
 
@@ -249,12 +293,17 @@ class SearchViewModel extends ChangeNotifier {
     if (trimmed.isEmpty) return;
     _query = trimmed;
     _debounceTimer?.cancel();
+    _seerrPending = false;
+    _gamesPending = false;
     _state = SearchState.loading;
     notifyListeners();
     _executeSearch(trimmed);
   }
 
-  Future<void> _executeSearch(String query) async {
+  Future<void> _executeSearch(String query) =>
+      traceAsync('mf.search.run', () => _runSearch(query));
+
+  Future<void> _runSearch(String query) async {
     if (query != _query) return;
     final run = ++_searchRun;
 
@@ -267,6 +316,14 @@ class SearchViewModel extends ChangeNotifier {
       final gamesFuture = _scopedParentId != null
           ? Future.value(const <GameSearchResult>[])
           : _fetchGameResults(query);
+      // A slow plugin holds these up, so they get a moment from the start of
+      // the search and fill in later when they take longer.
+      final seerrInTime = seerrFuture
+          .then<List<SeerrDiscoverItem>?>((found) => found)
+          .timeout(_pluginGrace, onTimeout: () => null);
+      final gamesInTime = gamesFuture
+          .then<List<GameSearchResult>?>((found) => found)
+          .timeout(_pluginGrace, onTimeout: () => null);
 
       final (groups, peopleFuture) = _scopedParentId != null
           ? (
@@ -284,15 +341,15 @@ class SearchViewModel extends ChangeNotifier {
               Future.value(const <AggregatedItem>[]),
             )
           : await _buildGroupedGlobalResults(query, activeGroups);
-      final seerr = await seerrFuture;
-      final games = await gamesFuture;
+      final (seerr, games) = await (seerrInTime, gamesInTime).wait;
 
       // With nothing else to show, the results wait for smart search and
-      // people instead of coming up empty.
+      // people instead of coming up empty. Seerr or Games still on the way
+      // count as something to show, so the screen can say so.
       final hasLibraryResults =
           groups.any((g) => g.items.isNotEmpty) ||
-          seerr.isNotEmpty ||
-          games.isNotEmpty;
+          (seerr?.isNotEmpty ?? true) ||
+          (games?.isNotEmpty ?? true);
       final smart = hasLibraryResults ? null : await smartFuture;
       final hasOtherResults = hasLibraryResults || !(smart?.isEmpty ?? true);
       final people = hasOtherResults
@@ -301,11 +358,13 @@ class SearchViewModel extends ChangeNotifier {
                 .timeout(_peopleGrace, onTimeout: () => null)
           : await peopleFuture;
 
-      if (query != _query) return;
+      if (run != _searchRun || query != _query) return;
 
       _results = _withPeople(groups, people ?? const []);
-      _seerrResults = seerr;
-      _gameResults = games;
+      _seerrResults = seerr ?? const [];
+      _seerrPending = seerr == null;
+      _gameResults = games ?? const [];
+      _gamesPending = games == null;
       if (smart != null || _smartQuery != query) {
         _smartResults = smart ?? SmartSearchResults.empty;
         _smartQuery = query;
@@ -320,6 +379,26 @@ class SearchViewModel extends ChangeNotifier {
           }),
         );
       }
+      if (seerr == null) {
+        unawaited(
+          seerrFuture.then((found) {
+            if (run != _searchRun || query != _query) return;
+            _seerrResults = found;
+            _seerrPending = false;
+            notifyListeners();
+          }),
+        );
+      }
+      if (games == null) {
+        unawaited(
+          gamesFuture.then((found) {
+            if (run != _searchRun || query != _query) return;
+            _gameResults = found;
+            _gamesPending = false;
+            notifyListeners();
+          }),
+        );
+      }
       if (people == null) {
         unawaited(
           peopleFuture.then((found) {
@@ -330,7 +409,7 @@ class SearchViewModel extends ChangeNotifier {
         );
       }
     } catch (e) {
-      if (query != _query) return;
+      if (run != _searchRun || query != _query) return;
       _error = e;
       _state = SearchState.error;
     }
@@ -372,6 +451,10 @@ class SearchViewModel extends ChangeNotifier {
       label: 'search',
     );
     final channels = await channelsFuture;
+    final foldsCopies =
+        _serverNames.isNotEmpty &&
+        GetIt.instance.isRegistered<UserPreferences>() &&
+        GetIt.instance<UserPreferences>().effectiveMergeLibrariesByType;
 
     final grouped = <SearchResultGroup>[];
     for (final group in activeGroups) {
@@ -386,8 +469,10 @@ class SearchViewModel extends ChangeNotifier {
       final matched = _interleave([
         for (final items in perServerItems)
           items.where((item) => group.itemTypes.contains(item.type)).toList(),
-      ]).take(_resultLimit).toList();
-      grouped.add(group.copyWith(items: matched));
+      ]);
+      // With merged libraries a title several servers hold is one result.
+      final shown = foldsCopies ? foldCopies(matched) : matched;
+      grouped.add(group.copyWith(items: shown.take(_resultLimit).toList()));
     }
 
     return (grouped, peopleFuture);
@@ -456,11 +541,13 @@ class SearchViewModel extends ChangeNotifier {
   Future<List<SeerrDiscoverItem>> _fetchSeerrResults(String query) async {
     if (_scopedParentId != null) return const [];
     if (query.trim().toLowerCase().startsWith('studio:')) return const [];
+    if (_kidsMode) return const [];
     final repo = _seerrRepository;
     if (repo == null) return const [];
     try {
       await repo.ensureInitialized();
       if (!repo.isAvailable) return const [];
+      if (query.trim().length < repo.minSearchQueryLength) return const [];
       final page = await repo.search(query, limit: _resultLimit);
       return page.results.where((item) => !item.isBlacklisted).toList();
     } catch (_) {
@@ -487,7 +574,7 @@ class SearchViewModel extends ChangeNotifier {
         data,
         serverId: _client.baseUrl,
         plex: _client.serverType == ServerType.plex,
-        includeSeerr: _seerrRepository?.isAvailable ?? false,
+        includeSeerr: !_kidsMode && (_seerrRepository?.isAvailable ?? false),
       );
     } catch (_) {
       return SmartSearchResults.empty;
@@ -533,8 +620,9 @@ class SearchViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _prefs?.removeListener(_onPreferencesChanged);
     _debounceTimer?.cancel();
-    // Keeps people that answer after the screen closed from landing on it.
+    // Keeps searches that answer after the screen closed from landing on it.
     _searchRun++;
     super.dispose();
   }

@@ -55,6 +55,19 @@ class HtmlVideoBackend extends PlayerBackend
         _positionSecondaryCues();
       }).toJS,
     );
+    // Also fires when the browser's own control opens or closes the window.
+    _videoElement.addEventListener(
+      'enterpictureinpicture',
+      ((web.Event _) {
+        if (!_disposed) inPictureInPicture.value = true;
+      }).toJS,
+    );
+    _videoElement.addEventListener(
+      'leavepictureinpicture',
+      ((web.Event _) {
+        if (!_disposed) inPictureInPicture.value = false;
+      }).toJS,
+    );
     _registerViewFactory();
   }
 
@@ -67,6 +80,15 @@ class HtmlVideoBackend extends PlayerBackend
   late final web.HTMLVideoElement _videoElement;
   final List<({String url, web.HTMLTrackElement element})> _externalTracks = [];
   JSAny? _hlsController;
+
+  web.AudioContext? _audioContext;
+  web.MediaElementAudioSourceNode? _audioSource;
+  web.AudioNode? _nightModeInput;
+
+  // DynamicsCompressorNode adds 4.145x of its own makeup gain on this curve,
+  // so this brings the total to +10 dB. Its 6 ms lookahead keeps peaks well
+  // under full scale, so it needs no limiter.
+  static const _nightModeMakeup = 0.7628;
 
   WebSubtitleOverlay? _subtitleOverlay;
   bool _primaryUsesOverlay = false;
@@ -547,11 +569,54 @@ class HtmlVideoBackend extends PlayerBackend
     _videoElement.volume = (_volume / 100).clamp(0.0, 1.0);
   }
 
+  /// The element stays off Web Audio until Night Mode is first turned on.
+  /// Once connected it can't be detached, so turning it off routes it
+  /// straight to the output instead.
+  Future<void> _applyNightMode() async {
+    final on = _prefs.get(UserPreferences.audioNightMode);
+    if (_audioSource == null && !on) return;
+    final context = _audioContext ??= web.AudioContext();
+    if (_audioSource == null) {
+      // A new context reports suspended until it starts rendering, and an
+      // element routed into one that never starts plays silence. Before the
+      // first click on the page the title stays uncompressed instead.
+      if (context.state != 'running') {
+        try {
+          await context.resume().toDart.timeout(
+            const Duration(milliseconds: 500),
+          );
+        } catch (_) {}
+        if (context.state != 'running') return;
+      }
+      _audioSource = context.createMediaElementSource(_videoElement);
+    }
+    final source = _audioSource!;
+    source.disconnect();
+    source.connect(
+      on ? (_nightModeInput ??= _buildNightMode(context)) : context.destination,
+    );
+  }
+
+  static web.AudioNode _buildNightMode(web.AudioContext context) {
+    final compressor = context.createDynamicsCompressor()
+      ..threshold.value = -30
+      ..knee.value = 6
+      ..ratio.value = 4
+      ..attack.value = 0.005
+      ..release.value = 0.25;
+    final makeup = context.createGain()..gain.value = _nightModeMakeup;
+    compressor.connect(makeup);
+    makeup.connect(context.destination);
+    return compressor;
+  }
+
   void _clearExternalTracks() {
     _clearSecondarySubtitle();
     _primaryReferenceCues = const [];
     _primaryUsesOverlay = false;
     for (final track in _externalTracks) {
+      // Chromium keeps drawing the last cue of a track that's removed while it's showing.
+      track.element.track.mode = 'disabled';
       track.element.remove();
     }
     _externalTracks.clear();
@@ -583,6 +648,8 @@ class HtmlVideoBackend extends PlayerBackend
     _completedStream.add(false);
 
     await _applySource(url, container: container, startPosition: startPosition);
+    if (!_isCurrentSource(source)) return;
+    await _applyNightMode();
     if (!_isCurrentSource(source)) return;
     // Style the first cue even if it arrives before the initial viewport poll.
     _applySubtitleAppearance();
@@ -1713,6 +1780,58 @@ class HtmlVideoBackend extends PlayerBackend
     return HtmlElementView(viewType: _viewType);
   }
 
+  /// Whether the browser can float this video in a window of its own. Firefox
+  /// has no API for it, so the property is missing there.
+  bool get supportsPictureInPicture =>
+      web.document.has('pictureInPictureEnabled') &&
+      web.document.pictureInPictureEnabled &&
+      !_videoElement.disablePictureInPicture;
+
+  /// True while the video plays in the browser's floating window.
+  final ValueNotifier<bool> inPictureInPicture = ValueNotifier<bool>(false);
+
+  // An exit asked for while a request is still open, such as leaving the
+  // player before the window appears. The window is closed once it opens.
+  bool _pictureInPicturePending = false;
+  bool _pictureInPictureExitWanted = false;
+
+  /// Needs a recent click, so call it straight from the button's handler.
+  Future<void> enterPictureInPicture() async {
+    // A second press while the first request is open changes nothing.
+    if (_disposed || _pictureInPicturePending || !supportsPictureInPicture) {
+      return;
+    }
+    _pictureInPicturePending = true;
+    _pictureInPictureExitWanted = false;
+    try {
+      await _videoElement.requestPictureInPicture().toDart;
+    } catch (_) {
+      // Refused, for example before the video has any metadata. The button
+      // stays as it was, since no enter event follows.
+      return;
+    } finally {
+      _pictureInPicturePending = false;
+    }
+    if (_disposed || _pictureInPictureExitWanted) {
+      _pictureInPictureExitWanted = false;
+      try {
+        await web.document.exitPictureInPicture().toDart;
+      } catch (_) {}
+    }
+  }
+
+  Future<void> exitPictureInPicture() async {
+    if (_disposed) return;
+    if (_pictureInPicturePending) {
+      _pictureInPictureExitWanted = true;
+      return;
+    }
+    if (!inPictureInPicture.value) return;
+    try {
+      await web.document.exitPictureInPicture().toDart;
+    } catch (_) {}
+  }
+
   String _cssObjectFit(BoxFit fit) {
     switch (fit) {
       case BoxFit.fill:
@@ -1746,6 +1865,7 @@ class HtmlVideoBackend extends PlayerBackend
     _videoElement.pause();
     _videoElement.removeAttribute('src');
     _videoElement.load();
+    _audioContext?.close();
 
     _positionStream.close();
     _durationStream.close();
@@ -1755,5 +1875,6 @@ class HtmlVideoBackend extends PlayerBackend
     _completedStream.close();
     _errorStream.close();
     _tracksChangedStream.close();
+    inPictureInPicture.dispose();
   }
 }

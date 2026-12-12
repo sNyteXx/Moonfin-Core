@@ -117,6 +117,24 @@
   "@timesUpMessage": {
     "description": "Explanation on the Time's up screen"
   },
+  "timesUpMessageNamed": "{name}'s account isn't available right now.",
+  "@timesUpMessageNamed": {
+    "description": "Explanation on the Time's up screen, naming the user whose access schedule doesn't allow the current time",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "timesUpBackIn": "{minutes, plural, =1{Back in 1 minute} other{Back in {minutes} minutes}}",
+  "@timesUpBackIn": {
+    "description": "Countdown on the Time's up screen when the user's access schedule opens again in less than an hour",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "timesUpResumesToday": "You can use it again today at {time}.",
   "@timesUpResumesToday": {
     "description": "When access returns, on the Time's up screen, for a time later today",
@@ -237,6 +255,32 @@
   "accountActive": "Active",
   "@accountActive": {
     "description": "Marks the account that is signed in now in the Switch User screen"
+  },
+  "profilePictureChange": "Change picture",
+  "@profilePictureChange": {
+    "description": "Menu item on the signed-in profile in the Switch User screen that opens a picker for a new profile picture"
+  },
+  "profilePictureRemove": "Remove picture",
+  "@profilePictureRemove": {
+    "description": "Menu item on the signed-in profile in the Switch User screen that removes its profile picture"
+  },
+  "profilePictureEditHint": "Change profile picture",
+  "@profilePictureEditHint": {
+    "description": "Tooltip and screen reader label of the camera button on the signed-in profile's avatar in the Switch User screen"
+  },
+  "profilePictureUnsupported": "This image can't be used as a profile picture on {server}",
+  "@profilePictureUnsupported": {
+    "description": "Error under the signed-in profile in the Switch User screen when the picked file can't be used. {server} is the server's product name",
+    "placeholders": {
+      "server": {
+        "type": "String",
+        "example": "Jellyfin"
+      }
+    }
+  },
+  "profilePictureFailed": "Couldn't update the profile picture",
+  "@profilePictureFailed": {
+    "description": "Error under the signed-in profile in the Switch User screen when changing or removing its picture failed"
   },
   "addUser": "Add User",
   "@addUser": {
@@ -563,6 +607,10 @@
   "@detailScreenStyleFrost": {
     "description": "Detail screen style option: the title in a glass window over a blurred copy of its art, with tabs under the buttons"
   },
+  "detailScreenStyleMarquee": "Marquee",
+  "@detailScreenStyleMarquee": {
+    "description": "Detail screen style option: tabs ringed with bulbs over the title, a ticket-shaped Play button, and each part of the page behind its own tab"
+  },
   "quickLookOpenFullPage": "Open full page",
   "@quickLookOpenFullPage": {
     "description": "Button at the foot of the Quick Look drawer that opens the title's full details page"
@@ -599,11 +647,19 @@
   "@showTechnicalDetailsSubtitle": {
     "description": "Explanation under the show technical details setting"
   },
+  "detailShowFullDate": "Show Full Date",
+  "@detailShowFullDate": {
+    "description": "Label for the detail screen setting to show full release or air dates instead of only the year"
+  },
+  "detailShowFullDateSubtitle": "Show the full release or air date instead of only the year on details pages",
+  "@detailShowFullDateSubtitle": {
+    "description": "Explanation under the show full date setting"
+  },
   "recommendationSystem": "Recommendation System",
   "@recommendationSystem": {
     "description": "Label for the Recommendation System setting"
   },
-  "recommendationSystemSubtitle": "Use the Moonfin Recommends local-library algorithm, Jellyfin Recommends server engine, or the online TMDb's Similarity Metrics. Note: Online recommendations require Seerr integration.",
+  "recommendationSystemSubtitle": "Use the Moonfin Recommends local-library algorithm, Server Recommends from your media server, or the online TMDb's Similarity Metrics. Note: Online recommendations require Seerr integration.",
   "@recommendationSystemSubtitle": {
     "description": "Explanation under the recommendation system setting"
   },
@@ -611,13 +667,17 @@
   "@recommendationSystemMoonfin": {
     "description": "Recommendation system option: Moonfin Recommends"
   },
-  "recommendationSystemJellyfin": "Jellyfin Recommends",
+  "recommendationSystemJellyfin": "Server Recommends",
   "@recommendationSystemJellyfin": {
-    "description": "Recommendation system option: Jellyfin Recommends"
+    "description": "Recommendation system option: Server Recommends"
   },
   "recommendationSystemTmdb": "TMDb Similarity",
   "@recommendationSystemTmdb": {
     "description": "Recommendation system option: TMDb Similarity"
+  },
+  "recommendationSystemHybrid": "Hybrid",
+  "@recommendationSystemHybrid": {
+    "description": "Recommendation system option that puts the server's picks first and fills the rest from Moonfin Recommends"
   },
   "recommendationsApplyParentalRatingCap": "Apply Rating Limit to Recommendations",
   "@recommendationsApplyParentalRatingCap": {
@@ -634,6 +694,62 @@
   "interfaceStyleSubtitle": "Automatic matches your device. Choose Apple or Material to force a look.",
   "@interfaceStyleSubtitle": {
     "description": "Explanation under the interface style setting"
+  },
+  "appIcon": "App Icon",
+  "@appIcon": {
+    "description": "Setting on iPhone, iPad, Apple TV and Android that picks which icon Moonfin shows on the home screen"
+  },
+  "appIconClassic": "Classic",
+  "@appIconClassic": {
+    "description": "Name of the default app icon, the logo on black"
+  },
+  "appIconDeepSea": "Deep Sea",
+  "@appIconDeepSea": {
+    "description": "Name of an app icon with the logo on dark navy blue, like the deep ocean"
+  },
+  "appIconPearl": "Pearl",
+  "@appIconPearl": {
+    "description": "Name of an app icon with the logo on white, named after the gem"
+  },
+  "appIconAurora": "Aurora",
+  "@appIconAurora": {
+    "description": "Name of an app icon with a white logo on a purple to blue gradient, named after the northern lights"
+  },
+  "appIconDusk": "Dusk",
+  "@appIconDusk": {
+    "description": "Name of an app icon with a white logo on deep purple, like the sky after sunset"
+  },
+  "appIconEmber": "Ember",
+  "@appIconEmber": {
+    "description": "Name of an app icon with a gold to pink logo on warm black, like glowing coals"
+  },
+  "appIconLagoon": "Lagoon",
+  "@appIconLagoon": {
+    "description": "Name of an app icon with a white logo on teal and cyan, like shallow tropical water"
+  },
+  "appIconGilded": "Gilded",
+  "@appIconGilded": {
+    "description": "Name of an app icon with a gold logo on dark ink, meaning covered in gold"
+  },
+  "appIconNeon": "Neon",
+  "@appIconNeon": {
+    "description": "Name of an app icon drawing the logo as glowing pink and cyan neon tubes on black"
+  },
+  "appIconGraphite": "Graphite",
+  "@appIconGraphite": {
+    "description": "Name of an app icon with a silver logo on dark gray, named after the gray mineral"
+  },
+  "appIconBlossom": "Blossom",
+  "@appIconBlossom": {
+    "description": "Name of an app icon with a white logo on peach and pink, like flower petals"
+  },
+  "appIconStarlight": "Starlight",
+  "@appIconStarlight": {
+    "description": "Name of an app icon with a white logo under a navy night sky with stars"
+  },
+  "appIconAndroidCloses": "Moonfin will close to change its icon. Open it again from the new icon.",
+  "@appIconAndroidCloses": {
+    "description": "Shown on Android before the app icon changes, because Android closes the app to switch its launcher icon"
   },
   "interfaceStyleAutomatic": "Automatic",
   "@interfaceStyleAutomatic": {
@@ -1158,6 +1274,10 @@
   "ended": "Ended",
   "@ended": {
     "description": "Series status badge for ended series"
+  },
+  "seriesStatusUnreleased": "Unreleased",
+  "@seriesStatusUnreleased": {
+    "description": "Series status badge for a series that hasn't started airing"
   },
   "sortAndFilter": "Sort & Filter",
   "@sortAndFilter": {
@@ -2065,6 +2185,18 @@
   "@goToSeries": {
     "description": "Action button label to navigate to the parent series"
   },
+  "goToAlbum": "Go to Album",
+  "@goToAlbum": {
+    "description": "Now Playing menu entry that opens the album of the playing track"
+  },
+  "goToArtist": "Go to Artist",
+  "@goToArtist": {
+    "description": "Now Playing menu entry that opens the artist of the playing track"
+  },
+  "goToAlbumOrArtist": "Go to Album or Artist",
+  "@goToAlbumOrArtist": {
+    "description": "Tooltip of the Now Playing button that lists the playing track's album and artists to open"
+  },
   "editMetadata": "Edit Metadata",
   "@editMetadata": {
     "description": "Action button label to edit item metadata"
@@ -2277,6 +2409,22 @@
   "downloadQuality": "Download Quality",
   "@downloadQuality": {
     "description": "Title for download quality picker for a single item"
+  },
+  "downloadQualityHigh": "High",
+  "@downloadQualityHigh": {
+    "description": "Download quality preset with the largest converted file, shown before its bitrate, like High • 4 Mbps"
+  },
+  "downloadQualityMedium": "Medium",
+  "@downloadQualityMedium": {
+    "description": "Download quality preset between High and Low, shown before its bitrate, like Medium • 2 Mbps"
+  },
+  "downloadQualityLow": "Low",
+  "@downloadQualityLow": {
+    "description": "Download quality preset with a small converted file, shown before its bitrate, like Low • 1 Mbps"
+  },
+  "downloadQualityMobile": "Mobile",
+  "@downloadQualityMobile": {
+    "description": "Download quality preset with the smallest converted file, for phones, shown before its bitrate, like Mobile • 500 kbps"
   },
   "originalFileNoReencoding": "Original file, no re-encoding",
   "@originalFileNoReencoding": {
@@ -2587,6 +2735,18 @@
   "@carServerUnreachable": {
     "description": "Shown in the car when the media server can't be reached"
   },
+  "carListenNow": "Listen Now",
+  "@carListenNow": {
+    "description": "Car tab with quick starts, recently played and in-progress items"
+  },
+  "carRecentlyPlayed": "Recently Played",
+  "@carRecentlyPlayed": {
+    "description": "Car shelf and tile listing the music played most recently"
+  },
+  "carInstantMix": "Instant Mix",
+  "@carInstantMix": {
+    "description": "Car tile that plays a mix of similar songs, seeded from the last song played"
+  },
   "downloadsCount": "{count} downloads",
   "@downloadsCount": {
     "description": "Subtitle showing number of downloads for a remote subtitle",
@@ -2780,6 +2940,18 @@
       }
     }
   },
+  "playerQueue": "Playback queue",
+  "@playerQueue": {
+    "description": "Video player control and dialog title for the queue of a playlist that's playing"
+  },
+  "playerPreviousQueueItem": "Previous queue item",
+  "@playerPreviousQueueItem": {
+    "description": "Go to the previous queued item, not a chapter"
+  },
+  "playerNextQueueItem": "Next queue item",
+  "@playerNextQueueItem": {
+    "description": "Go to the next queued item, not a chapter"
+  },
   "queueIsEmpty": "Queue is empty",
   "@queueIsEmpty": {
     "description": "Empty state text for playback queue"
@@ -2851,6 +3023,15 @@
       }
     }
   },
+  "bitrateValueKbps": "{kbps} kbps",
+  "@bitrateValueKbps": {
+    "description": "Bitrate label in kilobits per second, like 500 kbps",
+    "placeholders": {
+      "kbps": {
+        "type": "int"
+      }
+    }
+  },
   "audioDelay": "Audio Delay",
   "@audioDelay": {
     "description": "Title for audio delay adjuster"
@@ -2896,6 +3077,30 @@
   "hideMpvStats": "Hide mpv Statistics (Shift+I)",
   "@hideMpvStats": {
     "description": "Button in the stream info sheet that hides mpv's own statistics overlay; Shift+I is the keyboard shortcut"
+  },
+  "showPlaybackStats": "Show Playback Stats",
+  "@showPlaybackStats": {
+    "description": "Button in the playback information sheet that shows live network and buffer stats with small graphs over the video"
+  },
+  "hidePlaybackStats": "Hide Playback Stats",
+  "@hidePlaybackStats": {
+    "description": "Button in the playback information sheet that hides the live network and buffer stats over the video"
+  },
+  "playbackStatsNetworkActivity": "Network Activity",
+  "@playbackStatsNetworkActivity": {
+    "description": "Row in the playback stats over the video: how much data arrived in the last second, like 12.4 Mbps"
+  },
+  "playbackStatsBufferHealth": "Buffer Health",
+  "@playbackStatsBufferHealth": {
+    "description": "Row in the playback stats over the video: seconds of video loaded ahead of the play position, like 95.3 / 120 s"
+  },
+  "playbackStatsBufferMemory": "Buffer Memory",
+  "@playbackStatsBufferMemory": {
+    "description": "Row in the playback stats over the video: memory the loaded video uses out of the most it may use, like 210 / 384 MB"
+  },
+  "playbackStatsRebuffers": "Rebuffers",
+  "@playbackStatsRebuffers": {
+    "description": "Row in the playback stats over the video: how many times playback stopped to load more, not counting seeks"
   },
   "keyboardShortcutsTitle": "Keyboard shortcuts",
   "@keyboardShortcutsTitle": {
@@ -3687,6 +3892,14 @@
   "@watchChannelLive": {
     "description": "Button label to tune a channel live when the selected program is not the one that will play (ended or upcoming)"
   },
+  "liveTvWatchFromStart": "Watch from the start",
+  "@liveTvWatchFromStart": {
+    "description": "Button label, shown when tuning to a channel whose current program is being recorded, that plays the recording from its beginning instead of the live channel"
+  },
+  "liveTvRecordingFromStartPrompt": "This program is being recorded, so you can watch it from the beginning.",
+  "@liveTvRecordingFromStartPrompt": {
+    "description": "Message in the prompt shown when tuning to a channel whose current program is being recorded, offering to play the recording from its beginning"
+  },
   "close": "Close",
   "@close": {
     "description": "Button label to close a dialog"
@@ -3830,6 +4043,15 @@
     "description": "Shown when search encounters an error",
     "placeholders": {
       "error": {
+        "type": "String"
+      }
+    }
+  },
+  "searchStillSearching": "Still searching {sources}",
+  "@searchStillSearching": {
+    "description": "Search screen, next to a small spinner while the rest of the results already show. {sources} is the names of the result sections that haven't answered yet, such as \"Seerr · Games\"",
+    "placeholders": {
+      "sources": {
         "type": "String"
       }
     }
@@ -4322,6 +4544,10 @@
   "@focusBorderColor": {
     "description": "Setting for focus border color"
   },
+  "focusColorThemeDefault": "Theme Default",
+  "@focusColorThemeDefault": {
+    "description": "Focus border color option that uses the active theme's own focus color"
+  },
   "watchedIndicators": "Watched Indicators",
   "@watchedIndicators": {
     "description": "Setting for watched indicator display"
@@ -4808,6 +5034,18 @@
   "@playerRecroppingBlackBars": {
     "description": "Toast when the player re-runs letterbox crop detection"
   },
+  "playerBlackBarsCropped": "Black bars cropped",
+  "@playerBlackBarsCropped": {
+    "description": "Toast after a manual recrop found letterbox bars and cropped them"
+  },
+  "playerNoBlackBarsFound": "No black bars found",
+  "@playerNoBlackBarsFound": {
+    "description": "Toast after a manual recrop found that the picture fills the frame"
+  },
+  "playerBlackBarsNotDetected": "Couldn't detect black bars. Try again in a brighter scene",
+  "@playerBlackBarsNotDetected": {
+    "description": "Toast after a manual recrop saw only dark or unclear frames"
+  },
   "stretch": "Stretch",
   "@stretch": {
     "description": "Zoom mode: stretch"
@@ -4916,6 +5154,14 @@
   "@playerSwipeGesturesDescription": {
     "description": "Description for player swipe gestures"
   },
+  "playerSwipeSeek": "Swipe to Seek",
+  "@playerSwipeSeek": {
+    "description": "Setting that lets a sideways swipe on the video move playback back or ahead"
+  },
+  "playerSwipeSeekDescription": "Slide left or right on the player to go back or ahead while the controls are hidden",
+  "@playerSwipeSeekDescription": {
+    "description": "Description for the swipe to seek setting"
+  },
   "invertGestureIndicators": "Invert Gesture Indicators",
   "@invertGestureIndicators": {
     "description": "Setting title for inverting placement of brightness and volume gesture indicators"
@@ -4963,6 +5209,10 @@
   "actionButtonsOnScreenDescription": "Customize how many action buttons appear before folding into the More Actions menu.",
   "@actionButtonsOnScreenDescription": {
     "description": "Subtitle explaining how action buttons overflow into More Actions"
+  },
+  "actionButtonsOnScreenCappedDescription": "Stage shows at most 5 buttons, Quick Look 6, and Frost 5 or 6 depending on the screen. The rest are under More.",
+  "@actionButtonsOnScreenCappedDescription": {
+    "description": "Subtitle of Action Buttons on Screen while Stage, Quick Look or Frost is the details style, since those styles cap the row"
   },
   "actionButtonsOnScreenAuto": "Auto (Theme Default)",
   "@actionButtonsOnScreenAuto": {
@@ -5196,6 +5446,10 @@
   "@detailSectionPersonLinksSubtitle": {
     "description": "Subtitle under the person links section switch"
   },
+  "detailSectionMinimalistFallbackSubtitle": "Shown on pages Minimalist hands to Spotlight",
+  "@detailSectionMinimalistFallbackSubtitle": {
+    "description": "Subtitle under a Details section switch that the Minimalist style only shows on the pages it leaves to the Spotlight style"
+  },
   "detailSectionGuestAppearances": "Guest appearances",
   "@detailSectionGuestAppearances": {
     "description": "Details screen section: a person's guest appearances"
@@ -5361,9 +5615,9 @@
   "@preferDefaultAudioTrack": {
     "description": "Setting for preferring default audio track"
   },
-  "preferDefaultAudioTrackDescription": "Prefer original audio track over localized dub.",
-  "@preferDefaultAudioTrackDescription": {
-    "description": "Description for preferring default audio track setting"
+  "preferFileDefaultAudioTrackDescription": "Pick the track the file marks as default before matching languages.",
+  "@preferFileDefaultAudioTrackDescription": {
+    "description": "Description for the Prefer Default Audio Track setting, which picks the track the file flags as default before any language matching"
   },
   "preferAudioDescription": "Prefer Audio Description Tracks",
   "@preferAudioDescription": {
@@ -5582,9 +5836,23 @@
     "description": "Title of the audio passthrough mode selector"
   },
   "settingsAudioPassthroughModeDescription": "How compressed surround sound reaches your TV or receiver.",
+  "settingsAudioDelayDecoded": "Audio Delay (Decoded)",
+  "@settingsAudioDelayDecoded": {
+    "description": "Title of the saved audio delay applied to audio the device decodes (Media3 and mpv engines)"
+  },
+  "settingsAudioDelayDecodedDescription": "Applied to every video when this device decodes the audio. Negative plays the sound earlier.",
+  "settingsAudioDelayPassthrough": "Audio Delay (Passthrough)",
+  "@settingsAudioDelayPassthrough": {
+    "description": "Title of the saved audio delay applied to passthrough audio (Media3 and mpv engines)"
+  },
+  "settingsAudioDelayPassthroughDescription": "Applied to every video when the audio is passed through to your TV or receiver. Negative plays the sound earlier.",
   "settingsAudioPassthroughModeDisabled": "Disabled (always decode on this device)",
   "settingsAudioPassthroughModeAuto": "Auto (match detected device support)",
   "settingsAudioPassthroughModeManual": "Manual (choose formats below)",
+  "settingsAudioPassthroughSystemNote": "Your Apple device decides on its own which audio reaches your receiver untouched. DTS and TrueHD are always decoded on the device first.",
+  "@settingsAudioPassthroughSystemNote": {
+    "description": "Read-only note in Audio settings on iPhone, iPad, Apple TV and Mac, where the system handles passthrough and the app has no passthrough controls"
+  },
   "settingsAudioPassthroughOutput": "Passthrough Output",
   "@settingsAudioPassthroughOutput": {
     "description": "Title of the RAW-vs-IEC passthrough packer selector (Android TV, Media3 engine)"
@@ -5593,6 +5861,34 @@
   "settingsAudioPassthroughOutputPlatform": "Automatic, system packer (AudioTrack RAW)",
   "settingsAudioPassthroughOutputIec": "App packer (AudioTrack IEC)",
   "settingsAudioPassthroughOutputIecLabel": "App (IEC)",
+  "settingsAudioPassthroughOutputIecTrueHd": "App packer for TrueHD only",
+  "@settingsAudioPassthroughOutputIecTrueHd": {
+    "description": "Passthrough Output option where the app packs only TrueHD and the system handles every other format (Android TV, Media3 engine)"
+  },
+  "settingsAudioPassthroughOutputIecTrueHdLabel": "App (TrueHD only)",
+  "@settingsAudioPassthroughOutputIecTrueHdLabel": {
+    "description": "Short value shown on the Passthrough Output setting row when the TrueHD-only app packer is selected"
+  },
+  "settingsAudioPassthroughOutputPlatformHint": "Works with most TVs and receivers. Start here.",
+  "@settingsAudioPassthroughOutputPlatformHint": {
+    "description": "Hint under the Automatic option in the Passthrough Output picker, saying when to use it"
+  },
+  "settingsAudioPassthroughOutputIecHint": "Try this if passthrough is silent or glitchy with Automatic.",
+  "@settingsAudioPassthroughOutputIecHint": {
+    "description": "Hint under the App packer option in the Passthrough Output picker, saying when to use it"
+  },
+  "settingsAudioPassthroughOutputIecTrueHdHint": "Try this if TrueHD plays without Atmos on Automatic, but other formats won't start with the app packer.",
+  "@settingsAudioPassthroughOutputIecTrueHdHint": {
+    "description": "Hint under the TrueHD-only app packer option in the Passthrough Output picker, saying when to use it"
+  },
+  "settingsAudioPassthroughFallback": "Decode Silent Passthrough",
+  "@settingsAudioPassthroughFallback": {
+    "description": "Title of the Linux switch that decodes a passthrough track on the device when the output plays it silently"
+  },
+  "settingsAudioPassthroughFallbackDescription": "If the output can't play a passthrough track and stays silent, decode it on this device instead.",
+  "@settingsAudioPassthroughFallbackDescription": {
+    "description": "Subtitle of the Linux switch that decodes a passthrough track on the device when the output plays it silently"
+  },
   "settingsDownmixToStereoDescription": "Mix all decoded audio down to two channels.",
   "settingsAudioEac3IncludesAtmos": "Bitstream E-AC-3, including Dolby Atmos (JOC).",
   "settingsAudioDtsHdIncludesDtsX": "Bitstream DTS-HD, including DTS:X.",
@@ -6254,9 +6550,9 @@
   "@leftSidebar": {
     "description": "Navigation style: left sidebar"
   },
-  "showShuffleButton": "Show Shuffle Button",
+  "showShuffleButton": "Show Surprise Me Button",
   "@showShuffleButton": {
-    "description": "Setting for showing shuffle button"
+    "description": "Setting for showing the Surprise me button in the navigation"
   },
   "showGenresButton": "Show Genres Button",
   "@showGenresButton": {
@@ -6301,6 +6597,14 @@
   "navbarColor": "Navbar Color",
   "@navbarColor": {
     "description": "Setting for navbar color"
+  },
+  "mediaBarOverlayColor": "Overlay Color",
+  "@mediaBarOverlayColor": {
+    "description": "Media bar setting for the color the bar tints its info card and wash with"
+  },
+  "mediaBarOverlayOpacity": "Overlay Opacity",
+  "@mediaBarOverlayOpacity": {
+    "description": "Media bar setting for how strong the overlay color is"
   },
   "gray": "Gray",
   "@gray": {
@@ -6377,6 +6681,32 @@
   "showLibrariesFromAllServers": "Show libraries from all connected servers",
   "@showLibrariesFromAllServers": {
     "description": "Description for multi-server libraries"
+  },
+  "mergeLibrariesByType": "Merge Movie and TV Show Libraries",
+  "@mergeLibrariesByType": {
+    "description": "Setting that shows every server's movie libraries as one library, and every server's TV show libraries as another, when multi-server libraries are on. Use the same words for TV shows as the tvShows string, which names the merged library"
+  },
+  "mergeLibrariesByTypeDescription": "With multi-server libraries on, show one Movies library and one TV Shows library for all servers. A title several servers hold is listed once.",
+  "@mergeLibrariesByTypeDescription": {
+    "description": "Description for the setting that merges movie and series libraries across servers"
+  },
+  "mergedServerCount": "{count, plural, other{On {count} servers}}",
+  "@mergedServerCount": {
+    "description": "Accessibility label of the small badge on the card of a title that several servers hold, in a library merged across servers and in search. count is how many servers hold it and is always 2 or more",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mergedCopiesNotChanged": "Not changed on {servers}",
+  "@mergedCopiesNotChanged": {
+    "description": "Message shown after marking a title watched, unwatched or favorite when the change couldn't be made on some of the servers that hold the title. servers is a comma separated list of server names",
+    "placeholders": {
+      "servers": {
+        "type": "String"
+      }
+    }
   },
   "recentlyAddedAndReleased": "Recently Added and Released",
   "@recentlyAddedAndReleased": {
@@ -6676,18 +7006,41 @@
   "@mediaBarSourceRandom": {
     "description": "Media bar source: any eligible title"
   },
-  "mediaBarSourceNewReleases": "New Seasons & Episodes",
-  "@mediaBarSourceNewReleases": {
-    "description": "Media bar source: series with episodes that aired recently"
+  "mediaBarSortOrder": "Sort Order",
+  "@mediaBarSortOrder": {
+    "description": "Setting for how selected media bar slides are ordered"
+  },
+  "mediaBarSortOrderDescription": "Order in which selected media bar slides are displayed",
+  "@mediaBarSortOrderDescription": {
+    "description": "Description for the media bar sort order setting"
+  },
+  "mediaBarSortDefault": "Source Default",
+  "@mediaBarSortDefault": {
+    "description": "Media bar sort order option: keep the order chosen by the selected source"
+  },
+  "mediaBarSortRandom": "Random",
+  "@mediaBarSortRandom": {
+    "description": "Media bar sort order option: display selected slides in random order"
+  },
+  "mediaBarSortDateAddedNewest": "Date Added (Newest First)",
+  "@mediaBarSortDateAddedNewest": {
+    "description": "Media bar sort order option: newest added to library first"
+  },
+  "mediaBarSortDateAddedOldest": "Date Added (Oldest First)",
+  "@mediaBarSortDateAddedOldest": {
+    "description": "Media bar sort order option: oldest added to library first"
+  },
+  "mediaBarSortReleaseDateNewest": "Release Date (Newest First)",
+  "@mediaBarSortReleaseDateNewest": {
+    "description": "Media bar sort order option: newest release or air date first"
+  },
+  "mediaBarSortReleaseDateOldest": "Release Date (Oldest First)",
+  "@mediaBarSortReleaseDateOldest": {
+    "description": "Media bar sort order option: oldest release or air date first"
   },
   "mediaBarNewReleaseBanner": "New Release Banner",
   "@mediaBarNewReleaseBanner": {
-    "description": "Setting that flags series in the media bar when new episodes aired recently"
-  },
-  "mediaBarNewReleaseBannerDescription": "Flag series with a new season or new episodes that aired recently.",
-  "mediaBarNewReleaseDays": "New Release Window",
-  "@mediaBarNewReleaseDays": {
-    "description": "Setting for how many days an episode counts as new in the media bar"
+    "description": "Setting that flags new series, seasons, episodes and movies in the media bar"
   },
   "mediaBarNewReleaseDaysDescription": "How long after an episode airs it still counts as new.",
   "mediaBarNewSeries": "New Series",
@@ -6698,9 +7051,61 @@
   "@mediaBarNewSeason": {
     "description": "Media bar label on a series whose latest season was released all at once recently"
   },
+  "mediaBarNewEpisode": "New Episode",
+  "@mediaBarNewEpisode": {
+    "description": "Media bar label on a series with a single episode that aired recently"
+  },
   "mediaBarNewEpisodes": "New Episodes",
   "@mediaBarNewEpisodes": {
-    "description": "Media bar label on a series with one or more episodes that aired recently"
+    "description": "Media bar label on a series with multiple episodes that aired recently"
+  },
+  "mediaBarNewMovie": "New Movie",
+  "@mediaBarNewMovie": {
+    "description": "Media bar label on a movie that came out recently"
+  },
+  "mediaBarNewReleasesSection": "New Releases",
+  "@mediaBarNewReleasesSection": {
+    "description": "Media bar settings section with the new release label settings"
+  },
+  "mediaBarSourceNewReleasesAll": "New Releases",
+  "@mediaBarSourceNewReleasesAll": {
+    "description": "Media bar source showing what came out recently: new series, seasons, episodes and movies"
+  },
+  "mediaBarNewReleaseBannerAllDescription": "Flag new series, seasons, episodes and movies.",
+  "@mediaBarNewReleaseBannerAllDescription": {
+    "description": "Description of the media bar new release label setting"
+  },
+  "mediaBarNewReleaseKinds": "Labels",
+  "@mediaBarNewReleaseKinds": {
+    "description": "Setting that picks which titles get a new release label in the media bar"
+  },
+  "mediaBarNewEpisodeDays": "New Episode Window",
+  "@mediaBarNewEpisodeDays": {
+    "description": "Setting for how many days an episode counts as new in the media bar"
+  },
+  "mediaBarNewMovieDays": "New Movie Window",
+  "@mediaBarNewMovieDays": {
+    "description": "Setting for how many days after its release a movie counts as new in the media bar"
+  },
+  "mediaBarNewMovieDaysDescription": "How long a movie stays new after it comes out. Theatrical movies often reach servers a while after their release, so give it longer than for episodes.",
+  "@mediaBarNewMovieDaysDescription": {
+    "description": "Description of the new movie window setting"
+  },
+  "mediaBarNewMovieDetail": "Show Tagline",
+  "@mediaBarNewMovieDetail": {
+    "description": "Setting for whether the New Movie label has a second line"
+  },
+  "mediaBarNewMovieDetailDescription": "Under New Movie, show the movie's tagline. With none, the label stays on its own.",
+  "@mediaBarNewMovieDetailDescription": {
+    "description": "Description of the New Movie second line setting"
+  },
+  "mediaBarFollowedFirst": "Followed Series First",
+  "@mediaBarFollowedFirst": {
+    "description": "Setting that puts series the user has started at the front of the media bar"
+  },
+  "mediaBarFollowedFirstDescription": "Series you've started or marked as favorite come first.",
+  "@mediaBarFollowedFirstDescription": {
+    "description": "Description of the followed series first setting"
   },
   "moviesAndTvShows": "Movies & TV Shows",
   "@moviesAndTvShows": {
@@ -6921,13 +7326,25 @@
   "@homeRowsPaddingDescription": {
     "description": "Description for home rows padding setting"
   },
+  "homeRowsPaddingClassic": "Classic Row Padding",
+  "@homeRowsPaddingClassic": {
+    "description": "Title for a second padding slider, shown when All rows is Modern or Carousel and some rows are set to Classic. It sets the padding under those Classic rows"
+  },
+  "homeRowsPaddingModern": "Modern Row Padding",
+  "@homeRowsPaddingModern": {
+    "description": "Title for a second padding slider, shown when All rows is Classic and some rows are set to Modern or Carousel. It sets the padding under those rows"
+  },
   "homeRowsGenresAndStudios": "Genres and Studios",
   "@homeRowsGenresAndStudios": {
     "description": "Home Rows editor: heading of the group of disabled genre and studio rows"
   },
   "homeRowsExternalLists": "External Lists",
   "@homeRowsExternalLists": {
-    "description": "Home Rows editor: heading of the group of disabled rows from IMDb, TMDB, Letterboxd and MDBList lists"
+    "description": "Home Rows editor: heading of the group of disabled rows from custom lists a user set up, such as their own MDBList, TMDB or Letterboxd lists"
+  },
+  "homeRowsStreamingServices": "Streaming Services",
+  "@homeRowsStreamingServices": {
+    "description": "Home Rows editor: heading of the group of disabled rows showing what's popular on Netflix, Prime Video, Disney+ and other streaming services"
   },
   "perRowSettings": "Per-Row Settings",
   "@perRowSettings": {
@@ -7532,6 +7949,196 @@
   "@seerrNotifyNewMediaSubtitle": {
     "description": "Subtitle for the new media notifications toggle"
   },
+  "seerrTestNotification": "Send Test Notification",
+  "@seerrTestNotification": {
+    "description": "Title for the button that sends a test notification from the server"
+  },
+  "seerrTestNotificationDesc": "Verify in-app and background push delivery",
+  "@seerrTestNotificationDesc": {
+    "description": "Subtitle for the send test notification button"
+  },
+  "seerrTestNotificationSentBody": "Dispatched to {count, plural, =1{1 device} other{{count} devices}}.",
+  "@seerrTestNotificationSentBody": {
+    "description": "Body message shown when a test notification is sent to registered devices",
+    "placeholders": {
+      "count": {
+        "type": "num",
+        "format": "compact"
+      }
+    }
+  },
+  "seerrTestNotificationPushDisabled": "In-app notification sent. Server push is not enabled.",
+  "@seerrTestNotificationPushDisabled": {
+    "description": "Message shown when a test notification was sent in-app but server push is off"
+  },
+  "seerrTestNotificationFailed": "Failed to send test notification",
+  "@seerrTestNotificationFailed": {
+    "description": "Message shown when sending a test notification fails"
+  },
+  "seerrPushServerStatus": "Server Push",
+  "@seerrPushServerStatus": {
+    "description": "Label for the server push delivery status"
+  },
+  "seerrPushDeviceStatus": "Device Push",
+  "@seerrPushDeviceStatus": {
+    "description": "Label for the device push registration status"
+  },
+  "seerrPushDeviceRegistered": "Registered",
+  "@seerrPushDeviceRegistered": {
+    "description": "Status indicating this device has a registered push token"
+  },
+  "seerrPushDeviceNotRegistered": "Not registered",
+  "@seerrPushDeviceNotRegistered": {
+    "description": "Status indicating this device is not registered for push"
+  },
+  "notificationsTitle": "Notifications",
+  "@notificationsTitle": {
+    "description": "Title of the notification settings screen and of the entries that open it"
+  },
+  "notificationsSettingsSubtitle": "Alerts from your server, quiet hours, and history",
+  "@notificationsSettingsSubtitle": {
+    "description": "Subtitle for the Notifications settings category"
+  },
+  "notificationsSeerrLink": "Choose which request, issue, and library alerts you get",
+  "@notificationsSeerrLink": {
+    "description": "Subtitle of the tile in the Seerr settings that opens the notification settings"
+  },
+  "notificationsLibrarySection": "Library",
+  "@notificationsLibrarySection": {
+    "description": "Section header for new media and recording notifications"
+  },
+  "notificationsNewEpisodes": "New Episodes",
+  "@notificationsNewEpisodes": {
+    "description": "Title of the choice between notifying about every show or only shows the user watches"
+  },
+  "notificationsNewEpisodesDescription": "Movies always notify. Shows you watch are ones you favorited or have started.",
+  "@notificationsNewEpisodesDescription": {
+    "description": "Description of the new episodes choice"
+  },
+  "notificationsNewEpisodesAll": "All shows",
+  "@notificationsNewEpisodesAll": {
+    "description": "Option that notifies about new episodes of every show"
+  },
+  "notificationsNewEpisodesWatching": "Only shows I watch",
+  "@notificationsNewEpisodesWatching": {
+    "description": "Option that notifies only about new episodes of shows the user favorited or started"
+  },
+  "notificationsRecordings": "Recordings",
+  "@notificationsRecordings": {
+    "description": "Title of the toggle for Live TV recording notifications"
+  },
+  "notificationsRecordingsSubtitle": "When a recording you scheduled finishes or fails",
+  "@notificationsRecordingsSubtitle": {
+    "description": "Subtitle of the Live TV recording notifications toggle"
+  },
+  "notificationsOtherSection": "Other",
+  "@notificationsOtherSection": {
+    "description": "Section header for watch party alerts and other notifications"
+  },
+  "quietHours": "Quiet Hours",
+  "@quietHours": {
+    "description": "Title of the quiet hours setting for notifications"
+  },
+  "quietHoursSubtitle": "Hold phone notifications and send one summary when they end",
+  "@quietHoursSubtitle": {
+    "description": "Subtitle of the quiet hours switch"
+  },
+  "quietHoursStart": "Starts",
+  "@quietHoursStart": {
+    "description": "Label for the quiet hours start time"
+  },
+  "quietHoursEnd": "Ends",
+  "@quietHoursEnd": {
+    "description": "Label for the quiet hours end time"
+  },
+  "notificationHistory": "Notification History",
+  "@notificationHistory": {
+    "description": "Title of the screen listing past notifications"
+  },
+  "notificationHistoryUnread": "{count, plural, =0{Nothing unread} =1{1 unread} other{{count} unread}}",
+  "@notificationHistoryUnread": {
+    "description": "Unread count shown on the notification history entry",
+    "placeholders": {
+      "count": {
+        "type": "num",
+        "format": "compact"
+      }
+    }
+  },
+  "notificationHistoryEmpty": "No notifications yet",
+  "@notificationHistoryEmpty": {
+    "description": "Shown when the notification history is empty"
+  },
+  "testNotificationSent": "Sent to {count, plural, =1{1 device} other{{count} devices}}.",
+  "@testNotificationSent": {
+    "description": "Test notification result when the push reached devices",
+    "placeholders": {
+      "count": {
+        "type": "num",
+        "format": "compact"
+      }
+    }
+  },
+  "testNotificationRemoved": "{count, plural, =1{1 device is no longer registered and was removed.} other{{count} devices are no longer registered and were removed.}}",
+  "@testNotificationRemoved": {
+    "description": "Test notification result for devices whose push registration had expired",
+    "placeholders": {
+      "count": {
+        "type": "num",
+        "format": "compact"
+      }
+    }
+  },
+  "testNotificationUnreachable": "{count, plural, =1{1 device couldn't be reached.} other{{count} devices couldn't be reached.}}",
+  "@testNotificationUnreachable": {
+    "description": "Test notification result for devices the push failed to reach",
+    "placeholders": {
+      "count": {
+        "type": "num",
+        "format": "compact"
+      }
+    }
+  },
+  "testNotificationNoDevices": "In-app notification sent. No devices are registered for push.",
+  "@testNotificationNoDevices": {
+    "description": "Test notification result when no device is registered for push"
+  },
+  "notificationChannelGeneral": "General",
+  "@notificationChannelGeneral": {
+    "description": "Android notification channel for test and other server notifications"
+  },
+  "notificationChannelRequests": "New requests",
+  "@notificationChannelRequests": {
+    "description": "Android notification channel for new media requests"
+  },
+  "notificationChannelRequestUpdates": "Request updates",
+  "@notificationChannelRequestUpdates": {
+    "description": "Android notification channel for approved, declined and available requests"
+  },
+  "notificationChannelIssues": "Issues",
+  "@notificationChannelIssues": {
+    "description": "Android notification channel for media issue reports"
+  },
+  "notificationChannelNewMedia": "New media",
+  "@notificationChannelNewMedia": {
+    "description": "Android notification channel for media added to the library"
+  },
+  "notificationChannelReminders": "Reminders",
+  "@notificationChannelReminders": {
+    "description": "Android notification channel for calendar reminders"
+  },
+  "notificationChannelMessages": "Server messages",
+  "@notificationChannelMessages": {
+    "description": "Android notification channel for messages from the server admin"
+  },
+  "notificationChannelWatchParty": "Watch parties",
+  "@notificationChannelWatchParty": {
+    "description": "Android notification channel for watch party alerts"
+  },
+  "notificationChannelRecordings": "Recordings",
+  "@notificationChannelRecordings": {
+    "description": "Android notification channel for Live TV recordings"
+  },
   "loggedInAs": "Logged in as: {username}",
   "@loggedInAs": {
     "description": "Label showing logged in username",
@@ -7797,7 +8404,42 @@
   },
   "seerrNotFoundYet": "Not found yet",
   "@seerrNotFoundYet": {
-    "description": "Shown where the Seerr download bar would be, when a request was approved and Radarr has the released movie but has not found a release to download yet"
+    "description": "Shown where the Seerr download bar would be, when a request was approved and Radarr or Sonarr has the released movie or aired episodes but has not found a release to download yet"
+  },
+  "seerrSearchingIndexers": "Searching indexers",
+  "@seerrSearchingIndexers": {
+    "description": "Shown where the Seerr download bar would be, while Radarr or Sonarr is searching the indexers for an approved request right now"
+  },
+  "seerrNotFoundYetSearched": "Not found yet · searched {when}",
+  "@seerrNotFoundYetSearched": {
+    "description": "Shown where the Seerr download bar would be, when Radarr watches for an approved, released movie but hasn't found a release, with when it last searched the indexers. {when} is a relative time such as '3h ago'",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "seerrNotAvailableYet": "Not available yet",
+  "@seerrNotAvailableYet": {
+    "description": "Shown where the Seerr download bar would be, when Radarr has an approved movie that hasn't reached its minimum availability yet, so it doesn't search for it"
+  },
+  "seerrAvailableOn": "Available {date}",
+  "@seerrAvailableOn": {
+    "description": "Shown where the Seerr download bar would be, when Radarr will start looking for an approved movie on {date}, its release date. {date} is a short formatted date such as 'Jan 15'",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "seerrNextEpisodeOn": "Next episode {date}",
+  "@seerrNextEpisodeOn": {
+    "description": "Shown where the Seerr download bar would be, when Sonarr has every aired episode of the requested seasons and the next one airs on {date}. {date} is a short formatted date such as 'Nov 20'",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   },
   "seerrGetDifferentRelease": "Get a different release",
   "@seerrGetDifferentRelease": {
@@ -7942,6 +8584,39 @@
   "@keep": {
     "description": "Button to keep/dismiss a cancel dialog"
   },
+  "removeRequest": "Remove Request",
+  "@removeRequest": {
+    "description": "Button and dialog title for deleting a failed Silo request"
+  },
+  "removeFailedRequestForTitle": "Your failed request for \"{title}\" will be deleted. You can request it again later.",
+  "@removeFailedRequestForTitle": {
+    "description": "Confirmation message before deleting a failed Silo request",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "removeFailedRequestRefused": "The request wasn't removed. It was retried, or part of it arrived.",
+  "@removeFailedRequestRefused": {
+    "description": "Snackbar when Silo refuses to delete a failed request because it changed"
+  },
+  "removeOthersFailedRequestForTitle": "The failed request for \"{title}\" by {name} will be deleted. They can request it again later.",
+  "@removeOthersFailedRequestForTitle": {
+    "description": "Confirmation message before an admin deletes another user's failed Silo request",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "removeFailedRequestError": "Couldn't remove the request. Try again.",
+  "@removeFailedRequestError": {
+    "description": "Snackbar when deleting a failed Silo request fails for a reason other than the request changing"
+  },
   "itemNotFoundInLibrary": "Item not found in your Moonfin library",
   "@itemNotFoundInLibrary": {
     "description": "Snackbar when Seerr item cannot be found in Jellyfin"
@@ -8053,15 +8728,6 @@
   "crewSection": "Crew",
   "@crewSection": {
     "description": "Section title for crew credits"
-  },
-  "ageValue": "age {age}",
-  "@ageValue": {
-    "description": "Person age display",
-    "placeholders": {
-      "age": {
-        "type": "int"
-      }
-    }
   },
   "noRequests": "No requests",
   "@noRequests": {
@@ -8201,18 +8867,6 @@
   "@requestCollection": {
     "description": "Button to request movies from a collection"
   },
-  "collectionMoviesSummary": "{total} movies · {available} available",
-  "@collectionMoviesSummary": {
-    "description": "Collection header summary line",
-    "placeholders": {
-      "total": {
-        "type": "int"
-      },
-      "available": {
-        "type": "int"
-      }
-    }
-  },
   "requestMoviesCount": "Request {count} movies",
   "@requestMoviesCount": {
     "description": "Submit button on the collection request sheet",
@@ -8255,10 +8909,6 @@
       }
     }
   },
-  "collectionAllRequested": "All movies are already available or requested",
-  "@collectionAllRequested": {
-    "description": "Shown instead of the request button when nothing is requestable"
-  },
   "reportIssue": "Report Issue",
   "@reportIssue": {
     "description": "Button on the seerr detail screen to report a media issue"
@@ -8270,6 +8920,108 @@
   "issueTypeAudio": "Audio",
   "@issueTypeAudio": {
     "description": "Issue type option"
+  },
+  "issueTypeMetadata": "Details or artwork",
+  "@issueTypeMetadata": {
+    "description": "Issue type option on Silo: wrong title details or artwork"
+  },
+  "issueTypeVersion": "Wrong version or edition",
+  "@issueTypeVersion": {
+    "description": "Issue type option on Silo"
+  },
+  "issueDetailsOptional": "Details (optional)",
+  "@issueDetailsOptional": {
+    "description": "Label of the text box in Silo's Report Issue dialog when a description isn't required"
+  },
+  "issueDetailsRequiredHint": "Describe the issue to report it under Other.",
+  "@issueDetailsRequiredHint": {
+    "description": "Hint in Silo's Report Issue dialog when Other is picked and the text box is empty"
+  },
+  "issueDetailsTooLong": "Use {max} characters or fewer.",
+  "@issueDetailsTooLong": {
+    "description": "Hint in Silo's Report Issue dialog when the description is too long",
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "issueReportPrivate": "Only you and the admins can see your report.",
+  "@issueReportPrivate": {
+    "description": "Note in Silo's Report Issue dialog"
+  },
+  "issueReportSharedWithTracker": "Only you and the admins can see your report in Silo. It's also sent, with your name, to the issue tracker the admins use.",
+  "@issueReportSharedWithTracker": {
+    "description": "Note in Silo's Report Issue dialog when the server forwards reports to an issue tracker such as Seerr"
+  },
+  "issueReported": "Issue reported",
+  "@issueReported": {
+    "description": "Message after a Silo issue report was sent"
+  },
+  "issueStatusDismissed": "Dismissed",
+  "@issueStatusDismissed": {
+    "description": "Status of a Silo issue the admins closed without a fix"
+  },
+  "issueReportCount": "{count, plural, =1{1 report} other{{count} reports}}",
+  "@issueReportCount": {
+    "description": "On an issue card in a Silo admin's Issues tab: how many people reported it",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reportedByNameAndOthers": "Reported by {name} and {count} more",
+  "@reportedByNameAndOthers": {
+    "description": "On an issue card in a Silo admin's Issues tab when several people reported the same issue",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "issueCommentSharedWithTracker": "Comments also go to the issue tracker your server's admins use.",
+  "@issueCommentSharedWithTracker": {
+    "description": "Under the comment box of a Silo issue whose comments are also sent to an issue tracker such as Seerr"
+  },
+  "withdrawIssueAction": "Withdraw issue",
+  "@withdrawIssueAction": {
+    "description": "Button that removes the viewer's own issue report from a Silo server"
+  },
+  "withdrawIssueConfirm": "Withdraw this issue? Your report and comments will be deleted.",
+  "@withdrawIssueConfirm": {
+    "description": "Confirmation before withdrawing the viewer's own issue report on Silo"
+  },
+  "deleteSiloIssueConfirm": "Delete this issue? Its reports and timeline will be deleted. Any copy in the issue tracker stays.",
+  "@deleteSiloIssueConfirm": {
+    "description": "Confirmation before a Silo admin deletes an issue with everyone's reports"
+  },
+  "issueReportDisabled": "Issues are turned off on this server.",
+  "@issueReportDisabled": {
+    "description": "Error when reporting an issue on a Silo server where issues were turned off"
+  },
+  "issueReportUnavailable": "This title isn't available to you anymore.",
+  "@issueReportUnavailable": {
+    "description": "Error when reporting an issue for a title the profile can no longer open"
+  },
+  "issueReportQuota": "You have too many open issues. You can report more once some are resolved.",
+  "@issueReportQuota": {
+    "description": "Error when the account has too many open issue reports"
+  },
+  "issueReportLater": "You can't report more issues right now. Try again later.",
+  "@issueReportLater": {
+    "description": "Error when the account reached the daily issue report limit"
+  },
+  "issueReportFailed": "Couldn't report this issue. Try again.",
+  "@issueReportFailed": {
+    "description": "Generic error when an issue report fails"
+  },
+  "issueActionFailed": "Couldn't update this issue. Try again.",
+  "@issueActionFailed": {
+    "description": "Snackbar when resolving, reopening or deleting an issue fails"
   },
   "whatsWrong": "What's wrong?",
   "@whatsWrong": {
@@ -10666,6 +11418,181 @@
   "@kidsModeExitSubtitle": {
     "description": "Explanation under the Exit Kids Mode entry"
   },
+  "kidsModeNoPin": "There's no Kids Mode PIN on this device, so Kids Mode stays on. Clearing the app's data turns it off.",
+  "@kidsModeNoPin": {
+    "description": "Shown when Exit Kids Mode is picked but no PIN was ever saved on this device"
+  },
+  "kidsShowsTitle": "My Shows",
+  "@kidsShowsTitle": {
+    "description": "Kids Mode Home tile and the title of its screen, which shows every allowed show as a big round picture. Written for a young child"
+  },
+  "kidsShowsSayIt": "Say it",
+  "@kidsShowsSayIt": {
+    "description": "Kids Mode button that starts voice search. Written for a young child"
+  },
+  "kidsShowsSpellIt": "Spell it",
+  "@kidsShowsSpellIt": {
+    "description": "Kids Mode button that opens a big A to Z letter pad for spelling the name of a show or movie. Written for a young child"
+  },
+  "kidsShowsEmpty": "No shows here yet",
+  "@kidsShowsEmpty": {
+    "description": "Shown on the Kids Mode My Shows screen when there are no shows to show"
+  },
+  "kidsSpellPickLetter": "Pick a letter",
+  "@kidsSpellPickLetter": {
+    "description": "Hint in the empty box above the Kids Mode letter pad, before any letter is picked. Written for a young child"
+  },
+  "kidsSpellNoMatch": "Nothing called “{letters}”",
+  "@kidsSpellNoMatch": {
+    "description": "Shown on the Kids Mode letter pad when no show or movie matches the picked letters. {letters} is what the child spelled, like BXQ. Written for a young child",
+    "placeholders": {
+      "letters": {
+        "type": "String"
+      }
+    }
+  },
+  "kidsSpellTryAnother": "Try another letter, or pick one of these",
+  "@kidsSpellTryAnother": {
+    "description": "Shown under the no-match line on the Kids Mode letter pad, above a few favorite shows. Written for a young child"
+  },
+  "kidsMoviesTitle": "My Movies",
+  "@kidsMoviesTitle": {
+    "description": "Kids Mode Home tile and the title of its screen, which shows every allowed movie as a big round picture. Written for a young child"
+  },
+  "kidsMoviesEmpty": "No movies here yet",
+  "@kidsMoviesEmpty": {
+    "description": "Shown on the Kids Mode My Movies screen when there are no movies to show"
+  },
+  "kidsGamesTitle": "My Games",
+  "@kidsGamesTitle": {
+    "description": "Kids Mode Home tile and the title of its screen, which shows the retro games the child may play. Written for a young child"
+  },
+  "kidsGamesEmpty": "No games here yet",
+  "@kidsGamesEmpty": {
+    "description": "Shown on the Kids Mode My Games screen when there are no games to show"
+  },
+  "kidsHomeGreeting": "Hi, {name}!",
+  "@kidsHomeGreeting": {
+    "description": "Greeting at the top of Kids Mode Home. {name} is the profile's name. Written for a young child",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "kidsModeAsk": "Ask {names}",
+  "@kidsModeAsk": {
+    "description": "Kids Mode entry that asks grown-ups to turn Kids Mode off. {names} is a list of titles like Mom or Dad. Written for a young child",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "kidsModeAskSubtitle": "Sends them a message to turn off Kids Mode",
+  "@kidsModeAskSubtitle": {
+    "description": "Explanation under the Ask entry in Kids Mode"
+  },
+  "kidsModeAskOr": "{first} or {last}",
+  "@kidsModeAskOr": {
+    "description": "Joins the last grown-up title onto the list in Ask Mom or Dad. {first} is one title or a comma separated list of them, {last} is the final title",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "kidsModeAskWaiting": "Waiting for {names} to answer",
+  "@kidsModeAskWaiting": {
+    "description": "Shown while Kids Mode waits on a grown-up's answer. {names} is a list of titles like Mom or Dad. Written for a young child",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "kidsModeAskYes": "{title} said yes",
+  "@kidsModeAskYes": {
+    "description": "Shown when a grown-up approves leaving Kids Mode. {title} is what the child calls them, like Mom. Written for a young child",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "kidsModeAskNo": "{title} said not now",
+  "@kidsModeAskNo": {
+    "description": "Shown when a grown-up denies leaving Kids Mode. {title} is what the child calls them, like Dad. Written for a young child",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "kidsModeAskEnded": "Nobody answered. You can ask again later.",
+  "@kidsModeAskEnded": {
+    "description": "Shown when an ask to leave Kids Mode ran out without an answer. Written for a young child"
+  },
+  "kidsModeAskFailed": "The message didn't go through. Try again.",
+  "@kidsModeAskFailed": {
+    "description": "Shown when the ask to leave Kids Mode couldn't reach the server. Written for a young child"
+  },
+  "kidsAskTitle": "{name} wants to leave Kids Mode",
+  "@kidsAskTitle": {
+    "description": "Heading on a grown-up's device when a child asks to leave Kids Mode. {name} is the child's user name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "kidsAskBody": "Approving turns off Kids Mode on the device {name} is using.",
+  "@kidsAskBody": {
+    "description": "Explanation on a grown-up's device under the ask to leave Kids Mode. {name} is the child's user name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "kidsAskApproved": "Kids Mode is turning off for {name}",
+  "@kidsAskApproved": {
+    "description": "Shown on a grown-up's device after approving a child's ask. {name} is the child's user name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "kidsAskDenied": "Kids Mode stays on for {name}",
+  "@kidsAskDenied": {
+    "description": "Shown on a grown-up's device after denying a child's ask. {name} is the child's user name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "kidsAskAlreadyAnswered": "{title} already answered",
+  "@kidsAskAlreadyAnswered": {
+    "description": "Shown when another grown-up answered the ask first. {title} is what the child calls them, like Mom",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "kidsAskGone": "This ask has ended",
+  "@kidsAskGone": {
+    "description": "Shown when a child's ask to leave Kids Mode expired or can't be found"
+  },
+  "kidsAskInKidsMode": "This device is in Kids Mode, so a grown-up has to answer on their own device.",
+  "@kidsAskInKidsMode": {
+    "description": "Shown instead of Approve and Deny when the device that opened a child's ask is itself in Kids Mode"
+  },
   "kidsModePinToSwitchUser": "Enter the Kids Mode PIN to switch to {name}",
   "@kidsModePinToSwitchUser": {
     "description": "Shown in the PIN dialog when a link asks to switch to another user while Kids Mode is on. {name} is the user being switched to",
@@ -10674,6 +11601,14 @@
         "type": "String"
       }
     }
+  },
+  "kidsPlayerWords": "Words on screen",
+  "@kidsPlayerWords": {
+    "description": "Switch in the Kids Mode player that turns subtitles on and off. Written for a young child"
+  },
+  "kidsPlayerAlmostDone": "Almost done!",
+  "@kidsPlayerAlmostDone": {
+    "description": "Shown next to the Kids Mode player's progress bar near the end of an episode or movie. Written for a young child"
   },
   "pinIncorrect": "Incorrect PIN",
   "pinTryAgainIn": "Too many attempts. Try again in {wait}.",
@@ -10753,12 +11688,8 @@
   "trackActionDeleteFileFailed": "Could not delete downloaded file",
 
   "shuffleBy": "Shuffle By",
-  "shuffleSelectLibrary": "Select Library",
-  "shuffleSelectGenre": "Select Genre",
   "shuffleLibrary": "Library",
   "shuffleGenre": "Genre",
-  "shuffleNoLibraries": "No compatible libraries available.",
-  "shuffleNoGenres": "No genres found for this shuffle mode.",
 
   "posterDisplayTitle": "Display",
   "posterImageType": "Image Type",
@@ -10849,6 +11780,18 @@
   "playerTooltipExitFloatOnTop": "Disable float on top",
   "@playerTooltipExitFloatOnTop": {
     "description": "Tooltip label for disabling always-on-top in desktop player"
+  },
+  "playerTooltipPictureInPicture": "Picture-in-picture",
+  "@playerTooltipPictureInPicture": {
+    "description": "Tooltip label for the web player button that pops the video out into the browser's floating picture-in-picture window, and its name in the player button settings"
+  },
+  "playerTooltipExitPictureInPicture": "Exit picture-in-picture",
+  "@playerTooltipExitPictureInPicture": {
+    "description": "Tooltip label for the web player button that brings the video back from the browser's floating picture-in-picture window"
+  },
+  "playerPlayingInPictureInPicture": "Playing in picture-in-picture",
+  "@playerPlayingInPictureInPicture": {
+    "description": "Shown in the web player where the video was, while the video plays in the browser's floating picture-in-picture window"
   },
   "playerTooltipLockLandscape": "Lock landscape",
   "@playerTooltipLockLandscape": {
@@ -11072,7 +12015,7 @@
   "dateFormatSystem": "Locale Default",
   "dateFormatMonthDay": "Month / Day (Nov 10)",
   "dateFormatDayMonth": "Day / Month (10 Nov)",
-  "settingsShowShuffleButtonInNavigation": "Show the shuffle button in the navigation bar",
+  "settingsShowShuffleButtonInNavigation": "Show the Surprise me button in the navigation bar",
   "settingsShowGenresButtonInNavigation": "Show the genres button in the navigation bar",
   "settingsShowFavoritesButtonInNavigation": "Show the favorites button in the navigation bar",
   "settingsShowLiveTvButtonInNavigation": "Show the Live TV button in the navigation bar when the server has a Live TV library",
@@ -11474,6 +12417,10 @@
   "themeStoreSaveAndApply": "Save & apply",
   "themeStoreSaved": "Saved",
   "themeStoreInvalidMessage": "This theme couldn't be loaded.",
+  "themeStoreNetworkErrorMessage": "Couldn't download this theme. Check your connection and try again.",
+  "@themeStoreNetworkErrorMessage": {
+    "description": "Shown when a Theme Store theme can't be downloaded because the network failed"
+  },
   "themeStoreSavedMessage": "Saved \"{themeName}\".",
   "@themeStoreSavedMessage": {
     "description": "Status message shown after saving a Theme Store theme",
@@ -11502,8 +12449,11 @@
     }
   },
   "savedThemesTitle": "Saved Themes",
-  "savedThemesDescription": "These are themes downloaded from the Moonfin plugin for the current server. Deleting removes only this local copy.",
   "savedThemesEmpty": "No saved themes were found for this server.",
+  "savedThemesListDescription": "Themes from your server and the ones you saved from the Theme Store. Only Theme Store themes can be deleted here.",
+  "@savedThemesListDescription": {
+    "description": "Description at the top of the Saved Themes screen, which lists server and Theme Store themes"
+  },
   "savedThemesCurrentThemeId": "{themeId} • Currently active",
   "@savedThemesCurrentThemeId": {
     "description": "Subtitle showing the saved theme id when it is currently selected",
@@ -11515,17 +12465,187 @@
   },
   "savedThemesDeleteTooltip": "Delete saved theme",
   "savedThemesManageSubtitle": "Manage downloaded plugin themes on this device",
+  "themePreview": "Preview",
+  "@themePreview": {
+    "description": "Button that draws a theme on screen without saving it"
+  },
+  "themePreviewKeep": "Keep",
+  "@themePreviewKeep": {
+    "description": "Button in the theme preview bar that picks the theme being previewed"
+  },
+  "themePreviewRevert": "Revert",
+  "@themePreviewRevert": {
+    "description": "Button in the theme preview bar that goes back to the theme shown before the preview"
+  },
+  "themeLayoutPromptTitle": "{themeName} has its own layout",
+  "@themeLayoutPromptTitle": {
+    "description": "Title of the question asked after picking a theme that comes with its own layout settings",
+    "placeholders": {
+      "themeName": {
+        "type": "String"
+      }
+    }
+  },
+  "themeLayoutPromptMessage": "Use its layout on this device too? It changes: {settings}.",
+  "@themeLayoutPromptMessage": {
+    "description": "Body of the theme layout question. settings is a comma separated list of the setting names it would change",
+    "placeholders": {
+      "settings": {
+        "type": "String"
+      }
+    }
+  },
+  "themeLayoutUse": "Use its layout",
+  "@themeLayoutUse": {
+    "description": "Button that applies a picked theme's layout settings on this device"
+  },
+  "themeLayoutKeepMine": "Keep mine",
+  "@themeLayoutKeepMine": {
+    "description": "Button that keeps the user's own layout settings after picking a theme that has its own"
+  },
+  "themeLayoutRestore": "Restore my previous layout",
+  "@themeLayoutRestore": {
+    "description": "Theme screen action that puts back the layout settings a theme's layout replaced"
+  },
+  "themeLayoutScreens": "Details Page Layout",
+  "@themeLayoutScreens": {
+    "description": "Item in the list of what a theme's layout changes, for a theme that lays out the details page itself. Shown inside themeLayoutPromptMessage with the other setting names"
+  },
+  "themeLayoutMediaBar": "Media Bar Layout",
+  "@themeLayoutMediaBar": {
+    "description": "Item in the list of what a theme's layout changes, for a theme that lays out the media bar itself. Shown inside themeLayoutPromptMessage with the other setting names"
+  },
+  "themeScreenLayouts": "Use the Theme's Layout",
+  "@themeScreenLayouts": {
+    "description": "Switch on the details page and media bar settings that lays the details page and the media bar out the way the active theme does. One switch covers both"
+  },
+  "themeMediaBarLayoutSubtitle": "{themeName} lays out the media bar its own way, in place of the mode above",
+  "@themeMediaBarLayoutSubtitle": {
+    "description": "Subtitle of the switch on the media bar settings that lays the media bar out the way the active theme does",
+    "placeholders": {
+      "themeName": {
+        "type": "String"
+      }
+    }
+  },
+  "themeScreenLayoutsSubtitle": "{themeName} lays out this page its own way, in place of the style above",
+  "@themeScreenLayoutsSubtitle": {
+    "description": "Subtitle of the switch that lays the details page out the way the active theme does",
+    "placeholders": {
+      "themeName": {
+        "type": "String"
+      }
+    }
+  },
   "themeEditor": "Theme Editor",
   "themeEditorSubtitle": "Open the Moonfin Theme Editor in your browser",
   "homeScreen": "Home Screen",
   "bottomBar": "Bottom Bar",
   "homeRowsStyleClassic": "Classic",
   "homeRowsStyleModern": "Modern",
+  "homeRowsStyleCarousel": "Carousel",
+  "@homeRowsStyleCarousel": {
+    "description": "Name of the home row style that shows a large details panel under each row's posters"
+  },
   "homeRowsSection": "Home Rows",
   "rowsType": "Row Type",
-  "rowsTypeDescription": "Classic keeps per-row image type and info overlay. Modern uses portrait-to-backdrop rows.",
+  "rowsTypeDescription": "Classic keeps per-row image type and info overlay. Modern uses portrait-to-backdrop rows. Carousel adds a details panel under each row.",
   "modernCardsOnMyMediaRow": "Modern cards on My Media row",
   "modernCardsOnMyMediaRowDescription": "Display customizable posters that expand on focus. Disable to always show landscape thumbnail.",
+  "homeRowsAllRows": "All rows",
+  "@homeRowsAllRows": {
+    "description": "Rows settings: heading of the section that sets the type, details and image type for every row that follows it"
+  },
+  "homeRowsAllRowsTypeDescription": "Rows set to Follow All rows use this",
+  "@homeRowsAllRowsTypeDescription": {
+    "description": "Rows settings: description under the All rows Row type tile"
+  },
+  "homeRowsAllRowsImageTypeDescription": "Card image for rows set to Follow All rows",
+  "@homeRowsAllRowsImageTypeDescription": {
+    "description": "Rows settings: description under the All rows Image Type tile, shown when All rows is Classic"
+  },
+  "homeRowTypeCarouselDescription": "Details panel under the row",
+  "@homeRowTypeCarouselDescription": {
+    "description": "Row type choice: what the Carousel type looks like"
+  },
+  "homeRowTypeModernDescription": "Short info line under the card",
+  "@homeRowTypeModernDescription": {
+    "description": "Row type choice: what the Modern type looks like"
+  },
+  "homeRowTypeClassicDescription": "Pick an image type, details at the top of Home",
+  "@homeRowTypeClassicDescription": {
+    "description": "Row type choice: what the Classic type looks like"
+  },
+  "homeRowTypeClassicPlainDescription": "Cards keep their shape, no details",
+  "@homeRowTypeClassicPlainDescription": {
+    "description": "Row type choice: what Classic looks like for music and My Media rows, which have no details or image type"
+  },
+  "homeRowFollowAllRows": "Follow All rows",
+  "@homeRowFollowAllRows": {
+    "description": "Row type choice: the row uses the type set under All rows"
+  },
+  "homeRowFollowAllRowsNow": "{type} right now",
+  "@homeRowFollowAllRowsNow": {
+    "description": "Row type choice: under Follow All rows, the type All rows has now, such as 'Carousel right now'",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "homeRowFollowAllRowsLine": "Follow All rows ({type})",
+  "@homeRowFollowAllRowsLine": {
+    "description": "Rows list: line under a row that follows All rows, with All rows' type, such as 'Follow All rows (Carousel)'",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "homeRowDetailsOn": "Details on",
+  "@homeRowDetailsOn": {
+    "description": "Rows list: part of the line under a row whose details are shown"
+  },
+  "homeRowDetailsOff": "Details off",
+  "@homeRowDetailsOff": {
+    "description": "Rows list: part of the line under a row whose details are hidden"
+  },
+  "homeRowDetailsCarouselDescription": "Show the focused item's details in the panel under the row",
+  "@homeRowDetailsCarouselDescription": {
+    "description": "Description of the Details switch for a Carousel row"
+  },
+  "homeRowDetailsModernDescription": "Show the focused item's ratings and overview under its card",
+  "@homeRowDetailsModernDescription": {
+    "description": "Description of the Details switch for a Modern row"
+  },
+  "homeRowDetailsClassicDescription": "Show the focused item's details at the top of Home",
+  "@homeRowDetailsClassicDescription": {
+    "description": "Description of the Details switch for a Classic row"
+  },
+  "homeRowImageTypeDescription": "Card image for this row",
+  "@homeRowImageTypeDescription": {
+    "description": "Description of the Image Type tile on one row's settings page"
+  },
+  "homeRowOptions": "Options",
+  "@homeRowOptions": {
+    "description": "Heading on one row's settings page above its Details and Image Type settings"
+  },
+  "homeRowShowOnHome": "Show on Home",
+  "@homeRowShowOnHome": {
+    "description": "Switch at the top of one row's settings page on TV that turns the row on or off"
+  },
+  "homeRowMusicNote": "Music rows keep square covers and never show details, so Carousel, Image Type and Details aren't offered here.",
+  "@homeRowMusicNote": {
+    "description": "Note on a music row's settings page"
+  },
+  "homeRowMyMediaNote": "My Media keeps its library tiles and never shows details, so Carousel, Image Type and Details aren't offered here.",
+  "@homeRowMyMediaNote": {
+    "description": "Note on a My Media row's settings page"
+  },
+  "homeRowMergedNextUpNote": "Merged with Continue Watching, which sets this row's look.",
+  "@homeRowMergedNextUpNote": {
+    "description": "Note on the Next Up row's settings page, and its line in the Rows list, while Continue Watching and Next Up are merged into one row"
+  },
   "sortOrder": "Sort Order",
   "ascending": "Ascending",
   "descending": "Descending",
@@ -11579,9 +12699,9 @@
   "displaySinceYouWatchedRows": "Display Since You Watched Rows",
   "displaySinceYouWatchedRowsSubtitle": "Show and customize Since You Watched rows in Home Sections.",
   "sinceYouWatchedSource": "Recommendation Source",
-  "sinceYouWatchedSourceDescription": "Choose recommendation source (Moonfin Recommends custom local algorithm, Jellyfin Recommends server engine, or TMDb's similarity metrics. Note: Online recommendations require Seerr integration).",
+  "sinceYouWatchedSourceDescription": "Choose recommendation source (Moonfin Recommends custom local algorithm, Server Recommends from your media server, or TMDb's similarity metrics. Note: Online recommendations require Seerr integration).",
   "sinceYouWatchedSourceLocal": "Moonfin Recommends",
-  "sinceYouWatchedSourceServer": "Jellyfin Recommends",
+  "sinceYouWatchedSourceServer": "Server Recommends",
   "sinceYouWatchedSourceOnline": "TMDb Similarity",
   "sinceYouWatchedSourceType": "Source Type",
   "sinceYouWatchedSourceTypeDescription": "Choose type of items to recommend",
@@ -11666,6 +12786,82 @@
   "av1SoftwareUhdDirectPlaySubtitle": "Play AV1 above 1080p, including HDR10, from the original file instead of asking the server to transcode it. This device decodes AV1 in software, so heavy 4K or high bitrate files may stutter.",
   "cadenceSlowdown": "Smooth 24 fps on a 60 Hz TV",
   "cadenceSlowdownSubtitle": "When Match Frame Rate is off, play 24 fps video 0.1% slower so it fits the TV without dropped frames. Not used when audio is passed through to a receiver.",
+  "upscaleLowResolutionVideo": "Upscale video below 1080p",
+  "@upscaleLowResolutionVideo": {
+    "description": "Apple player setting that sharpens SD and 720p video up to the screen's resolution on the device"
+  },
+  "upscaleLowResolutionVideoSubtitle": "Sharpens SD and 720p video to fit your screen. Needs iOS, tvOS or macOS 26 and uses more power. HDR and Dolby Vision play as usual.",
+  "@upscaleLowResolutionVideoSubtitle": {
+    "description": "Subtitle for the setting that upscales video below 1080p on Apple devices"
+  },
+  "upscaleFullHdVideo": "Upscale 1080p video",
+  "@upscaleFullHdVideo": {
+    "description": "Apple player setting that sharpens 1080p video up to the resolution of a larger screen, such as a 4K TV"
+  },
+  "upscaleFullHdVideoSubtitle": "Sharpens 1080p video on screens above 1080p, like a 4K TV. Needs iOS, tvOS or macOS 26 and uses more power. On Apple TV, Dolby Atmos in Dolby Digital Plus plays as plain surround.",
+  "@upscaleFullHdVideoSubtitle": {
+    "description": "Subtitle for the setting that upscales 1080p video on Apple devices. Dolby Atmos and Dolby Digital Plus are product names"
+  },
+  "upscaleAnimationLineArt": "Upscale anime with line art",
+  "@upscaleAnimationLineArt": {
+    "description": "Apple player setting that upscales anime and other drawn animation with a scaler made for line art"
+  },
+  "upscaleAnimationLineArtSubtitle": "Uses a scaler made for drawn animation on animated shows and anything in the Anime genre, up to 1080p. Needs iOS, tvOS or macOS 26 and uses more power.",
+  "@upscaleAnimationLineArtSubtitle": {
+    "description": "Subtitle for the line art upscaling setting. Anime and Animation are genre names from the media library"
+  },
+  "hdrToneMapping": "HDR tone mapping",
+  "@hdrToneMapping": {
+    "description": "Apple TV and Mac player setting that picks the screen's peak brightness so Moonfin tone maps brighter HDR10 video to it"
+  },
+  "hdrToneMappingDescription": "Set this to your screen's peak brightness, and HDR10 titles mastered brighter get tone mapped to it in Moonfin instead of by the screen. Needs tvOS or macOS 26. Dolby Vision and HDR10+ play as usual. On Apple TV, Dolby Atmos in Dolby Digital Plus plays as plain surround.",
+  "@hdrToneMappingDescription": {
+    "description": "Description for the HDR tone mapping setting. HDR10, HDR10+, Dolby Vision, Dolby Atmos and Dolby Digital Plus are product names"
+  },
+  "binauralHeadphones": "Binaural audio for headphones",
+  "@binauralHeadphones": {
+    "description": "iPhone, iPad and Apple TV audio setting that renders surround sound as 3D stereo for headphones"
+  },
+  "binauralHeadphonesSubtitle": "Plays 5.1 and 7.1 audio as 3D stereo, so surround sound comes from around you. Only used while headphones are connected.",
+  "@binauralHeadphonesSubtitle": {
+    "description": "Subtitle for the binaural headphones setting"
+  },
+  "atmosSpeakerLayout": "Atmos speaker layout",
+  "@atmosSpeakerLayout": {
+    "description": "Apple TV setting for the Dolby Atmos speaker layout of the receiver or soundbar. Atmos is a product name"
+  },
+  "atmosSpeakerLayoutDescription": "Keeps Dolby Atmos on videos the Apple TV decodes itself, such as AV1. Pick the speaker layout of your receiver or soundbar, or leave it off if it has no Atmos.",
+  "@atmosSpeakerLayoutDescription": {
+    "description": "Description for the Atmos speaker layout setting. Atmos and AV1 are names and stay as is"
+  },
+  "loudnessTarget": "Loudness target",
+  "@loudnessTarget": {
+    "description": "Apple player setting that raises quietly mixed movies and shows to a chosen loudness"
+  },
+  "loudnessTargetDescription": "Raises quietly mixed movies and shows to an even loudness. It never turns anything down. While it's on, Atmos plays as plain surround and passthrough is off.",
+  "@loudnessTargetDescription": {
+    "description": "Description for the loudness target setting. Atmos is a product name"
+  },
+  "loudnessTargetStandard": "Standard (-24 LUFS)",
+  "@loudnessTargetStandard": {
+    "description": "Loudness target option at broadcast loudness. LUFS is a unit and stays as is"
+  },
+  "loudnessTargetLoud": "Loud (-16 LUFS)",
+  "@loudnessTargetLoud": {
+    "description": "Louder loudness target option. LUFS is a unit and stays as is"
+  },
+  "bufferAhead": "Buffer Ahead",
+  "@bufferAhead": {
+    "description": "Setting for how far ahead a video loads while it plays"
+  },
+  "bufferAheadDescription": "How far ahead a video loads while it plays. More helps on a weak connection but uses more storage. Live TV and transcoded videos aren't affected.",
+  "@bufferAheadDescription": {
+    "description": "Description for the buffer ahead setting"
+  },
+  "bufferAheadWholeVideo": "Whole video",
+  "@bufferAheadWholeVideo": {
+    "description": "Buffer ahead option that loads as much of the video ahead as storage allows"
+  },
   "cadenceTipTitle": "Turn On Match Frame Rate",
   "cadenceTipMessage": "This video can't play smoothly at your TV's current refresh rate. On your Apple TV, open Settings > Video and Audio > Match Content and turn on Match Frame Rate.",
   "cadenceTipSlowdownHint": "Or turn on Smooth 24 fps on a 60 Hz TV in Moonfin under Playback > Quality & Decoding.",
@@ -11686,6 +12882,55 @@
   "preferTextSubtitlesSubtitle": "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub).",
   "preferExternalSubtitles": "Prefer External Subtitles",
   "preferExternalSubtitlesSubtitle": "Prioritize external subtitle files over embedded tracks.",
+  "rewindSubtitles": "Subtitles on Short Rewind",
+  "@rewindSubtitles": {
+    "description": "Setting that turns subtitles on for a moment after the viewer goes back a few seconds"
+  },
+  "rewindSubtitlesDescription": "With subtitles off, going back 30 seconds or less shows them until playback catches up.",
+  "@rewindSubtitlesDescription": {
+    "description": "Description for the subtitles on short rewind setting"
+  },
+  "quickSubtitleToggle": "Quick Subtitle Toggle",
+  "@quickSubtitleToggle": {
+    "description": "Setting title for one-press subtitle toggling"
+  },
+  "quickSubtitleToggleDescriptionTv": "Press Up while controls are hidden or short-press the CC remote button to toggle subtitles on and off. Long-press CC to pick a track.",
+  "@quickSubtitleToggleDescriptionTv": {
+    "description": "Description for quick subtitle toggle on TV devices"
+  },
+  "quickSubtitleToggleDescriptionMobile": "Tap the subtitle button to toggle subtitles on and off. Long-press it to pick a track.",
+  "@quickSubtitleToggleDescriptionMobile": {
+    "description": "Description for quick subtitle toggle on mobile devices"
+  },
+  "quickSubtitleToggleDescriptionDesktop": "Press C or click the subtitle button to toggle subtitles on and off. Long-press the button to pick a track.",
+  "@quickSubtitleToggleDescriptionDesktop": {
+    "description": "Description for quick subtitle toggle on desktop and web"
+  },
+  "quickSubtitleToggleToast": "Subtitle Toggle Notification",
+  "@quickSubtitleToggleToast": {
+    "description": "Setting title for showing a toast when quick-toggling subtitles"
+  },
+  "quickSubtitleToggleToastDescription": "Show a brief notification when quick-toggling subtitles.",
+  "@quickSubtitleToggleToastDescription": {
+    "description": "Description for showing a toast when quick-toggling subtitles"
+  },
+  "playerSubtitlesOff": "Subtitles: Off",
+  "@playerSubtitlesOff": {
+    "description": "Player toast shown when subtitles are toggled off"
+  },
+  "playerSubtitlesOn": "Subtitles: {track}",
+  "@playerSubtitlesOn": {
+    "description": "Player toast shown when subtitles are toggled on",
+    "placeholders": {
+      "track": {
+        "type": "String"
+      }
+    }
+  },
+  "playerNoSubtitlesAvailable": "No subtitles available",
+  "@playerNoSubtitlesAvailable": {
+    "description": "Player toast shown when quick-toggling subtitles on media with no subtitle tracks"
+  },
   "webDiagnostics": "Web diagnostics",
   "webDiagnosticsTitle": "Moonfin Web Diagnostics",
   "webDiagnosticsIntro": "Use this page to diagnose browser connectivity issues (CORS, mixed content, and discovery settings).",
@@ -13536,10 +14781,6 @@
   "failedToExtractCbrArchive": "Failed to extract .cbr archive.",
   "cb7ExtractionUnavailable": "CB7 extraction is not available on this platform.",
   "cb7ExtractionPluginUnavailable": "CB7 extraction plugin is not available on this platform.",
-  "loadingShuffle": "Loading shuffle...",
-  "libraryShuffleLabel": "LIBRARY SHUFFLE",
-  "randomShuffleLabel": "RANDOM SHUFFLE",
-  "genresShuffleLabel": "GENRES SHUFFLE",
   "autoHdrSwitching": "Auto HDR Switching",
   "autoHdrSwitchingDescription": "Automatically enable HDR for HDR video playback and restore display mode on exit.",
   "whenFullscreen": "When fullscreen",
@@ -13787,7 +15028,7 @@
   "transcodeVideoResolutionNotSupported": "Video resolution is not supported by this device.",
   "transcodeVideoBitDepthNotSupported": "Video bit depth is not supported.",
   "transcodeVideoFramerateNotSupported": "Video framerate is not supported.",
-  "transcodeContainerBitrateExceedsLimit": "File bitrate exceeds player streaming limit.",
+  "transcodeContainerBitrateExceedsLimit": "File bitrate exceeds the streaming limit.",
   "transcodeVideoBitrateExceedsLimit": "Video bitrate exceeds streaming limit.",
   "transcodeAudioBitrateExceedsLimit": "Audio bitrate exceeds streaming limit.",
   "transcodeAudioChannelsNotSupported": "Number of audio channels is not supported.",
@@ -13816,7 +15057,12 @@
   "@transcodeBitrateExceededWithValues": {
     "placeholders": { "fileBitrate": { "type": "String" }, "maxBitrate": { "type": "String" } }
   },
-  "transcodeBitrateHint": "Tip: Increase 'Maximum Bitrate' in Playback settings to allow direct streaming.",
+  "transcodeServerBitrateExceededWithValues": "File bitrate ({fileBitrate}) exceeds the streaming limit set on the server ({maxBitrate}).",
+  "@transcodeServerBitrateExceededWithValues": {
+    "description": "Reason a file can't direct play: its bitrate is above the server's own limit",
+    "placeholders": { "fileBitrate": { "type": "String" }, "maxBitrate": { "type": "String" } }
+  },
+  "transcodeBitrateHint": "Tip: Increase 'Max Streaming Bitrate' in Playback settings to allow direct streaming.",
   "transcodeResolutionHint": "Tip: Increase 'Maximum Resolution' in Playback settings to allow direct streaming.",
   "transcodeVideoRangeNotSupported": "Video dynamic range (e.g. Dolby Vision / HDR) is not supported by this display.",
   "transcodeDolbyVisionProfile7ElDisabled": "Dolby Vision Profile 7 enhancement layer direct play is disabled.",
@@ -14129,6 +15375,22 @@
   "@personalRatingNumeric": {
     "description": "Personal rating style using a numeric score out of ten."
   },
+  "personalRatingIntervals": "Rating Intervals",
+  "@personalRatingIntervals": {
+    "description": "Selects the step granularity for personal ratings and their display precision."
+  },
+  "personalRatingIntervalWhole": "Whole (1)",
+  "@personalRatingIntervalWhole": {
+    "description": "Short label for whole-number personal rating steps."
+  },
+  "personalRatingIntervalHalf": "Half (0.5)",
+  "@personalRatingIntervalHalf": {
+    "description": "Short label for half-step (0.5) personal rating intervals."
+  },
+  "personalRatingIntervalQuarter": "Quarter (0.25)",
+  "@personalRatingIntervalQuarter": {
+    "description": "Short label for quarter-step (0.25) personal rating intervals."
+  },
   "rate": "Rate",
   "@rate": {
     "description": "Action that opens the personal rating control."
@@ -14320,6 +15582,58 @@
   "@hideDetailsMediaDescriptionSubtitle": {
     "description": "Description for setting to hide media description on details page"
   },
+  "toggleMediaDescriptionVisibility": "Toggle Media Description Visibility",
+  "@toggleMediaDescriptionVisibility": {
+    "description": "Setting title to open media description visibility subpage"
+  },
+  "toggleMediaDescriptionVisibilityDescription": "Hide media descriptions from various detail pages.",
+  "@toggleMediaDescriptionVisibilityDescription": {
+    "description": "Setting description to open media description visibility subpage"
+  },
+  "mediaDescriptionVisibilityTitle": "Media Description Visibility",
+  "@mediaDescriptionVisibilityTitle": {
+    "description": "Title for the media description visibility settings screen"
+  },
+  "hideMediaDescriptionMovie": "Movie Pages",
+  "@hideMediaDescriptionMovie": {
+    "description": "Setting title to hide descriptions on movie pages"
+  },
+  "hideMediaDescriptionMovieSubtitle": "Hide descriptions on movie detail pages",
+  "@hideMediaDescriptionMovieSubtitle": {
+    "description": "Setting description to hide descriptions on movie detail pages"
+  },
+  "hideMediaDescriptionShow": "Show Pages",
+  "@hideMediaDescriptionShow": {
+    "description": "Setting title to hide descriptions on show pages"
+  },
+  "hideMediaDescriptionShowSubtitle": "Hide descriptions on TV show detail pages",
+  "@hideMediaDescriptionShowSubtitle": {
+    "description": "Setting description to hide descriptions on TV show detail pages"
+  },
+  "hideMediaDescriptionSeason": "Season Pages",
+  "@hideMediaDescriptionSeason": {
+    "description": "Setting title to hide descriptions on season pages"
+  },
+  "hideMediaDescriptionSeasonSubtitle": "Hide descriptions on season detail pages",
+  "@hideMediaDescriptionSeasonSubtitle": {
+    "description": "Setting description to hide descriptions on season detail pages"
+  },
+  "hideMediaDescriptionEpisode": "Episode Pages",
+  "@hideMediaDescriptionEpisode": {
+    "description": "Setting title to hide descriptions on episode pages"
+  },
+  "hideMediaDescriptionEpisodeSubtitle": "Hide descriptions on episode detail pages, season episode lists, and player drawer",
+  "@hideMediaDescriptionEpisodeSubtitle": {
+    "description": "Setting description to hide descriptions on episode detail pages, season episode lists, and player drawer"
+  },
+  "hideMediaDescriptionBoxSet": "Collection Pages",
+  "@hideMediaDescriptionBoxSet": {
+    "description": "Setting title to hide descriptions on collection pages"
+  },
+  "hideMediaDescriptionBoxSetSubtitle": "Hide descriptions on collection and box set pages",
+  "@hideMediaDescriptionBoxSetSubtitle": {
+    "description": "Setting description to hide descriptions on collection and box set pages"
+  },
   "detailUseSeriesThumbnails": "Use Series Thumbnails",
   "@detailUseSeriesThumbnails": {
     "description": "Setting title to replace thumbnails on Classic details page with series thumbnail"
@@ -14327,6 +15641,14 @@
   "detailUseSeriesThumbnailsSubtitle": "Replace all thumbnails on Classic details page with series thumbnail",
   "@detailUseSeriesThumbnailsSubtitle": {
     "description": "Description for setting to use series thumbnails on Classic details page"
+  },
+  "minimalistEpisodeDetails": "Minimalist Episode Details",
+  "@minimalistEpisodeDetails": {
+    "description": "Setting title to show each episode's description, runtime and progress on the Minimalist details style"
+  },
+  "minimalistEpisodeDetailsSubtitle": "Show each episode's description, runtime and progress on Minimalist's episode cards.",
+  "@minimalistEpisodeDetailsSubtitle": {
+    "description": "Description for the setting that shows episode details on the Minimalist details style's episode cards"
   },
   "hideHomeMediaDescription": "Hide Media Description",
   "@hideHomeMediaDescription": {
@@ -14338,19 +15660,19 @@
   },
   "hideHomeWatchProgress": "Hide Watch Progress",
   "@hideHomeWatchProgress": {
-    "description": "Setting title to hide the playback progress bar on home screen posters"
+    "description": "Setting title to hide the playback progress bar on home screen and library posters"
   },
   "hideHomeWatchProgressSubtitle": "Hide the progress bar on posters you've started watching.",
   "@hideHomeWatchProgressSubtitle": {
-    "description": "Description for setting to hide the playback progress bar on home screen posters"
+    "description": "Description for setting to hide the playback progress bar on home screen and library posters"
   },
   "hideHomeUnwatchedCount": "Hide Unwatched Count",
   "@hideHomeUnwatchedCount": {
-    "description": "Setting title to hide the unwatched episode count badge on home screen posters"
+    "description": "Setting title to hide the unwatched episode count badge on home screen and library posters"
   },
   "hideHomeUnwatchedCountSubtitle": "Hide the badge showing how many episodes are left to watch.",
   "@hideHomeUnwatchedCountSubtitle": {
-    "description": "Description for setting to hide the unwatched episode count badge on home screen posters"
+    "description": "Description for setting to hide the unwatched episode count badge on home screen and library posters"
   },
   "continueWatchingAndNextUpHeader": "Continue Watching and Next Up",
   "@continueWatchingAndNextUpHeader": {
@@ -14403,6 +15725,10 @@
   "setupRowsModernHint": "Larger cards with titles underneath.",
   "@setupRowsModernHint": {
     "description": "What the modern home row style gives you"
+  },
+  "setupRowsCarouselHint": "Posters with a large details panel underneath.",
+  "@setupRowsCarouselHint": {
+    "description": "What the carousel home row style gives you"
   },
   "setupDetailClassicHint": "Everything centred in one stack.",
   "@setupDetailClassicHint": {
@@ -14468,9 +15794,147 @@
   "@setupDetailFrostHint": {
     "description": "What the Frost detail screen style gives you"
   },
+  "setupStyleMarquee": "Marquee",
+  "@setupStyleMarquee": {
+    "description": "Name of the detail layout with tabs ringed with bulbs and a ticket-shaped Play button, offered in the setup wizard"
+  },
+  "setupDetailMarqueeHint": "Lit tabs over the title, a ticket to play, and each part of the page behind its own tab.",
+  "@setupDetailMarqueeHint": {
+    "description": "What the Marquee detail screen style gives you"
+  },
+  "marqueeNowShowing": "Now showing",
+  "@marqueeNowShowing": {
+    "description": "Small spaced-out label over the title on the Marquee details page, like a cinema sign"
+  },
+  "marqueeDirectorsWriters": "Directors and writers",
+  "@marqueeDirectorsWriters": {
+    "description": "Title of the row of directors and writers in the Cast & Crew tab of the Marquee details page"
+  },
+  "marqueePartOf": "Part of",
+  "@marqueePartOf": {
+    "description": "Title of the row of collections a title belongs to, first row of the Similar tab on the Marquee details page"
+  },
+  "marqueeSeasonEpisode": "S{season} · E{episode}",
+  "@marqueeSeasonEpisode": {
+    "description": "Short season and episode number on the Marquee details page, on the Play ticket and under the logo, like S2 · E3",
+    "placeholders": {
+      "season": {"type": "int"},
+      "episode": {"type": "int"}
+    }
+  },
+  "marqueeEpisodeNumber": "E{episode}",
+  "@marqueeEpisodeNumber": {
+    "description": "Short episode number before an episode's name in the Marquee phone episode list, like E4",
+    "placeholders": {
+      "episode": {"type": "int"}
+    }
+  },
+  "marqueeDirectPlayYes": "Direct Play on this device",
+  "@marqueeDirectPlayYes": {
+    "description": "Chip in the Details tab of the Marquee details page when this device plays the file as it is"
+  },
+  "marqueeEpisodeDetails": "Episode details",
+  "@marqueeEpisodeDetails": {
+    "description": "Title of the block under a season's episodes on the Marquee details page, with the picked episode's file, streams and Direct Play check"
+  },
+  "marqueeOpenSeason": "Open season",
+  "@marqueeOpenSeason": {
+    "description": "Tooltip of the button on a season poster of the Marquee details page that opens that season's tab"
+  },
+  "marqueeNowReading": "Now reading",
+  "@marqueeNowReading": {
+    "description": "Kicker above a book's title on the Marquee details page, like 'Now showing' for a film"
+  },
+  "marqueeSeriesBook": "{series}, book {number}",
+  "@marqueeSeriesBook": {
+    "description": "Under a book's title on the Marquee details page: its series and its number in it, e.g. 'Dune Chronicles, book 2'",
+    "placeholders": {
+      "series": {"type": "String"},
+      "number": {"type": "int"}
+    }
+  },
+  "marqueeChapterOf": "Chapter {number} of {count}",
+  "@marqueeChapterOf": {
+    "description": "Above an audiobook's chapter list on the Marquee details page: the chapter being listened to, e.g. 'Chapter 4 of 32'",
+    "placeholders": {
+      "number": {"type": "int"},
+      "count": {"type": "int"}
+    }
+  },
+  "marqueePerson": "Person",
+  "@marqueePerson": {
+    "description": "First tab label on a person's Marquee details page"
+  },
+  "marqueeInTitles": "{count, plural, =1{In 1 title} other{In {count} titles}}",
+  "@marqueeInTitles": {
+    "description": "Kicker over a person's name on the Marquee details page: how many titles of the library they appear in",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "marqueeComingSoon": "Coming soon",
+  "@marqueeComingSoon": {
+    "description": "Kicker over a title on the Marquee details page when it is not out yet"
+  },
+  "marqueeNotInLibrary": "Not in your library",
+  "@marqueeNotInLibrary": {
+    "description": "On the Marquee details page of a title from Seerr that the library does not have, where a library title shows its file"
+  },
+  "marqueeRequestedOn": "Requested {date}",
+  "@marqueeRequestedOn": {
+    "description": "On the Marquee details page of a title from Seerr: when it was requested, e.g. 'Requested Nov 28'",
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "marqueeArtist": "Artist",
+  "@marqueeArtist": {
+    "description": "Tab label on the Marquee details page: on an artist's page the artist's own tab, on an album's page the tab with the other albums of its artist"
+  },
+  "marqueeItemCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@marqueeItemCount": {
+    "description": "How many items a playlist holds, on the Marquee details page (kicker, info line, Play button stub)",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "marqueeFilmCount":"{count, plural, =1{1 film} other{{count} films}}",
+  "@marqueeFilmCount": {
+    "description": "How many films a collection holds, on the Marquee details page (kicker, info line, Play button stub)",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "marqueeFilmOf": "{position} of {count}",
+  "@marqueeFilmOf": {
+    "description": "Stub of a collection's Resume button on the Marquee details page: which film Play resumes, e.g. '2 of 3'",
+    "placeholders": {
+      "position": {"type": "int"},
+      "count": {"type": "int"}
+    }
+  },
+  "marqueeInLibrary": "{count} in your library",
+  "@marqueeInLibrary": {
+    "description": "Info line of a collection on the Marquee details page: how many of its films the library holds, when Seerr lists the others",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "marqueeDirectPlayNo": "Transcodes on this device",
+  "@marqueeDirectPlayNo": {
+    "description": "Chip in the Details tab of the Marquee details page when the server has to convert the file for this device, followed by the reason"
+  },
   "setupNavbarStyleQuestion": "How should the bottom bar look?",
   "@setupNavbarStyleQuestion": {
     "description": "Setup question asking which style the bottom navigation bar should use"
+  },
+  "setupTopNavbarStyleQuestion": "How should the top bar look?",
+  "@setupTopNavbarStyleQuestion": {
+    "description": "Setup question asking which style the top navigation bar should use"
+  },
+  "setupSidebarStyleQuestion": "How should the sidebar look?",
+  "@setupSidebarStyleQuestion": {
+    "description": "Setup question asking which style the left navigation sidebar should use"
   },
   "setupNavbarStyleDockHint": "A floating pill with labels under every tab.",
   "@setupNavbarStyleDockHint": {
@@ -14495,10 +15959,6 @@
   "setupTourBulletRequests": "Seerr requests",
   "@setupTourBulletRequests": {
     "description": "Bullet on the closing setup screen for the Seerr request feature"
-  },
-  "setupTourBulletSyncPlay": "SyncPlay watch parties",
-  "@setupTourBulletSyncPlay": {
-    "description": "Bullet on the closing setup screen for SyncPlay"
   },
   "setupTourBulletThemes": "Custom themes",
   "@setupTourBulletThemes": {
@@ -15097,14 +16557,6 @@
   "@modernCardsTransitionSpeedSubtitle": {
     "description": "Description for modern cards transition speed setting"
   },
-  "delayCardExpansionOnRapidScroll": "Delay Card Expansion on Rapid Scroll",
-  "@delayCardExpansionOnRapidScroll": {
-    "description": "Setting title for debouncing modern card expansion during rapid D-pad scrolling"
-  },
-  "delayCardExpansionOnRapidScrollSubtitle": "Waits for focus movement to pause before expanding modern cards",
-  "@delayCardExpansionOnRapidScrollSubtitle": {
-    "description": "Description for debouncing modern card expansion setting"
-  },
   "animationSpeedExtraSlow": "Extra Slow",
   "@animationSpeedExtraSlow": {
     "description": "Option label for extra slow animation speed"
@@ -15266,6 +16718,14 @@
   "homeRows": "Rows",
   "@homeRows": {
     "description": "Settings entry and screen for turning Home rows on or off and ordering them"
+  },
+  "arrangeRows": "Arrange Rows",
+  "@arrangeRows": {
+    "description": "Switch above the Home rows list on TV. While on, Select turns rows on and off and Left/Right moves them instead of opening each row's page"
+  },
+  "arrangeRowsSubtitle": "Turn rows on and off and move them with Left and Right",
+  "@arrangeRowsSubtitle": {
+    "description": "Subtitle for the Arrange Rows switch"
   },
   "homeRowsSubtitle": "Turn rows on or off and change their order",
   "@homeRowsSubtitle": {
@@ -15506,7 +16966,7 @@
   },
   "playlistSortRandom": "Random",
   "@playlistSortRandom": {
-    "description": "Label for sorting playlist items randomly"
+    "description": "Random, as a playlist sort option and as the shuffle button that picks without asking more questions"
   },
   "playlistFilterActiveCount": "{count, plural, =1{1 active} other{{count} active}}",
   "@playlistFilterActiveCount": {
@@ -15588,6 +17048,18 @@
   "detailsScreenBackdrop": "Details Screen Backdrop",
   "@detailsScreenBackdrop": {
     "description": "Setting to show or hide the backdrop image behind the item details screen"
+  },
+  "shuffleBackdrops": "Shuffle Backdrops",
+  "@shuffleBackdrops": {
+    "description": "Setting to randomize the order of cycling backdrop images on the details screen"
+  },
+  "shuffleBackdropsDescription": "Display backdrops in server or randomized order",
+  "@shuffleBackdropsDescription": {
+    "description": "Subtitle explaining the Shuffle Backdrops setting on the details screen"
+  },
+  "backdropDuration": "Backdrop Duration",
+  "@backdropDuration": {
+    "description": "Setting for how long each backdrop image is displayed before cycling to the next on the details screen"
   },
   "detailsBackdropSize": "Backdrop Size",
   "@detailsBackdropSize": {
@@ -15830,6 +17302,22 @@
   "@playbackInfoNoteTranscodeUnknown": {
     "description": "Playback information note under the play method for a transcode when it isn't known what is converted"
   },
+  "playbackInfoNoteTranscodeVideoBitrate": "The server is converting the video to stay under the streaming limit.",
+  "@playbackInfoNoteTranscodeVideoBitrate": {
+    "description": "Playback information note under the play method when only the video is transcoded and the bitrate is the only reason"
+  },
+  "playbackInfoNoteTranscodeAudioBitrate": "The server is converting the audio to stay under the streaming limit.",
+  "@playbackInfoNoteTranscodeAudioBitrate": {
+    "description": "Playback information note under the play method when only the audio is transcoded and the bitrate is the only reason"
+  },
+  "playbackInfoNoteTranscodeBothBitrate": "The server is converting the video and audio to stay under the streaming limit.",
+  "@playbackInfoNoteTranscodeBothBitrate": {
+    "description": "Playback information note under the play method when the video and the audio are transcoded and the bitrate is the only reason"
+  },
+  "playbackInfoNoteTranscodeUnknownBitrate": "The server is converting this file to stay under the streaming limit.",
+  "@playbackInfoNoteTranscodeUnknownBitrate": {
+    "description": "Playback information note under the play method for a transcode when the bitrate is the only reason and it isn't known what is converted"
+  },
   "playbackInfoNoteOffline": "Playing a downloaded copy.",
   "@playbackInfoNoteOffline": {
     "description": "Playback information note under the play method when a download plays"
@@ -16047,7 +17535,7 @@
   "@settingsApplePlayerUi": {
     "description": "Settings label on iPhone, iPad and Apple TV for choosing which player plays video"
   },
-  "settingsApplePlayerUiDescription": "The native Apple style player has no casting, audio delay or PiP button, and its rotation lock is only in Live TV",
+  "settingsApplePlayerUiDescription": "The native Apple style player has no casting or PiP button, and its rotation lock is only in Live TV",
   "@settingsApplePlayerUiDescription": {
     "description": "Settings description for the video player choice, listing what the native Apple style player lacks"
   },
@@ -16391,6 +17879,10 @@
   "siloPlaybackEndedOnServer": "Playback was ended on the Silo server.",
   "@siloPlaybackEndedOnServer": {
     "description": "Player message: an administrator ended this playback session on the Silo server"
+  },
+  "siloPlaybackStoppedOnServer": "Playback was stopped on the Silo server.",
+  "@siloPlaybackStoppedOnServer": {
+    "description": "Player message above the administrator's reason: an administrator stopped this playback on the Silo server"
   },
   "siloPinTitle": "PIN for {name}",
   "@siloPinTitle": {
@@ -17674,5 +19166,1162 @@
   "afterHoursPixelPurgeCardRemote": "Left and Right slide the scrubber.",
   "@afterHoursPixelPurgeCardRemote": {
     "description": "Short remote controls of the Pixel Purge arcade game on its How to play card. The scrubber is the seek bar used as the paddle. Keep under about 90 characters, it shows as one line"
+  },
+  "remoteMediaNotificationTitle": "Remote playback notification",
+  "@remoteMediaNotificationTitle": {
+    "description": "Toggle in General settings on Android mobile to show a system media notification when another device on the same account is playing"
+  },
+  "remoteMediaNotificationSubtitle": "Show system media controls when watching on another device",
+  "@remoteMediaNotificationSubtitle": {
+    "description": "Subtitle for the remote playback notification toggle in General settings on Android mobile"
+  },
+  "remoteActivityWatching": "Watching on Moonfin",
+  "@remoteActivityWatching": {
+    "description": "Line in the Android media notification that mirrors a video another device on the same account is playing. Moonfin is the app name"
+  },
+  "remoteActivityListening": "Listening on Moonfin",
+  "@remoteActivityListening": {
+    "description": "Line in the Android media notification that mirrors music or an audiobook another device on the same account is playing. Moonfin is the app name"
+  },
+  "clickpadSeeking": "Allow Clickpad Seeking",
+  "@clickpadSeeking": {
+    "description": "Apple TV video playback setting label for when clicks and swipes on the Siri Remote clickpad may jump through the video"
+  },
+  "clickpadSeekingDescription": "When Left, Right and touchpad swipes can seek. Otherwise the first one brings up the controls.",
+  "@clickpadSeekingDescription": {
+    "description": "Subtitle of the Apple TV clickpad seeking setting. Explains that when seeking isn't allowed, a click or swipe only shows the player controls"
+  },
+  "clickpadSeekingControlsVisible": "When controls are showing",
+  "@clickpadSeekingControlsVisible": {
+    "description": "Option of the Apple TV clickpad seeking setting: the remote seeks only while the player controls are on screen"
+  },
+  "clickpadSeekingPausedOnly": "Only while paused",
+  "@clickpadSeekingPausedOnly": {
+    "description": "Option of the Apple TV clickpad seeking setting: the remote seeks only while playback is paused and the controls are on screen"
+  },
+  "topNavbarStyle": "Top Bar Style",
+  "@topNavbarStyle": {
+    "description": "Settings title for choosing how the top navigation bar looks"
+  },
+  "topNavbarStyleClassic": "Classic",
+  "@topNavbarStyleClassic": {
+    "description": "Top bar style: the standard centered pill of icon buttons"
+  },
+  "topNavbarStyleTabline": "Tabline",
+  "@topNavbarStyleTabline": {
+    "description": "Top bar style: text tabs with an underline and no container"
+  },
+  "topNavbarStyleAtlas": "Atlas",
+  "@topNavbarStyleAtlas": {
+    "description": "Top bar style: a solid bar whose tabs open a panel of shortcuts and artwork"
+  },
+  "topNavbarStyleClassicHint": "The standard bar",
+  "@topNavbarStyleClassicHint": {
+    "description": "Hint under the Classic top bar style option"
+  },
+  "topNavbarStyleTablineHint": "Text tabs with an underline, no pill",
+  "@topNavbarStyleTablineHint": {
+    "description": "Hint under the Tabline top bar style option"
+  },
+  "topNavbarStyleAtlasHint": "Tabs open a panel with shortcuts and artwork",
+  "@topNavbarStyleAtlasHint": {
+    "description": "Hint under the Atlas top bar style option"
+  },
+  "sidebarStyle": "Sidebar Style",
+  "@sidebarStyle": {
+    "description": "Settings title for choosing how the left sidebar looks"
+  },
+  "sidebarStyleClassic": "Classic",
+  "@sidebarStyleClassic": {
+    "description": "Sidebar style: the standard rail that grows into a labeled list"
+  },
+  "sidebarStyleReel": "Reel",
+  "@sidebarStyleReel": {
+    "description": "Sidebar style: a wheel of destinations that turns through a fixed focus window"
+  },
+  "sidebarStyleMosaic": "Mosaic",
+  "@sidebarStyleMosaic": {
+    "description": "Sidebar style: a panel of tiles with each library shown by its artwork"
+  },
+  "sidebarStyleClassicHint": "The standard sidebar",
+  "@sidebarStyleClassicHint": {
+    "description": "Hint under the Classic sidebar style option"
+  },
+  "sidebarStyleReelHint": "A wheel that turns through the destinations",
+  "@sidebarStyleReelHint": {
+    "description": "Hint under the Reel sidebar style option"
+  },
+  "sidebarStyleMosaicHint": "A panel of tiles with library artwork",
+  "@sidebarStyleMosaicHint": {
+    "description": "Hint under the Mosaic sidebar style option"
+  },
+  "navContinueIn": "Continue in {section}",
+  "@navContinueIn": {
+    "description": "Heading over the items to resume in one library, shown in the Atlas top bar panel",
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "navFeatured": "Featured: {title}",
+  "@navFeatured": {
+    "description": "Caption on the Home tile of the Mosaic sidebar naming what the home screen features",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "navOpenMenu": "Open menu",
+  "@navOpenMenu": {
+    "description": "Accessibility label of the button that opens the Reel or Mosaic sidebar"
+  },
+  "navReelSwipeHint": "Swipe to turn it, tap the middle to go",
+  "@navReelSwipeHint": {
+    "description": "Hint at the bottom of the Reel sidebar on phones"
+  },
+  "siloSectionBecauseYouEnjoy": "Because you enjoy {genres}",
+  "@siloSectionBecauseYouEnjoy": {
+    "description": "Title of a row a Silo server offers for Home. {genres}: one or more genre names joined by the server, not translated",
+    "placeholders": {
+      "genres": {
+        "type": "String"
+      }
+    }
+  },
+  "siloSectionBecauseYouWatched": "Because You Watched",
+  "@siloSectionBecauseYouWatched": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionBecauseYouWatchedTitle": "Because You Watched {title}",
+  "@siloSectionBecauseYouWatchedTitle": {
+    "description": "Title of a row a Silo server offers for Home. {title}: the title of a movie or show the profile watched",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "siloSectionForYou": "For You",
+  "@siloSectionForYou": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionHiddenGems": "Hidden Gems",
+  "@siloSectionHiddenGems": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionHighlyRatedInLibrary": "Highly Rated in Your Library",
+  "@siloSectionHighlyRatedInLibrary": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionNextInYourSeries": "Next in Your Series",
+  "@siloSectionNextInYourSeries": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionPickedFromYourHistory": "Picked from your history",
+  "@siloSectionPickedFromYourHistory": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionPopularOnServer": "Popular on This Server",
+  "@siloSectionPopularOnServer": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionProfilesLikeYouEnjoyed": "Profiles Like You Enjoyed",
+  "@siloSectionProfilesLikeYouEnjoyed": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionRandomPicks": "Random Picks",
+  "@siloSectionRandomPicks": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionRecentlyAddedAudiobooks": "Recently Added Audiobooks",
+  "@siloSectionRecentlyAddedAudiobooks": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionRecentlyAddedEbooks": "Recently Added Ebooks",
+  "@siloSectionRecentlyAddedEbooks": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionRecentlyAddedIn": "Recently Added in {library}",
+  "@siloSectionRecentlyAddedIn": {
+    "description": "Title of a row a Silo server offers for Home. {library}: the name of a library on the server, as the server names it",
+    "placeholders": {
+      "library": {
+        "type": "String"
+      }
+    }
+  },
+  "siloSectionRecentlyAddedManga": "Recently Added Manga",
+  "@siloSectionRecentlyAddedManga": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionRecentlyAddedMovies": "Recently Added Movies",
+  "@siloSectionRecentlyAddedMovies": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionRecentlyAddedTv": "Recently Added TV",
+  "@siloSectionRecentlyAddedTv": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionRecentlyReleasedAudiobooks": "Recently Released Audiobooks",
+  "@siloSectionRecentlyReleasedAudiobooks": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionRecentlyReleasedEbooks": "Recently Released Ebooks",
+  "@siloSectionRecentlyReleasedEbooks": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionRecentlyReleasedEpisodesIn": "Recently Released Episodes in {library}",
+  "@siloSectionRecentlyReleasedEpisodesIn": {
+    "description": "Title of a row a Silo server offers for Home. {library}: the name of a library on the server, as the server names it",
+    "placeholders": {
+      "library": {
+        "type": "String"
+      }
+    }
+  },
+  "siloSectionRecentlyReleasedIn": "Recently Released in {library}",
+  "@siloSectionRecentlyReleasedIn": {
+    "description": "Title of a row a Silo server offers for Home. {library}: the name of a library on the server, as the server names it",
+    "placeholders": {
+      "library": {
+        "type": "String"
+      }
+    }
+  },
+  "siloSectionRecentlyReleasedManga": "Recently Released Manga",
+  "@siloSectionRecentlyReleasedManga": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionRecentlyReleasedMovies": "Recently Released Movies",
+  "@siloSectionRecentlyReleasedMovies": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionRecommendedForYou": "Recommended for You",
+  "@siloSectionRecommendedForYou": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionReturningShows": "Returning Shows",
+  "@siloSectionReturningShows": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionSeasonalChristmasClassics": "Christmas Classics",
+  "@siloSectionSeasonalChristmasClassics": {
+    "description": "Title of a seasonal row on a Silo server's Home (christmas)"
+  },
+  "siloSectionSeasonalChristmasComedies": "Christmas Comedies",
+  "@siloSectionSeasonalChristmasComedies": {
+    "description": "Title of a seasonal row on a Silo server's Home (christmas)"
+  },
+  "siloSectionSeasonalChristmasFamily": "Family Christmas",
+  "@siloSectionSeasonalChristmasFamily": {
+    "description": "Title of a seasonal row on a Silo server's Home (christmas)"
+  },
+  "siloSectionSeasonalChristmasFavorites": "Christmas Favorites",
+  "@siloSectionSeasonalChristmasFavorites": {
+    "description": "Title of a seasonal row on a Silo server's Home (christmas)"
+  },
+  "siloSectionSeasonalChristmasHallmark": "Hallmark Christmas",
+  "@siloSectionSeasonalChristmasHallmark": {
+    "description": "Title of a seasonal row on a Silo server's Home (christmas)"
+  },
+  "siloSectionSeasonalChristmasRomcoms": "Christmas Rom-Coms",
+  "@siloSectionSeasonalChristmasRomcoms": {
+    "description": "Title of a seasonal row on a Silo server's Home (christmas)"
+  },
+  "siloSectionSeasonalEasterFaith": "Easter Stories",
+  "@siloSectionSeasonalEasterFaith": {
+    "description": "Title of a seasonal row on a Silo server's Home (easter)"
+  },
+  "siloSectionSeasonalEasterFamily": "Easter Movies",
+  "@siloSectionSeasonalEasterFamily": {
+    "description": "Title of a seasonal row on a Silo server's Home (easter)"
+  },
+  "siloSectionSeasonalFamilyMovieNightFavorites": "Family Favorites",
+  "@siloSectionSeasonalFamilyMovieNightFavorites": {
+    "description": "Title of a seasonal row on a Silo server's Home (familyMovieNight)"
+  },
+  "siloSectionSeasonalFamilyMovieNight": "Family Movie Night",
+  "@siloSectionSeasonalFamilyMovieNight": {
+    "description": "Title of a seasonal row on a Silo server's Home (familyMovieNight)"
+  },
+  "siloSectionSeasonalHalloweenAnimated": "Animated Halloween",
+  "@siloSectionSeasonalHalloweenAnimated": {
+    "description": "Title of a seasonal row on a Silo server's Home (halloween)"
+  },
+  "siloSectionSeasonalHalloweenFamily": "Family Halloween",
+  "@siloSectionSeasonalHalloweenFamily": {
+    "description": "Title of a seasonal row on a Silo server's Home (halloween)"
+  },
+  "siloSectionSeasonalHalloweenFavorites": "Halloween Favorites",
+  "@siloSectionSeasonalHalloweenFavorites": {
+    "description": "Title of a seasonal row on a Silo server's Home (halloween)"
+  },
+  "siloSectionSeasonalHalloweenHorror": "Halloween Horror",
+  "@siloSectionSeasonalHalloweenHorror": {
+    "description": "Title of a seasonal row on a Silo server's Home (halloween)"
+  },
+  "siloSectionSeasonalHalloweenTv": "Halloween TV",
+  "@siloSectionSeasonalHalloweenTv": {
+    "description": "Title of a seasonal row on a Silo server's Home (halloween)"
+  },
+  "siloSectionSeasonalNewYearFavorites": "New Year's Movies",
+  "@siloSectionSeasonalNewYearFavorites": {
+    "description": "Title of a seasonal row on a Silo server's Home (newYear)"
+  },
+  "siloSectionSeasonalSaturdayMorningCartoons": "Saturday Morning Cartoons",
+  "@siloSectionSeasonalSaturdayMorningCartoons": {
+    "description": "Title of a seasonal row on a Silo server's Home (saturdayMorning)"
+  },
+  "siloSectionSeasonalSaturdayMorningModern": "Saturday Morning Favorites",
+  "@siloSectionSeasonalSaturdayMorningModern": {
+    "description": "Title of a seasonal row on a Silo server's Home (saturdayMorning)"
+  },
+  "siloSectionSeasonalSaturdayMorningNineties": "90s Saturday Mornings",
+  "@siloSectionSeasonalSaturdayMorningNineties": {
+    "description": "Title of a seasonal row on a Silo server's Home (saturdayMorning)"
+  },
+  "siloSectionSeasonalStPatricksIrishFilm": "Irish Film",
+  "@siloSectionSeasonalStPatricksIrishFilm": {
+    "description": "Title of a seasonal row on a Silo server's Home (stPatricks)"
+  },
+  "siloSectionSeasonalStPatricksIrishTv": "Irish TV",
+  "@siloSectionSeasonalStPatricksIrishTv": {
+    "description": "Title of a seasonal row on a Silo server's Home (stPatricks)"
+  },
+  "siloSectionSeasonalSummerBlockbusters": "Summer Blockbusters",
+  "@siloSectionSeasonalSummerBlockbusters": {
+    "description": "Title of a seasonal row on a Silo server's Home (summer)"
+  },
+  "siloSectionSeasonalSummerClassicSummer": "Classic Summer Movies",
+  "@siloSectionSeasonalSummerClassicSummer": {
+    "description": "Title of a seasonal row on a Silo server's Home (summer)"
+  },
+  "siloSectionSeasonalSummerNostalgia": "Summer Nostalgia",
+  "@siloSectionSeasonalSummerNostalgia": {
+    "description": "Title of a seasonal row on a Silo server's Home (summer)"
+  },
+  "siloSectionSeasonalThanksgivingFavorites": "Thanksgiving Movies",
+  "@siloSectionSeasonalThanksgivingFavorites": {
+    "description": "Title of a seasonal row on a Silo server's Home (thanksgiving)"
+  },
+  "siloSectionSeasonalThanksgivingFeelGood": "Feel-Good Favorites",
+  "@siloSectionSeasonalThanksgivingFeelGood": {
+    "description": "Title of a seasonal row on a Silo server's Home (thanksgiving)"
+  },
+  "siloSectionSeasonalValentinesFavorites": "Valentine's Favorites",
+  "@siloSectionSeasonalValentinesFavorites": {
+    "description": "Title of a seasonal row on a Silo server's Home (valentines)"
+  },
+  "siloSectionSeasonalValentinesLoveStories": "Classic Love Stories",
+  "@siloSectionSeasonalValentinesLoveStories": {
+    "description": "Title of a seasonal row on a Silo server's Home (valentines)"
+  },
+  "siloSectionSeasonalValentinesRomanticDramas": "Romantic Dramas",
+  "@siloSectionSeasonalValentinesRomanticDramas": {
+    "description": "Title of a seasonal row on a Silo server's Home (valentines)"
+  },
+  "siloSectionSeasonalValentinesRomcoms": "Valentine's Rom-Coms",
+  "@siloSectionSeasonalValentinesRomcoms": {
+    "description": "Title of a seasonal row on a Silo server's Home (valentines)"
+  },
+  "siloSectionSeasonalPicks": "Seasonal Picks",
+  "@siloSectionSeasonalPicks": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionTopGenre": "Top {genre}",
+  "@siloSectionTopGenre": {
+    "description": "Title of a row a Silo server offers for Home. {genre}: a genre name as the server sends it, not translated",
+    "placeholders": {
+      "genre": {
+        "type": "String"
+      }
+    }
+  },
+  "siloSectionTopPicksToday": "Top Picks Today",
+  "@siloSectionTopPicksToday": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionTopRated": "Top Rated",
+  "@siloSectionTopRated": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionTopRatedMovies": "Top Rated Movies",
+  "@siloSectionTopRatedMovies": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionTopRatedTv": "Top Rated TV",
+  "@siloSectionTopRatedTv": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionTrendingOnServer": "Trending on Server",
+  "@siloSectionTrendingOnServer": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "siloSectionTrendingThisWeek": "Trending This Week",
+  "@siloSectionTrendingThisWeek": {
+    "description": "Title of a row a Silo server offers for Home"
+  },
+  "recordingsScopeMine": "Mine",
+  "@recordingsScopeMine": {
+    "description": "Live TV recordings scope toggle: only recordings the signed-in user asked for"
+  },
+  "recordingsScopeEveryone": "Everyone",
+  "@recordingsScopeEveryone": {
+    "description": "Live TV recordings scope toggle: every recording on the server"
+  },
+  "myRecordings": "My Recordings",
+  "@myRecordings": {
+    "description": "Title of the list of recordings the signed-in user scheduled"
+  },
+  "myRecordingsEmpty": "Recordings you schedule will show up here.",
+  "@myRecordingsEmpty": {
+    "description": "Empty state of My Recordings"
+  },
+  "addToMyRecordings": "Add to My Recordings",
+  "@addToMyRecordings": {
+    "description": "Action: join a recording another user already scheduled"
+  },
+  "addedToMyRecordings": "Added to My Recordings",
+  "@addedToMyRecordings": {
+    "description": "Confirmation after the user adds a recording, or one being scheduled, to their own recordings"
+  },
+  "addSeriesToMyRecordings": "Add Series to My Recordings",
+  "@addSeriesToMyRecordings": {
+    "description": "Action: join a series recording another user already scheduled"
+  },
+  "ownerRecordingOne": "{name} is recording this",
+  "@ownerRecordingOne": {
+    "description": "Names the other users who are recording this (one other user)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ownerRecordingTwo": "{first} and {second} are recording this",
+  "@ownerRecordingTwo": {
+    "description": "Names the other users who are recording this (two other users)",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "ownerRecordingMany": "{count, plural, other{{count} other users are recording this}}",
+  "@ownerRecordingMany": {
+    "description": "Names the other users who are recording this (three or more other users)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ownerWaitingOne": "{name} is also waiting for this",
+  "@ownerWaitingOne": {
+    "description": "Names the other users also waiting for this incomplete recording (one other user)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ownerWaitingTwo": "{first} and {second} are also waiting for this",
+  "@ownerWaitingTwo": {
+    "description": "Names the other users also waiting for this incomplete recording (two other users)",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "ownerWaitingMany": "{count, plural, other{{count} other users are also waiting for this}}",
+  "@ownerWaitingMany": {
+    "description": "Names the other users also waiting for this incomplete recording (three or more other users)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sharedCancelOne": "{name} also has this in My Recordings. Cancelling stops it for everyone.",
+  "@sharedCancelOne": {
+    "description": "Warning before cancelling a shared recording (one other user)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sharedCancelTwo": "{first} and {second} also have this in My Recordings. Cancelling stops it for everyone.",
+  "@sharedCancelTwo": {
+    "description": "Warning before cancelling a shared recording (two other users)",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "sharedCancelMany": "{count, plural, other{{count} other users also have this in My Recordings. Cancelling stops it for everyone.}}",
+  "@sharedCancelMany": {
+    "description": "Warning before cancelling a shared recording (three or more other users)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sharedDeleteOne": "{name} also has this in My Recordings. Deleting removes it for everyone.",
+  "@sharedDeleteOne": {
+    "description": "Warning before deleting a shared recording (one other user)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sharedDeleteTwo": "{first} and {second} also have this in My Recordings. Deleting removes it for everyone.",
+  "@sharedDeleteTwo": {
+    "description": "Warning before deleting a shared recording (two other users)",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "sharedDeleteMany": "{count, plural, other{{count} other users also have this in My Recordings. Deleting removes it for everyone.}}",
+  "@sharedDeleteMany": {
+    "description": "Warning before deleting a shared recording (three or more other users)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sharedKeep": "Keep",
+  "@sharedKeep": {
+    "description": "Button: do not cancel or delete the shared recording"
+  },
+  "sharedCancelForEveryone": "Cancel for Everyone",
+  "@sharedCancelForEveryone": {
+    "description": "Button: cancel a shared recording for all users"
+  },
+  "sharedDeleteForEveryone": "Delete for Everyone",
+  "@sharedDeleteForEveryone": {
+    "description": "Button: delete a shared recording for all users"
+  },
+  "sharedSeriesChange": "Other users also record this series. Changes apply to everyone.",
+  "@sharedSeriesChange": {
+    "description": "Warning before changing a series recording other users share"
+  },
+  "sharedKeepAsIs": "Keep As Is",
+  "@sharedKeepAsIs": {
+    "description": "Button: leave the shared series recording unchanged"
+  },
+  "sharedChangeForEveryone": "Change for Everyone",
+  "@sharedChangeForEveryone": {
+    "description": "Button: change a shared series recording for all users"
+  },
+  "showOriginalTitle": "Show Original Title",
+  "@showOriginalTitle": {
+    "description": "Settings label for choosing how an item's original title is displayed"
+  },
+  "showOriginalTitleDetailsDescription": "Display the original title on detail pages when it differs from the localized title",
+  "@showOriginalTitleDetailsDescription": {
+    "description": "Subtitle for the Show Original Title setting on the Details Page settings screen"
+  },
+  "showOriginalTitleLibraryDescription": "Display the original title on library items when it differs from the localized title",
+  "@showOriginalTitleLibraryDescription": {
+    "description": "Subtitle for the Show Original Title setting on the Libraries settings screen"
+  },
+  "originalTitleModeOff": "Off",
+  "@originalTitleModeOff": {
+    "description": "Option label to show only the localized title"
+  },
+  "originalTitleModeReplace": "Show Original Title",
+  "@originalTitleModeReplace": {
+    "description": "Option label to replace the localized title with the original title"
+  },
+  "originalTitleModeSubtitle": "Show as Sub-Title",
+  "@originalTitleModeSubtitle": {
+    "description": "Option label to display the original title on a smaller line beneath the localized title"
+  },
+  "originalTitleModeParentheses": "Show in Parentheses",
+  "@originalTitleModeParentheses": {
+    "description": "Option label to append the original title in parentheses after the localized title"
+  },
+  "readerLayoutSingle": "Single",
+  "@readerLayoutSingle": {
+    "description": "Comic reader layout showing one page at a time"
+  },
+  "readerLayoutTwoPage": "Two-page",
+  "@readerLayoutTwoPage": {
+    "description": "Comic reader layout showing two pages side by side, like an open book"
+  },
+  "readerLayoutVertical": "Vertical",
+  "@readerLayoutVertical": {
+    "description": "Comic reader layout where pages run down one long strip you scroll, like a webtoon"
+  },
+  "readerRightToLeft": "Right to left (manga)",
+  "@readerRightToLeft": {
+    "description": "Comic reader reading direction where pages turn right to left, as in manga"
+  },
+  "readerLeftToRight": "Left to right",
+  "@readerLeftToRight": {
+    "description": "Comic reader reading direction where pages turn left to right"
+  },
+  "readerThumbnails": "Thumbnails",
+  "@readerThumbnails": {
+    "description": "Comic reader button that shows or hides a strip of small page previews"
+  },
+  "readerHighlight": "Highlight",
+  "@readerHighlight": {
+    "description": "Action that saves the selected text of a book as a highlight"
+  },
+  "readerHighlightSaved": "Highlight saved",
+  "@readerHighlightSaved": {
+    "description": "Message shown after the selected text of a book was saved as a highlight"
+  },
+  "readerTextSelected": "Text selected",
+  "@readerTextSelected": {
+    "description": "Message shown while text is selected in a book, next to the Highlight action"
+  },
+  "readerSearchInDocument": "Search in document",
+  "@readerSearchInDocument": {
+    "description": "Hint in the search field of the PDF reader"
+  },
+  "readerContents": "Contents",
+  "@readerContents": {
+    "description": "Book reader button and panel listing chapters, bookmarks and highlights"
+  },
+  "readerHighlights": "Highlights",
+  "@readerHighlights": {
+    "description": "Tab in the book reader contents panel listing the saved highlights"
+  },
+  "readerNoHighlights": "No highlights yet",
+  "@readerNoHighlights": {
+    "description": "Shown in the book reader contents panel before any text was highlighted"
+  },
+  "readerSettings": "Reading settings",
+  "@readerSettings": {
+    "description": "Tooltip of the book reader button that opens text size, font and page color settings"
+  },
+  "readerThemeOriginal": "Original",
+  "@readerThemeOriginal": {
+    "description": "Book reader page color that follows the app light or dark theme"
+  },
+  "readerThemePaper": "Paper",
+  "@readerThemePaper": {
+    "description": "Book reader page color, a warm sepia like old paper"
+  },
+  "readerThemeQuiet": "Quiet",
+  "@readerThemeQuiet": {
+    "description": "Book reader page color, a soft dark gray"
+  },
+  "readerThemeCalm": "Calm",
+  "@readerThemeCalm": {
+    "description": "Book reader page color, a soft warm tone"
+  },
+  "readerThemeNight": "Night",
+  "@readerThemeNight": {
+    "description": "Book reader page color, black with light text"
+  },
+  "readerFontSystem": "System",
+  "@readerFontSystem": {
+    "description": "Book reader font choice that uses the device font"
+  },
+  "readerFontSerif": "Serif",
+  "@readerFontSerif": {
+    "description": "Book reader font choice for a serif typeface"
+  },
+  "readerFontSans": "Sans",
+  "@readerFontSans": {
+    "description": "Book reader font choice for a sans serif typeface"
+  },
+  "readerFontMono": "Mono",
+  "@readerFontMono": {
+    "description": "Book reader font choice for a monospaced typeface"
+  },
+  "readerJustify": "Justify",
+  "@readerJustify": {
+    "description": "Book reader toggle that lines up text on both the left and right edges"
+  },
+  "readerBold": "Bold",
+  "@readerBold": {
+    "description": "Book reader toggle that makes all text heavier"
+  },
+  "readerScroll": "Scroll",
+  "@readerScroll": {
+    "description": "Book reader toggle that scrolls through the book instead of turning pages"
+  },
+  "readerInvertColors": "Invert colors",
+  "@readerInvertColors": {
+    "description": "Comic reader button that swaps the page colors, white for black"
+  },
+  "readerMarkRead": "Mark read",
+  "@readerMarkRead": {
+    "description": "Book reader contents panel action that marks the book as finished"
+  },
+  "readerReload": "Reload",
+  "@readerReload": {
+    "description": "Book reader contents panel action that downloads and opens the book again"
+  },
+  "readerFontBook": "Book",
+  "@readerFontBook": {
+    "description": "Book reader font choice that keeps the book's own fonts, line spacing and alignment"
+  },
+  "readerLinkFailed": "Couldn't open this link",
+  "@readerLinkFailed": {
+    "description": "Message shown when a web or mail link in a book can't be opened on this device"
+  },
+  "readerFitPage": "Fit page",
+  "@readerFitPage": {
+    "description": "Comic reader button showing the whole page on screen"
+  },
+  "readerFitWidth": "Fit width",
+  "@readerFitWidth": {
+    "description": "Comic reader button making the page as wide as the screen, scrolling down through it"
+  },
+  "readerFitHeight": "Fit height",
+  "@readerFitHeight": {
+    "description": "Comic reader button making the page as tall as the screen, scrolling across it"
+  },
+  "readerZoom": "Zoom",
+  "@readerZoom": {
+    "description": "Comic reader button on TV that zooms into the page, which the remote then moves around"
+  },
+  "readerReadNextIssue": "Read next issue",
+  "@readerReadNextIssue": {
+    "description": "Button at the end of a comic that opens the next issue in the series"
+  },
+  "readerPdfWrongPassword": "That password doesn't open this PDF",
+  "@readerPdfWrongPassword": {
+    "description": "Shown under the password field when the password typed for a locked PDF was wrong"
+  },
+  "shufflePickBadge": "HELP ME PICK",
+  "@shufflePickBadge": {
+    "description": "Help me pick shuffle: label on the pill at the top of the shuffle opened from the nav"
+  },
+  "shufflePickProgress": "Question {current} of {total}",
+  "@shufflePickProgress": {
+    "description": "Help me pick shuffle: which question is showing",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "shufflePickProgressShort": "{current} of {total}",
+  "@shufflePickProgressShort": {
+    "description": "Help me pick shuffle: short question counter on phones",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "shufflePickYourAnswers": "YOUR ANSWERS",
+  "@shufflePickYourAnswers": {
+    "description": "Help me pick shuffle: heading over the list of questions and answers on TV"
+  },
+  "shufflePickChange": "Change",
+  "@shufflePickChange": {
+    "description": "Help me pick shuffle: button beside an answer that reopens its question"
+  },
+  "shufflePickQuestionCaption": "QUESTION {number}",
+  "@shufflePickQuestionCaption": {
+    "description": "Help me pick shuffle: small caption above the question",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "shufflePickTypeTitle": "Movie or a show?",
+  "@shufflePickTypeTitle": {
+    "description": "Help me pick shuffle: first question"
+  },
+  "shufflePickTypeSub": "Pick one, or let it be either.",
+  "@shufflePickTypeSub": {
+    "description": "Help me pick shuffle: hint under the first question"
+  },
+  "shufflePickMovie": "A movie",
+  "@shufflePickMovie": {
+    "description": "Help me pick shuffle: answer and answer chip for a movie"
+  },
+  "shufflePickShow": "A show",
+  "@shufflePickShow": {
+    "description": "Help me pick shuffle: answer and answer chip for a TV show"
+  },
+  "shufflePickEither": "Either",
+  "@shufflePickEither": {
+    "description": "Help me pick shuffle: answer that leaves a question open"
+  },
+  "shufflePickAnythingGoes": "Anything goes",
+  "@shufflePickAnythingGoes": {
+    "description": "Help me pick shuffle: hint under Either on the movie or show question"
+  },
+  "shufflePickMovieOrShow": "Movie or show",
+  "@shufflePickMovieOrShow": {
+    "description": "Help me pick shuffle: answer chip when the user picked Either for movie or show"
+  },
+  "shufflePickMovieCount": "{count, plural, =1{1 movie} other{{count} movies}}",
+  "@shufflePickMovieCount": {
+    "description": "Help me pick shuffle: how many movies a choice holds",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "shufflePickShowCount": "{count, plural, =1{1 show} other{{count} shows}}",
+  "@shufflePickShowCount": {
+    "description": "Help me pick shuffle: how many shows a choice holds",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "shufflePickTitleCount": "{count, plural, =1{1 title} other{{count} titles}}",
+  "@shufflePickTitleCount": {
+    "description": "Help me pick shuffle: how many movies and shows a library holds",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "shufflePickLibraryTitle": "Which library?",
+  "@shufflePickLibraryTitle": {
+    "description": "Help me pick shuffle: library question"
+  },
+  "shufflePickLibrarySubMovies": "Only libraries with movies are listed.",
+  "@shufflePickLibrarySubMovies": {
+    "description": "Help me pick shuffle: hint under the library question after picking a movie"
+  },
+  "shufflePickLibrarySubShows": "Only libraries with shows are listed.",
+  "@shufflePickLibrarySubShows": {
+    "description": "Help me pick shuffle: hint under the library question after picking a show"
+  },
+  "shufflePickLibrarySubBoth": "Only libraries with movies or shows are listed.",
+  "@shufflePickLibrarySubBoth": {
+    "description": "Help me pick shuffle: hint under the library question after picking Either"
+  },
+  "shufflePickAllLibraries": "All libraries",
+  "@shufflePickAllLibraries": {
+    "description": "Help me pick shuffle: answer that searches every library"
+  },
+  "shufflePickGenreTitle": "Any genre in mind?",
+  "@shufflePickGenreTitle": {
+    "description": "Help me pick shuffle: genre question"
+  },
+  "shufflePickGenreSub": "Pick one, or leave it open.",
+  "@shufflePickGenreSub": {
+    "description": "Help me pick shuffle: hint under the genre question"
+  },
+  "shufflePickAnyGenre": "Any genre",
+  "@shufflePickAnyGenre": {
+    "description": "Help me pick shuffle: answer that allows every genre"
+  },
+  "shufflePickTimeTitle": "How much time do you have?",
+  "@shufflePickTimeTitle": {
+    "description": "Help me pick shuffle: runtime question, asked for movies only"
+  },
+  "shufflePickTimeSub": "We'll only pick movies that fit.",
+  "@shufflePickTimeSub": {
+    "description": "Help me pick shuffle: hint under the runtime question"
+  },
+  "shufflePickTimeShort": "Under 90 minutes",
+  "@shufflePickTimeShort": {
+    "description": "Help me pick shuffle: runtime answer for short movies"
+  },
+  "shufflePickTimeShortHint": "Something quick",
+  "@shufflePickTimeShortHint": {
+    "description": "Help me pick shuffle: hint under Under 90 minutes"
+  },
+  "shufflePickTimeNormal": "About 2 hours",
+  "@shufflePickTimeNormal": {
+    "description": "Help me pick shuffle: runtime answer for movies between 90 and 140 minutes"
+  },
+  "shufflePickTimeNormalHint": "A normal movie night",
+  "@shufflePickTimeNormalHint": {
+    "description": "Help me pick shuffle: hint under About 2 hours"
+  },
+  "shufflePickTimeLong": "An epic",
+  "@shufflePickTimeLong": {
+    "description": "Help me pick shuffle: runtime answer for movies over 140 minutes"
+  },
+  "shufflePickTimeLongHint": "Long ones welcome",
+  "@shufflePickTimeLongHint": {
+    "description": "Help me pick shuffle: hint under An epic"
+  },
+  "shufflePickDoesntMatter": "Doesn't matter",
+  "@shufflePickDoesntMatter": {
+    "description": "Help me pick shuffle: answer or hint that leaves a question open"
+  },
+  "shufflePickAnyLength": "Any length",
+  "@shufflePickAnyLength": {
+    "description": "Help me pick shuffle: hint and answer chip when runtime doesn't matter"
+  },
+  "shufflePickSeenTitle": "Seen it before?",
+  "@shufflePickSeenTitle": {
+    "description": "Help me pick shuffle: watched question"
+  },
+  "shufflePickSeenSub": "Stick to new ones, or go back to an old favorite.",
+  "@shufflePickSeenSub": {
+    "description": "Help me pick shuffle: hint under the watched question"
+  },
+  "shufflePickSomethingNew": "Something new",
+  "@shufflePickSomethingNew": {
+    "description": "Help me pick shuffle: answer and chip for titles not watched yet"
+  },
+  "shufflePickSomethingNewHint": "Haven't watched it",
+  "@shufflePickSomethingNewHint": {
+    "description": "Help me pick shuffle: hint under Something new"
+  },
+  "shufflePickRewatch": "A rewatch",
+  "@shufflePickRewatch": {
+    "description": "Help me pick shuffle: answer and chip for titles already watched"
+  },
+  "shufflePickRewatchHint": "An old favorite",
+  "@shufflePickRewatchHint": {
+    "description": "Help me pick shuffle: hint under A rewatch"
+  },
+  "shufflePickSeenOrNot": "Seen or not",
+  "@shufflePickSeenOrNot": {
+    "description": "Help me pick shuffle: answer chip when watched doesn't matter"
+  },
+  "shufflePickProgressTitle": "Something new or keep watching?",
+  "@shufflePickProgressTitle": {
+    "description": "Help me pick shuffle: question for shows about whether they were started"
+  },
+  "shufflePickProgressSub": "Start a new show or pick one back up.",
+  "@shufflePickProgressSub": {
+    "description": "Help me pick shuffle: hint under the show progress question"
+  },
+  "shufflePickStartNew": "Start something new",
+  "@shufflePickStartNew": {
+    "description": "Help me pick shuffle: answer for shows not started yet"
+  },
+  "shufflePickStartNewHint": "Shows you haven't started",
+  "@shufflePickStartNewHint": {
+    "description": "Help me pick shuffle: hint under Start something new"
+  },
+  "shufflePickKeepWatching": "Keep watching",
+  "@shufflePickKeepWatching": {
+    "description": "Help me pick shuffle: answer and chip for shows already started"
+  },
+  "shufflePickKeepWatchingHint": "Pick up where you left off",
+  "@shufflePickKeepWatchingHint": {
+    "description": "Help me pick shuffle: hint under Keep watching"
+  },
+  "shufflePickNewOrStarted": "New or started",
+  "@shufflePickNewOrStarted": {
+    "description": "Help me pick shuffle: answer chip when show progress doesn't matter"
+  },
+  "shufflePickSurprise": "Surprise me",
+  "@shufflePickSurprise": {
+    "description": "Help me pick shuffle: the nav entry that opens it, in the top bar, sidebar and phone hub"
+  },
+  "shufflePickPicked": "PICKED FOR YOU",
+  "@shufflePickPicked": {
+    "description": "Help me pick shuffle: caption above the pick"
+  },
+  "shufflePickClosest": "CLOSEST MATCH",
+  "@shufflePickClosest": {
+    "description": "Help me pick shuffle: caption above a pick that ignores some answers"
+  },
+  "shufflePickRelaxed": "{count, plural, =1{Nothing matched every answer, so this pick ignores your {answers} answer.} other{Nothing matched every answer, so this pick ignores your {answers} answers.}}",
+  "@shufflePickRelaxed": {
+    "description": "Help me pick shuffle: note when answers were dropped to find a pick. answers is a list like 'time and genre'",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "answers": {
+        "type": "String"
+      }
+    }
+  },
+  "shufflePickRelaxSeen": "seen it",
+  "@shufflePickRelaxSeen": {
+    "description": "Help me pick shuffle: names the watched answer inside the note about ignored answers"
+  },
+  "shufflePickRelaxProgress": "new or started",
+  "@shufflePickRelaxProgress": {
+    "description": "Help me pick shuffle: names the show progress answer inside the note about ignored answers"
+  },
+  "shufflePickRelaxTime": "time",
+  "@shufflePickRelaxTime": {
+    "description": "Help me pick shuffle: names the runtime answer inside the note about ignored answers"
+  },
+  "shufflePickRelaxGenre": "genre",
+  "@shufflePickRelaxGenre": {
+    "description": "Help me pick shuffle: names the genre answer inside the note about ignored answers"
+  },
+  "shufflePickRelaxLibrary": "library",
+  "@shufflePickRelaxLibrary": {
+    "description": "Help me pick shuffle: names the library answer inside the note about ignored answers"
+  },
+  "shufflePickAnd": "{first} and {second}",
+  "@shufflePickAnd": {
+    "description": "Help me pick shuffle: joins two ignored answers in the note",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "shufflePickMoreInfo": "More info",
+  "@shufflePickMoreInfo": {
+    "description": "Help me pick shuffle: opens the pick's details page"
+  },
+  "shufflePickNotThisOne": "Not this one",
+  "@shufflePickNotThisOne": {
+    "description": "Help me pick shuffle: shows the next pick"
+  },
+  "shufflePickShuffleAgain": "Shuffle again",
+  "@shufflePickShuffleAgain": {
+    "description": "Help me pick shuffle: picks again when only one title matched"
+  },
+  "shufflePickStartOver": "Start over",
+  "@shufflePickStartOver": {
+    "description": "Help me pick shuffle: clears the answers and asks again"
+  },
+  "shufflePickCount": "{total, plural, =1{Pick {current} of 1 match} other{Pick {current} of {total} matches}}",
+  "@shufflePickCount": {
+    "description": "Help me pick shuffle: which pick is showing out of every match",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "shufflePickAlsoFits": "ALSO FITS",
+  "@shufflePickAlsoFits": {
+    "description": "Help me pick shuffle: heading over other titles that match"
+  },
+  "shufflePickInProgress": "In progress",
+  "@shufflePickInProgress": {
+    "description": "Help me pick shuffle: badge on a pick the user started"
+  },
+  "shufflePickNothing": "Nothing to pick from",
+  "@shufflePickNothing": {
+    "description": "Help me pick shuffle: shown when no title matches even after ignoring answers"
+  },
+  "shufflePickLoadFailed": "Couldn't load from the server.",
+  "@shufflePickLoadFailed": {
+    "description": "Help me pick shuffle: shown when a request fails, above a retry button"
+  },
+  "subtitleSyncTitle": "Sync to audio",
+  "@subtitleSyncTitle": {
+    "description": "Silo subtitle sync: track picker row and panel title"
+  },
+  "subtitleSyncAction": "Sync",
+  "@subtitleSyncAction": {
+    "description": "Silo subtitle sync: button that starts lining the subtitle up with the audio"
+  },
+  "subtitleSyncReset": "Reset timing",
+  "@subtitleSyncReset": {
+    "description": "Silo subtitle sync: button that puts back the subtitle's original timing"
+  },
+  "subtitleSyncOriginalTiming": "Original timing",
+  "@subtitleSyncOriginalTiming": {
+    "description": "Silo subtitle sync: the subtitle's timing was never moved"
+  },
+  "subtitleSyncHint": "The server listens to the audio and moves the subtitles to match. On a long video this can take a few minutes.",
+  "@subtitleSyncHint": {
+    "description": "Silo subtitle sync: explanation under the panel title"
+  },
+  "subtitleSyncQueued": "Waiting for the server",
+  "@subtitleSyncQueued": {
+    "description": "Silo subtitle sync: job is queued"
+  },
+  "subtitleSyncAnalyzing": "Listening to the audio",
+  "@subtitleSyncAnalyzing": {
+    "description": "Silo subtitle sync: job is reading the audio"
+  },
+  "subtitleSyncMatching": "Matching the subtitles",
+  "@subtitleSyncMatching": {
+    "description": "Silo subtitle sync: job is aligning the cues"
+  },
+  "subtitleSyncAlreadySynced": "The subtitles already match the audio.",
+  "@subtitleSyncAlreadySynced": {
+    "description": "Silo subtitle sync: job found nothing to change"
+  },
+  "subtitleSyncNoMatch": "These subtitles don't match the audio. They're probably for another release.",
+  "@subtitleSyncNoMatch": {
+    "description": "Silo subtitle sync: job found no alignment"
+  },
+  "subtitleSyncNoAudio": "The server can't read this video's audio.",
+  "@subtitleSyncNoAudio": {
+    "description": "Silo subtitle sync: job failed, no readable audio"
+  },
+  "subtitleSyncUnavailable": "The server can't sync subtitles right now. Try again later.",
+  "@subtitleSyncUnavailable": {
+    "description": "Silo subtitle sync: job failed, no worker could analyze the audio"
+  },
+  "subtitleSyncChanged": "The subtitles changed while they were being synced. Try again.",
+  "@subtitleSyncChanged": {
+    "description": "Silo subtitle sync: job failed because the subtitle changed"
+  },
+  "subtitleSyncFailed": "The subtitles couldn't be synced.",
+  "@subtitleSyncFailed": {
+    "description": "Silo subtitle sync: job failed for another reason"
+  },
+  "subtitleSyncResetDone": "Original timing restored.",
+  "@subtitleSyncResetDone": {
+    "description": "Silo subtitle sync: after Reset timing"
+  },
+  "subtitleSyncError": "Couldn't reach the server's subtitle sync.",
+  "@subtitleSyncError": {
+    "description": "Silo subtitle sync: a request failed"
+  },
+  "subtitleSyncForbidden": "This account can't sync subtitles.",
+  "@subtitleSyncForbidden": {
+    "description": "Silo subtitle sync: the server refused (demo account)"
+  },
+  "subtitleSyncSynced": "Synced ({offset})",
+  "@subtitleSyncSynced": {
+    "description": "Silo subtitle sync: job moved the subtitles; offset like +1200 ms",
+    "placeholders": {
+      "offset": {
+        "type": "String"
+      }
+    }
+  },
+  "subtitleSyncStillRunning": "The server is still syncing. The new timing shows the next time the subtitles load.",
+  "@subtitleSyncStillRunning": {
+    "description": "Silo subtitle sync: Moonfin stopped following a job that was still running"
   }
 }

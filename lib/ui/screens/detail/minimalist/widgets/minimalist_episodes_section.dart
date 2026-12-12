@@ -9,12 +9,17 @@ import '../../../../../data/viewmodels/item_detail_view_model.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../../preference/user_preferences.dart';
 import '../../../../../util/artwork_request_size.dart';
+import '../../../../../util/overview_text.dart';
 import '../../../../navigation/destinations.dart';
 import '../../../../widgets/focus/context_menu_sheet.dart';
 import '../../../../widgets/focus/hub_focus_memory.dart';
 import '../../../../../util/focus/scroll_utils.dart';
 import '../../../../widgets/focus/locked_focus_row.dart';
 import '../../../../widgets/scroll_edge_arrows.dart';
+import '../../../../widgets/seerr/seerr_image_urls.dart';
+import '../../../../widgets/seerr/seerr_item_status.dart';
+import '../../../../widgets/seerr/seerr_request_dialog.dart';
+import '../../../../widgets/seerr/seerr_status_dot.dart';
 import '../../../../widgets/sliding_pill_tabs.dart';
 import '../../detail_episode_images.dart';
 import '../../detail_layout_metrics.dart';
@@ -35,10 +40,21 @@ class MinimalistEpisodesSection extends StatefulWidget {
   /// so the section takes the answer rather than asking again.
   final bool landscape;
 
-  /// The most the whole section may take, when whatever holds it has a fixed
-  /// amount to give. The still is what shrinks, since the title and the
-  /// buttons above it aren't negotiable.
+  /// The height the section is sized to, when whatever holds it has a fixed
+  /// amount to give. The still is what shrinks to make room for the title,
+  /// since the buttons above it aren't negotiable. The descriptions come on
+  /// top of it unless [fixedHeight] says it's a ceiling.
   final double? maxHeight;
+
+  /// Whether [maxHeight] is a hard ceiling. A page that scrolls lets the rail
+  /// grow by the descriptions, while a fixed screen drops them when they
+  /// don't fit.
+  final bool fixedHeight;
+
+  /// Whether the cards carry each episode's description, runtime and
+  /// progress. Minimalist leaves them off unless the viewer turns them on,
+  /// while the styles that borrow this rail always show them.
+  final bool details;
 
   /// Whatever sits at the top of this section, which is the season tabs when
   /// there are seasons to choose between and the episode rail when there are
@@ -59,6 +75,8 @@ class MinimalistEpisodesSection extends StatefulWidget {
     required this.prefs,
     required this.landscape,
     this.maxHeight,
+    this.fixedHeight = false,
+    this.details = false,
     this.episodesFocusNode,
     this.onVerticalNavigation,
     this.onLeftEdge,
@@ -76,6 +94,11 @@ class _MinimalistEpisodesSectionState extends State<MinimalistEpisodesSection> {
   bool _loadStarted = false;
   bool _startedOnEpisode = false;
 
+  /// The season the rail opened on its start episode in. Kept, so a next up
+  /// that moves on (an episode marked watched) doesn't switch the season
+  /// under the viewer.
+  int? _openedIn;
+
   /// One card and the gap after it, from the last layout.
   double _railStride = 0;
 
@@ -83,6 +106,13 @@ class _MinimalistEpisodesSectionState extends State<MinimalistEpisodesSection> {
   bool get _isSeries => _vm.item?.type == 'Series';
   bool get _isSeason => _vm.item?.type == 'Season';
   bool get _isEpisode => _vm.item?.type == 'Episode';
+
+  /// A show only in Seerr has no episodes, only seasons to request.
+  bool get _isSeerrShow => _isSeries && _vm.isSeerrOnly;
+
+  /// The episode the rail opens on: the page's own, or on a series the one
+  /// up next.
+  AggregatedItem? get _startEpisode => _isEpisode ? _vm.item : _vm.nextUp;
 
   @override
   void initState() {
@@ -100,7 +130,7 @@ class _MinimalistEpisodesSectionState extends State<MinimalistEpisodesSection> {
   /// one, has to ask for every season's worth, once, so the tabs can filter a
   /// list that's already here.
   void _beginEpisodesLoad() {
-    if (_loadStarted || !(_isSeries || _isEpisode)) return;
+    if (_loadStarted || !(_isSeries || _isEpisode) || _isSeerrShow) return;
     _loadStarted = true;
     final viewModel = _vm;
     if (viewModel.seriesEpisodes.isNotEmpty) return;
@@ -154,20 +184,28 @@ class _MinimalistEpisodesSectionState extends State<MinimalistEpisodesSection> {
     });
   }
 
-  /// On an episode, the rail opens on it rather than on the season's first,
-  /// both where it's scrolled to and where focus lands coming down into it.
-  /// Once only, and not over a place the viewer already left the rail at.
+  /// On an episode, or a series with one up next, the rail opens on it
+  /// rather than on the season's first, both where it's scrolled to and
+  /// where focus lands coming down into it. Once only, and not over a place
+  /// the viewer already left the rail at.
   void _startOnEpisode(List<AggregatedItem> episodes, int? season) {
-    if (_startedOnEpisode || !_isEpisode) return;
-    final current = episodes.indexWhere((e) => e.id == _vm.item?.id);
+    final start = _startEpisode;
+    if (_startedOnEpisode || start == null) return;
+    // Next up can arrive after the viewer has picked a season of their own.
+    if (!_isEpisode && _selectedSeason != null) return;
+    final current = episodes.indexWhere((e) => e.id == start.id);
     // Not in this list yet, while the series' episodes are still arriving.
     if (current < 0) return;
     _startedOnEpisode = true;
+    _openedIn = season;
     final hubKey = _hubKey(season);
     if (current > 0 && HubFocusMemory.peek(hubKey) == null) {
       HubFocusMemory.set(hubKey, current);
     }
-    _showRememberedEpisode(season);
+    // A rail built before next up arrived still holds the first episode.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _railKey.currentState?.showFromMemory();
+    });
   }
 
   void _showEpisodeMenu(BuildContext context, AggregatedItem episode) {
@@ -192,49 +230,204 @@ class _MinimalistEpisodesSectionState extends State<MinimalistEpisodesSection> {
     _isEpisode ? context.pushReplacement(location) : context.push(location);
   }
 
-  /// The room under the still. Measured rather than guessed, or a larger user
-  /// scale clips the second line of the title.
-  double _titleBlockHeight(BuildContext context, double cardWidth) {
-    final line =
-        MediaQuery.textScalerOf(context)
-            .scale(MinimalistEpisodeCard.titleFontSize(cardWidth)) *
-        MinimalistEpisodeCard.titleLineHeight;
-    return MinimalistEpisodeCard.titleGap +
-        line * MinimalistEpisodeCard.titleMaxLines;
+  /// Whether the cards want their descriptions, before any ceiling has a say.
+  bool get _wantsDescriptions =>
+      widget.details &&
+      !_isSeerrShow &&
+      !hidesMediaDescription(
+        itemType: 'Episode',
+        prefs: widget.prefs,
+        isSeerr: _vm.isSeerrOnly,
+      );
+
+  /// Whether the cards carry their descriptions at [cardWidth]. Asked of the
+  /// settings and the room alone, so the rail keeps its height while the
+  /// episodes are still on their way.
+  bool _showDescriptions(
+    BuildContext context,
+    double cardWidth,
+    bool showTabs,
+  ) {
+    if (!_wantsDescriptions) return false;
+    final budget = widget.maxHeight;
+    if (!widget.fixedHeight || budget == null || !budget.isFinite) return true;
+    final chrome = showTabs ? SlidingPillTabs.height + _kTabsToRail : 0.0;
+    return chrome + _railHeight(context, cardWidth, description: true) <=
+        budget;
   }
 
-  double _railHeight(BuildContext context, double cardWidth) =>
-      cardWidth * 9 / 16 + _titleBlockHeight(context, cardWidth);
+  /// The room under the still. Measured rather than guessed, or a larger user
+  /// scale clips the second line of the title.
+  double _textBlockHeight(
+    BuildContext context,
+    double cardWidth, {
+    required bool description,
+  }) => MinimalistEpisodeCard.textHeight(
+    MediaQuery.textScalerOf(context),
+    cardWidth,
+    description: description,
+  );
 
-  /// How tall the still may be, once the tabs and the title have taken their
+  double _railHeight(
+    BuildContext context,
+    double cardWidth, {
+    required bool description,
+  }) =>
+      cardWidth * 9 / 16 +
+      _textBlockHeight(context, cardWidth, description: description);
+
+  /// How tall the still may be, once the tabs and the text have taken their
   /// share of whatever the layout allowed.
   ///
-  /// The title is reserved at the larger of the two faces, since the width it
+  /// The text is reserved at the larger of the two faces, since the width it
   /// will be drawn at is the thing this is working out. Reserving the smaller
   /// one would leave the second line nowhere to go on any card wide enough to
-  /// step up.
-  double? _stillBudget(BuildContext context, bool showTabs) {
+  /// step up. With [description] the descriptions are reserved as well.
+  double? _stillBudget(
+    BuildContext context,
+    bool showTabs, {
+    required bool description,
+  }) {
     final budget = widget.maxHeight;
     if (budget == null || !budget.isFinite) return null;
     final chrome = showTabs ? SlidingPillTabs.height + _kTabsToRail : 0.0;
-    return budget - chrome - _titleBlockHeight(context, double.infinity);
+    return budget -
+        chrome -
+        _textBlockHeight(context, double.infinity, description: description);
+  }
+
+  /// A rail that may grow sizes its stills from the title alone, so the
+  /// descriptions add to it. A fixed one has nowhere to grow, so its stills
+  /// shrink to make room for them, unless even that can't fit them.
+  double _cardWidth(
+    BuildContext context,
+    BoxConstraints constraints,
+    bool showTabs,
+  ) {
+    double width({required bool description}) => minimalistEpisodeCardWidth(
+      constraints.maxWidth,
+      landscape: widget.landscape,
+      maxStillHeight: _stillBudget(
+        context,
+        showTabs,
+        description: description,
+      ),
+      prefs: widget.prefs,
+      descriptions: _wantsDescriptions,
+    );
+    if (widget.fixedHeight && _wantsDescriptions) {
+      final described = width(description: true);
+      if (_showDescriptions(context, described, showTabs)) return described;
+    }
+    return width(description: false);
+  }
+
+  /// The show's seasons in the episodes' place, each card asking Seerr for
+  /// its own season.
+  Widget _buildSeerrSeasons(BuildContext context) {
+    final seerr = _vm.seerr;
+    final seasons = _vm.seasons;
+    if (seerr == null || seasons.isEmpty) return const SizedBox.shrink();
+    final status = seerrItemSeasonStatus(_vm);
+    void request(AggregatedItem season) =>
+        showSeerrSeasonRequestDialog(context, seerr, season.indexNumber ?? 0);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cardWidth = _cardWidth(context, constraints, false);
+        final railHeight = _railHeight(context, cardWidth, description: false);
+        return SizedBox(
+          key: const ValueKey('minimalist-seerr-seasons'),
+          height: railHeight,
+          child: ScrollEdgeArrows(
+            controller: _railController,
+            child: LockedFocusRow<AggregatedItem>(
+              key: _railKey,
+              items: seasons,
+              itemKey: (item, _) => item.id,
+              hubKey: _hubKey(null),
+              itemExtent: cardWidth,
+              itemSpacing: minimalistEpisodeRailGap(
+                landscape: widget.landscape,
+              ),
+              height: railHeight,
+              controller: _railController,
+              focusNode: widget.episodesFocusNode,
+              onLeftEdge: widget.onLeftEdge,
+              clipBehavior: Clip.none,
+              onTap: (_, season) => request(season),
+              onVerticalNavigation: (isUp) =>
+                  widget.onVerticalNavigation?.call(isUp) ?? false,
+              itemBuilder: (context, season, index, isFocused) {
+                final poster = season.rawData['PosterPath'] as String?;
+                final seasonStatus = status[season.indexNumber];
+                return MinimalistEpisodeCard(
+                  episode: season,
+                  width: cardWidth,
+                  isFocused: isFocused,
+                  imageUrl: poster == null || poster.isEmpty
+                      ? null
+                      : seerrImageUrl(seerrPosterBase, poster),
+                  badge: SeerrMediaStatus.hasDot(seasonStatus)
+                      ? SeerrStatusDot(status: seasonStatus, size: 22)
+                      : null,
+                  onTap: () => request(season),
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_isSeerrShow) return _buildSeerrSeasons(context);
     final l10n = AppLocalizations.of(context);
     final all = _allEpisodes;
-    if (all.isEmpty) return const SizedBox.shrink();
+    if (all.isEmpty) {
+      // The card's copy may already have started the load, so the model, not
+      // this widget's own call, says whether it's done.
+      if (!_loadStarted ||
+          _vm.seriesEpisodesLoaded ||
+          _vm.seriesEpisodesFailed) {
+        return const SizedBox.shrink();
+      }
+      // Holds the rail's room while a show's episodes are on their way, so
+      // the title and buttons above it don't jump up when they land.
+      // Until the seasons are in, the show's season count says whether
+      // there'll be tabs.
+      final seasonCount = _vm.seasonsLoaded
+          ? _vm.seasons.length
+          : (_vm.item?.childCount ?? 0);
+      final showTabs = seasonCount > 1;
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final cardWidth = _cardWidth(context, constraints, showTabs);
+          return SizedBox(
+            height:
+                (showTabs ? SlidingPillTabs.height + _kTabsToRail : 0) +
+                _railHeight(
+                  context,
+                  cardWidth,
+                  description: _showDescriptions(context, cardWidth, showTabs),
+                ),
+          );
+        },
+      );
+    }
 
     final seasons = _seasonNumbers(all);
-    // Landing on an episode opens its own season rather than the first one.
-    final arrivedIn = _isEpisode ? _vm.item?.parentIndexNumber : null;
+    // Landing on an episode opens its own season rather than the first one,
+    // and a series opens the season of the episode up next.
+    final arrivedIn = _openedIn ?? _startEpisode?.parentIndexNumber;
     final fallback = arrivedIn != null && seasons.contains(arrivedIn)
         ? arrivedIn
         : (seasons.isEmpty ? null : seasons.first);
     final selected = _selectedSeason != null && seasons.contains(_selectedSeason)
         ? _selectedSeason!
         : fallback;
+    _vm.pickSeason(selected);
 
     // The server lists specials where they aired among the seasons, so the
     // Specials tab would come out of number order without this.
@@ -252,13 +445,13 @@ class _MinimalistEpisodesSectionState extends State<MinimalistEpisodesSection> {
     // layout put either side of it, rather than the width of the screen.
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cardWidth = minimalistEpisodeCardWidth(
-          constraints.maxWidth,
-          landscape: widget.landscape,
-          maxStillHeight: _stillBudget(context, showTabs),
-          prefs: widget.prefs,
+        final cardWidth = _cardWidth(context, constraints, showTabs);
+        final descriptions = _showDescriptions(context, cardWidth, showTabs);
+        final railHeight = _railHeight(
+          context,
+          cardWidth,
+          description: descriptions,
         );
-        final railHeight = _railHeight(context, cardWidth);
         _railStride =
             cardWidth + minimalistEpisodeRailGap(landscape: widget.landscape);
         _startOnEpisode(episodes, selected);
@@ -302,6 +495,13 @@ class _MinimalistEpisodesSectionState extends State<MinimalistEpisodesSection> {
                   height: railHeight,
                   controller: _railController,
                   focusNode: showTabs ? null : widget.episodesFocusNode,
+                  // Once the viewer is in the rail, a late next up leaves it
+                  // alone.
+                  onFocusChange: (has) {
+                    if (!has || _startedOnEpisode) return;
+                    _startedOnEpisode = true;
+                    _openedIn = selected;
+                  },
                   onLeftEdge: widget.onLeftEdge,
                   clipBehavior: Clip.none,
                   // The row handles the remote's select and hold. The card
@@ -322,6 +522,14 @@ class _MinimalistEpisodesSectionState extends State<MinimalistEpisodesSection> {
                       width: cardWidth,
                       isFocused: isFocused,
                       isCurrent: _isEpisode && episode.id == _vm.item?.id,
+                      description: descriptions
+                          ? detailOverview(
+                              episode,
+                              widget.prefs,
+                              isSeerr: _vm.isSeerrOnly,
+                            )
+                          : null,
+                      showDetails: widget.details,
                       imageUrl: minimalistEpisodeImageUrl(
                         episode,
                         _vm,

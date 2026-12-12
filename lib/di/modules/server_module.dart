@@ -4,7 +4,6 @@ import 'package:get_it/get_it.dart';
 import 'package:server_core/server_core.dart';
 
 import '../../custom/hidden_vault/hidden_vault.dart';
-import '../../data/models/aggregated_item.dart';
 import '../../data/offline/connectivity_aware_media_server_client.dart';
 import '../../data/offline/offline_catalog.dart';
 import '../../data/repositories/offline_repository.dart';
@@ -27,6 +26,7 @@ import '../../playback/server_transcode_capabilities.dart';
 import '../../util/download_grouping.dart' show downloadNotificationLabel;
 import '../../util/download_utils.dart' show formatBytes;
 import '../../preference/user_preferences.dart';
+import '../../preview/preview_mode.dart';
 
 final _getIt = GetIt.instance;
 
@@ -78,9 +78,12 @@ void registerServerModule() {
 
 /// [background] marks a headless engine (the Android auto-download worker):
 /// it runs one check and never schedules, so it gets no scheduling binding.
+/// [offlineRouting] false registers [client] as it is, for the theme
+/// preview's sample server, which the wrapper would send to the downloads.
 void setActiveServerClient(
   MediaServerClient client, {
   bool background = false,
+  bool offlineRouting = true,
 }) {
   // The raw client keeps serving downloads, playback, and sockets, while the
   // registered singleton is a wrapper that answers browse and read calls from
@@ -91,18 +94,20 @@ void setActiveServerClient(
   final rawClient = routedClient is ConnectivityAwareMediaServerClient
       ? routedClient.onlineClient
       : routedClient;
-  final wrapped = HiddenVault.wrapClient(
-    ConnectivityAwareMediaServerClient(
-      rawClient,
-      useOffline: shouldUseOfflineCatalog,
-      catalog: _getIt<OfflineCatalog>(),
-      storagePath: _getIt<StoragePathService>(),
-      pendingRatings: _getIt<PendingRatingStore>(),
-      offlineRepo: _getIt<OfflineRepository>(),
-    ),
-    serverId: _getIt<MediaServerClientFactory>().serverIdOf(rawClient),
-    onlineItemsApi: () => rawClient.itemsApi,
-  );
+  final wrapped = offlineRouting
+      ? HiddenVault.wrapClient(
+          ConnectivityAwareMediaServerClient(
+            rawClient,
+            useOffline: shouldUseOfflineCatalog,
+            catalog: _getIt<OfflineCatalog>(),
+            storagePath: _getIt<StoragePathService>(),
+            pendingRatings: _getIt<PendingRatingStore>(),
+            offlineRepo: _getIt<OfflineRepository>(),
+          ),
+          serverId: _getIt<MediaServerClientFactory>().serverIdOf(rawClient),
+          onlineItemsApi: () => rawClient.itemsApi,
+        )
+      : rawClient;
 
   if (_getIt.isRegistered<MediaServerClient>()) {
     _getIt.unregister<MediaServerClient>();
@@ -150,7 +155,9 @@ void setActiveServerClient(
   // Absent on the background isolates, which never sync progress. On the app
   // engine a new client is the moment to push progress recorded offline, as
   // no reachability edge follows a sign-in or a restore on a live network.
-  if (!background && _getIt.isRegistered<ConnectivityService>()) {
+  if (!background &&
+      !PreviewMode.active &&
+      _getIt.isRegistered<ConnectivityService>()) {
     unawaited(
       _getIt<ConnectivityService>().onServerClientReady(
         _getIt<MediaServerClientFactory>().serverIdOf(rawClient),
@@ -201,12 +208,12 @@ void _replaceAutoDownloadService(
     onStorageFull: _notifyStorageFull,
   )..start();
   _getIt.registerSingleton<AutoDownloadService>(service);
-  if (!background) {
-    _autoDownloadBinding = AutoDownloadBackgroundBinding(
-      service: service,
-      prefs: _getIt<UserPreferences>(),
-    )..attach();
-  }
+  // The background worker runs its own check, which skips transcodes.
+  if (background) return;
+  _autoDownloadBinding = AutoDownloadBackgroundBinding(
+    service: service,
+    prefs: _getIt<UserPreferences>(),
+  )..attach();
 
   unawaited(
     recovered.whenComplete(() {

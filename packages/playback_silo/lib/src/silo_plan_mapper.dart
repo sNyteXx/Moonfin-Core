@@ -77,14 +77,21 @@ bool siloIsServerUrl(String url, String baseUrl) {
 /// With [allMedia] (a player that sends no headers at all) Silo's HLS
 /// routes (`/api/v2/playback/`) get it too: Silo copies the manifest's query
 /// onto every playlist and segment URI, so the token reaches each request.
+///
+/// With [referenceOnly] (a cast receiver) a URL that carries the plan's
+/// signed stream reference (`st`) gets none: Silo accepts `st` alone on
+/// these routes, the token stays off the receiver, and the URL stays short
+/// enough for a DLNA renderer that cuts it at about 1024 characters.
 String siloAuthorizeUrl(
   String url,
   String baseUrl,
   String accessToken, {
   bool allMedia = false,
+  bool referenceOnly = false,
 }) {
   if (accessToken.isEmpty || !siloIsServerUrl(url, baseUrl)) return url;
   final uri = Uri.parse(url);
+  if (referenceOnly && uri.queryParameters.containsKey('st')) return url;
   final media =
       uri.path.contains('/api/v2/stream/') ||
       (allMedia && uri.path.contains('/api/v2/playback/'));
@@ -141,9 +148,15 @@ String _withToken(String url, String accessToken) {
 /// Silo's reasons for a plan that isn't the original, as Jellyfin's
 /// transcode reasons, which Moonfin's playback info shows. Silo's own text
 /// is informational. Only the ones that say why are
-/// mapped, and unknown ones are left out.
+/// mapped, and unknown ones are left out. The original file has none, unless
+/// its Dolby Vision doesn't reach the screen ([_originalDecisionReasons]).
 List<String> siloTranscodeReasons(Map<String, dynamic> plan) {
-  if (plan['delivery'] == 'original_http') return const [];
+  if (plan['delivery'] == 'original_http') {
+    final reason = plan['decision_reason'];
+    return _originalDecisionReasons.contains(reason)
+        ? [_decisionReasons[reason]!]
+        : const [];
+  }
   final reasons = <String>[];
   void add(String? reason) {
     if (reason != null && !reasons.contains(reason)) reasons.add(reason);
@@ -164,12 +177,21 @@ const _decisionReasons = {
   'subtitle_burn_in_required': 'SubtitleCodecNotSupported',
   'client_dv7_to_dv81': 'VideoRangeTypeNotSupported',
   'client_dv7_to_hdr10': 'VideoRangeTypeNotSupported',
+  'client_dv8_base_layer': 'VideoRangeTypeNotSupported',
   'evidence_insufficient_for_direct': 'VideoCodecNotSupported',
   'quality_device_limit': 'VideoResolutionNotSupported',
   'quality_bandwidth_limit': 'ContainerBitrateExceedsLimit',
   'quality_bandwidth_cap': 'ContainerBitrateExceedsLimit',
   'quality_metered_limit': 'ContainerBitrateExceedsLimit',
   'quality_fixed_rung': 'ContainerBitrateExceedsLimit',
+};
+
+/// The original file played without its Dolby Vision: profile 7 as its HDR10
+/// base layer, or profile 8 through a plain HEVC decoder. Profile 7 played as
+/// 8.1 keeps Dolby Vision and stays a clean direct play.
+const _originalDecisionReasons = {
+  'client_dv7_to_hdr10',
+  'client_dv8_base_layer',
 };
 
 const _warningReasons = {
@@ -203,7 +225,8 @@ const _warningReasons = {
 ///   headers on every request, `stream.headers` on top, and an
 ///   `/api/v2/stream/` URL also carries `token=` ([siloAuthorizeUrl]). With
 ///   [tokenInEveryUrl] (a player that sends no headers) the HLS URL carries
-///   it too.
+///   it too. With [referenceOnly] (a cast receiver) a URL that carries `st`
+///   gets no `token=`, sidecars included.
 StreamResolutionResult siloPlanToResolution({
   required Map<String, dynamic> plan,
   required String sessionId,
@@ -212,6 +235,7 @@ StreamResolutionResult siloPlanToResolution({
   bool directPlayRequested = true,
   SiloStreamAuth? auth,
   bool tokenInEveryUrl = false,
+  bool referenceOnly = false,
   int? requestedSubtitleStreamIndex,
 }) {
   final stream = (plan['stream'] as Map?)?.cast<String, dynamic>() ?? const {};
@@ -243,6 +267,7 @@ StreamResolutionResult siloPlanToResolution({
     source: mediaSource,
     baseUrl: baseUrl,
     accessToken: auth?.accessToken,
+    referenceOnly: referenceOnly,
     requestedStreamIndex: requestedSubtitleStreamIndex,
   );
   final offset = timeline['timeline_offset_seconds'];
@@ -256,6 +281,7 @@ StreamResolutionResult siloPlanToResolution({
           baseUrl,
           auth.accessToken,
           allMedia: tokenInEveryUrl,
+          referenceOnly: referenceOnly,
         );
 
   return StreamResolutionResult(

@@ -17,6 +17,7 @@ const _minimalist = DetailScreenStyle.minimalist;
 const _stage = DetailScreenStyle.stage;
 const _premiere = DetailScreenStyle.premiere;
 const _frost = DetailScreenStyle.frost;
+const _marquee = DetailScreenStyle.marquee;
 
 /// Where a [DetailSection] sits on the settings screen.
 enum DetailSectionGroup { header, sections, seerr, person, collection, other }
@@ -37,20 +38,25 @@ enum DetailSection {
     _minimalist,
     _stage,
     _premiere,
+    _marquee,
   }),
   tagline('tagline', Icons.format_quote, DetailSectionGroup.header, {
     _classic,
     _modern,
     _spotlight,
+    _nouveau,
+    _minimalist,
     _stage,
     _premiere,
+    _frost,
+    _marquee,
   }),
   poster('poster', Icons.image_outlined, DetailSectionGroup.header, {_classic}),
   versionBadge(
     'versionBadge',
     Icons.video_file_outlined,
     DetailSectionGroup.header,
-    {_modern, _spotlight},
+    {_modern, _spotlight, _marquee},
   ),
   upNext('upNext', Icons.skip_next_outlined, DetailSectionGroup.header, {
     _classic,
@@ -65,6 +71,7 @@ enum DetailSection {
     _stage,
     _premiere,
     _frost,
+    _marquee,
   }),
   crew('crew', Icons.movie_creation_outlined, DetailSectionGroup.sections, {
     _classic,
@@ -74,6 +81,7 @@ enum DetailSection {
     _stage,
     _premiere,
     _frost,
+    _marquee,
   }),
   studios('studios', Icons.business_outlined, DetailSectionGroup.sections, {
     _classic,
@@ -83,12 +91,17 @@ enum DetailSection {
     _stage,
     _premiere,
     _frost,
+    _marquee,
   }),
   chapters('chapters', Icons.bookmarks_outlined, DetailSectionGroup.sections, {
     _classic,
     _modern,
     _spotlight,
     _nouveau,
+    _stage,
+    _premiere,
+    _frost,
+    _marquee,
   }),
   extras('extras', Icons.video_library_outlined, DetailSectionGroup.sections, {
     _classic,
@@ -99,24 +112,34 @@ enum DetailSection {
     _stage,
     _premiere,
     _frost,
+    _marquee,
   }),
   collections(
     'collections',
     Icons.collections_bookmark_outlined,
     DetailSectionGroup.sections,
-    {_classic, _modern, _spotlight, _nouveau, _stage, _premiere},
+    {_classic, _modern, _spotlight, _nouveau, _stage, _premiere, _marquee},
   ),
   moreLikeThis(
     'moreLikeThis',
     Icons.recommend_outlined,
     DetailSectionGroup.sections,
-    {_classic, _modern, _spotlight, _nouveau, _stage, _premiere, _frost},
+    {
+      _classic,
+      _modern,
+      _spotlight,
+      _nouveau,
+      _stage,
+      _premiere,
+      _frost,
+      _marquee,
+    },
   ),
   reviews(
     'reviews',
     Icons.rate_review_outlined,
     DetailSectionGroup.sections,
-    {_classic, _modern, _spotlight, _nouveau},
+    {_classic, _modern, _spotlight, _nouveau, _marquee},
   ),
   moreEpisodes(
     'moreEpisodes',
@@ -129,12 +152,22 @@ enum DetailSection {
     _nouveau,
     _spotlight,
     _frost,
+    _marquee,
   }),
   seerrGenresTags(
     'seerrGenresTags',
     Icons.sell_outlined,
     DetailSectionGroup.seerr,
-    {_classic, _modern, _spotlight, _nouveau, _stage, _premiere, _frost},
+    {
+      _classic,
+      _modern,
+      _spotlight,
+      _nouveau,
+      _stage,
+      _premiere,
+      _frost,
+      _marquee,
+    },
   ),
   seerrStats('seerrStats', Icons.bar_chart, DetailSectionGroup.seerr, {
     _classic,
@@ -144,77 +177,108 @@ enum DetailSection {
     _stage,
     _premiere,
     _frost,
+    _marquee,
   }),
   seerrStreaming(
     'seerrStreaming',
     Icons.live_tv_outlined,
     DetailSectionGroup.seerr,
-    {_classic, _modern, _spotlight, _nouveau, _stage, _premiere, _frost},
+    {
+      _classic,
+      _modern,
+      _spotlight,
+      _nouveau,
+      _stage,
+      _premiere,
+      _frost,
+      _marquee,
+    },
   ),
   seerrRecommendations(
     'seerrRecommendations',
     Icons.auto_awesome_outlined,
     DetailSectionGroup.seerr,
-    {_classic, _modern, _spotlight, _nouveau, _stage, _premiere, _frost},
+    {
+      _classic,
+      _modern,
+      _spotlight,
+      _nouveau,
+      _stage,
+      _premiere,
+      _frost,
+      _marquee,
+    },
   ),
   seerrSimilar(
     'seerrSimilar',
     Icons.grid_view_outlined,
     DetailSectionGroup.seerr,
-    {_classic, _modern, _spotlight, _nouveau, _stage, _premiere, _frost},
+    {
+      _classic,
+      _modern,
+      _spotlight,
+      _nouveau,
+      _stage,
+      _premiere,
+      _frost,
+      _marquee,
+    },
   ),
   seerrCollection(
     'seerrCollection',
     Icons.collections_outlined,
     DetailSectionGroup.seerr,
-    {_classic, _modern, _spotlight},
+    {_classic, _modern, _spotlight, _marquee},
   ),
   seerrPersonAppearances(
     'seerrPersonAppearances',
     Icons.theaters_outlined,
     DetailSectionGroup.seerr,
-    {_classic, _modern, _spotlight, _nouveau},
+    {_classic, _modern, _spotlight, _nouveau, _marquee},
   ),
   seerrPersonCrew(
     'seerrPersonCrew',
     Icons.engineering_outlined,
     DetailSectionGroup.seerr,
-    {_classic, _modern, _spotlight, _nouveau},
+    {_classic, _modern, _spotlight, _nouveau, _marquee},
   ),
   biography('biography', Icons.article_outlined, DetailSectionGroup.person, {
     _classic,
     _modern,
     _spotlight,
     _nouveau,
+    _marquee,
   }),
   birthplace('birthplace', Icons.place_outlined, DetailSectionGroup.person, {
     _classic,
     _modern,
     _nouveau,
+    _marquee,
   }),
   personLinks('personLinks', Icons.link, DetailSectionGroup.person, {
     _classic,
     _modern,
     _spotlight,
     _nouveau,
+    _marquee,
   }),
   guestAppearances(
     'guestAppearances',
     Icons.person_add_alt_outlined,
     DetailSectionGroup.person,
-    {_classic, _nouveau},
+    {_classic, _nouveau, _marquee},
   ),
   musicVideos(
     'musicVideos',
     Icons.music_video_outlined,
     DetailSectionGroup.person,
-    {_classic, _nouveau},
+    {_classic, _nouveau, _marquee},
   ),
   playlistOrder(
     'playlistOrder',
     Icons.format_list_numbered,
     DetailSectionGroup.collection,
-    {_modern, _spotlight, _nouveau},
+    {_modern, _spotlight, _nouveau, _marquee},
   ),
   bookGenres('bookGenres', Icons.category_outlined, DetailSectionGroup.other, {
     _classic,
@@ -233,12 +297,15 @@ enum DetailSection {
   final Set<DetailScreenStyle> styles;
 
   /// Whether picking [style] can put this section on screen. Minimalist only
-  /// draws video pages and hands every other page to Spotlight, so it also
-  /// shows whatever Spotlight does. Stage, Premiere and Frost hand people and
-  /// collections to Modern the same way, and Quick Look's full page is Modern.
+  /// draws video and collection pages and hands every other page to
+  /// Spotlight, so it also shows whatever Spotlight does on those. Stage,
+  /// Premiere and Frost hand people to Modern the same way, and Quick Look's
+  /// full page is Modern.
   bool isAvailableIn(DetailScreenStyle style) =>
       styles.contains(style) ||
       (style == DetailScreenStyle.minimalist &&
+          this != DetailSection.playlistOrder &&
+          this != DetailSection.seerrCollection &&
           styles.contains(DetailScreenStyle.spotlight)) ||
       (style == DetailScreenStyle.quickLook &&
           styles.contains(DetailScreenStyle.modern)) ||
@@ -250,7 +317,6 @@ enum DetailSection {
 
   bool get _drawnByModern =>
       group == DetailSectionGroup.person ||
-      group == DetailSectionGroup.collection ||
       this == DetailSection.seerrPersonAppearances ||
       this == DetailSection.seerrPersonCrew;
 

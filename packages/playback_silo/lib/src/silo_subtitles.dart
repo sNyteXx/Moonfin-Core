@@ -7,7 +7,10 @@ import 'silo_plan_mapper.dart';
 // The combined order lives in server_silo, which remembers a series'
 // subtitle by it. Playback code keeps reaching it from here.
 export 'package:server_silo/server_silo.dart'
-    show siloSubtitleOrder, siloSubtitleCombinedIndex;
+    show
+        siloListedSubtitleIndex,
+        siloSubtitleOrder,
+        siloSubtitleCombinedIndex;
 
 /// Subtitles between Moonfin and a Silo plan.
 ///
@@ -20,8 +23,9 @@ export 'package:server_silo/server_silo.dart'
 /// Silo's version answer lists the embedded tracks first and the sidecars
 /// after them (`external: true`), so the combined index of a Moonfin stream
 /// is its place among the external ones, or the external count plus its
-/// place among the embedded ones. Downloaded subtitles exist only in a
-/// plan's inventory, and Moonfin gives them indices after the file's own.
+/// place among the embedded ones. Downloaded subtitles are listed by a plan's
+/// inventory and by the server's stored subtitles, and Moonfin gives them
+/// indices after the file's own.
 
 /// Silo's identity for Moonfin's subtitle stream [index]
 /// (`{id: file:<file>:subtitle:<combined>, index: <combined>}`).
@@ -104,6 +108,7 @@ SiloPlanSubtitles siloPlanSubtitles({
   required Map<String, dynamic>? source,
   required String baseUrl,
   String? accessToken,
+  bool referenceOnly = false,
   int? requestedStreamIndex,
 }) {
   final subtitle = (plan['subtitle'] as Map?)?.cast<String, dynamic>() ?? {};
@@ -113,7 +118,9 @@ SiloPlanSubtitles siloPlanSubtitles({
   ];
   final streams = [
     for (final s in (source?['MediaStreams'] as List?) ?? const [])
-      if (s is Map) Map<String, dynamic>.of(s.cast<String, dynamic>()),
+      // The plan's inventory says which downloaded ones there are now.
+      if (s is Map && s[siloStoredSubtitleKey] == null)
+        Map<String, dynamic>.of(s.cast<String, dynamic>()),
   ];
   final byCombined = siloSubtitleIndexByCombined(plan, source);
   final own = siloSubtitleOrder(source).toSet();
@@ -129,8 +136,21 @@ SiloPlanSubtitles siloPlanSubtitles({
         label: entry['label'] as String?,
         forced: entry['forced'] == true,
         hearingImpaired: entry['hearing_impaired'] == true,
+        storedId: siloIdOf(entry['stored_subtitle_id']),
       ),
     );
+  }
+
+  for (final entry in inventory) {
+    final key = entry['sync_key'];
+    final combined = entry['combined_index'];
+    final index = combined is int ? byCombined[combined] : null;
+    if (key is! String || key.isEmpty || index == null) continue;
+    for (final s in streams) {
+      if (s['Type'] == 'Subtitle' && s['Index'] == index) {
+        s[siloSubtitleSyncKey] = key;
+      }
+    }
   }
 
   int? selected;
@@ -170,7 +190,12 @@ SiloPlanSubtitles siloPlanSubtitles({
       ExternalSubtitle(
         deliveryUrl: accessToken == null
             ? absolute
-            : siloAuthorizeUrl(absolute, baseUrl, accessToken),
+            : siloAuthorizeUrl(
+                absolute,
+                baseUrl,
+                accessToken,
+                referenceOnly: referenceOnly,
+              ),
         title: entry['label'] as String?,
         language: entry['language'] as String?,
         codec: codec,

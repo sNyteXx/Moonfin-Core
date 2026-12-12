@@ -12,8 +12,8 @@ import '../../../../preference/detail_section_layout.dart';
 import '../../../../preference/user_preferences.dart';
 import '../../../../util/platform_detection.dart';
 import '../../../navigation/destinations.dart';
+import '../../../widgets/baked_gradient.dart';
 import '../../../widgets/focus/focusable_button.dart';
-import '../../../widgets/fullscreen_backdrop_switcher.dart';
 import '../../../widgets/live_tv/incomplete_recording.dart';
 import '../../../widgets/rating_display.dart';
 import '../../../widgets/scroll_edge_arrows.dart';
@@ -21,9 +21,12 @@ import '../../../widgets/seerr/seerr_item_status.dart';
 import '../../../widgets/seerr/seerr_request_dialog.dart';
 import '../../../widgets/seerr/seerr_status_dot.dart';
 import '../../../widgets/seerr/seerr_streaming_row.dart';
+import '../detail_backdrop.dart';
 import '../detail_layout_metrics.dart';
 import '../detail_page.dart';
 import '../item_detail_screen.dart';
+import '../../../../util/original_title.dart';
+import '../../../../util/overview_text.dart';
 
 /// How wide the drawer runs down the right of a TV or a wide screen, which is
 /// as much as Play, four circles and the ellipsis need.
@@ -182,7 +185,8 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
   }
 
   void _enter(FocusNode? node) {
-    if (node?.context?.mounted == true) node!.requestFocus();
+    final target = node == null ? null : entryFor(node);
+    if (target?.context?.mounted == true) target!.requestFocus();
   }
 
   void _toActions() {
@@ -201,11 +205,30 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
     final pad = landscape ? 26.0 : 20.0;
     final muted = AppColorScheme.onBackground.withValues(alpha: 0.82);
 
+    // The parts under the buttons sit below the fold, so they come into view
+    // with focus.
+    Widget revealed(Widget child) => Builder(
+      builder: (context) => Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (focused) {
+          if (focused) reveal(context);
+        },
+        child: child,
+      ),
+    );
+
     // Built before the buttons, so Down from them knows where to land.
     final tracks = tracksSection(l10n, onLeftEdge: () {}, shareRow: landscape);
     final seasons = item.type == 'Series' ? _seasons(l10n) : null;
+    final collection = collectionRows(l10n);
     final openNode = pageNode('open');
-    _stops = [?tracks?.node, ?seasons?.node, openNode];
+    _stops = [
+      ?tracks?.node,
+      ?seasons?.node,
+      for (final row in collection) row.node!,
+      openNode,
+    ];
 
     final ratings = RatingsRow.forDetailScreen(
       item: item,
@@ -214,6 +237,7 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
       labels: false,
     );
     final overview = overviewText(item);
+    final tagline = detailTagline(item, sections);
     final facts = item.type == 'Series'
         ? null
         : _facts(item, sections, l10n, landscape);
@@ -236,6 +260,7 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
             item,
             widget.selectedMediaSourceId,
           ),
+          episodes: _vm.episodes,
           upcomingEpisode: _vm.upcomingEpisode,
           seerrStatus: seerrItemStatus(_vm),
         ),
@@ -256,8 +281,20 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
           const SizedBox(height: 16),
           _actions(landscape),
           ..._progress(item, l10n, landscape),
-          if (overview != null) ...[
+          if (tagline != null) ...[
             const SizedBox(height: 12),
+            Text(
+              tagline,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: muted,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ],
+          if (overview != null) ...[
+            SizedBox(height: tagline != null ? 6 : 12),
             Text(
               overview,
               maxLines: 3,
@@ -268,19 +305,13 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
           ],
           if (tracks != null) ...[
             const SizedBox(height: 14),
-            // The chips sit below the fold, so they come into view with focus.
-            Builder(
-              builder: (context) => Focus(
-                canRequestFocus: false,
-                skipTraversal: true,
-                onFocusChange: (focused) {
-                  if (focused) reveal(context);
-                },
-                child: tracks.child,
-              ),
-            ),
+            revealed(tracks.child),
           ],
           if (seasons != null) ...[const SizedBox(height: 14), seasons.child],
+          for (final row in collection) ...[
+            SizedBox(height: detailRowGap(landscape: landscape)),
+            revealed(row.child),
+          ],
           if (facts != null) ...[const SizedBox(height: 14), facts],
           if (providers != null) ...[
             const SizedBox(height: 14),
@@ -347,19 +378,19 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  FullscreenBackdropSwitcher(
-                    imageUrl: url,
+                  DetailBackdropImage(
+                    url: url,
+                    prefs: widget.prefs,
                     duration: const Duration(milliseconds: 250),
                     alignment: const Alignment(0, -0.4),
+                    fit: false,
                   ),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [_surface.withValues(alpha: 0), _surface],
-                        stops: const [0.4, 1],
-                      ),
+                  BakedGradient(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [_surface.withValues(alpha: 0), _surface],
+                      stops: const [0.4, 1],
                     ),
                   ),
                 ],
@@ -445,12 +476,19 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
   Widget _title(AggregatedItem item, bool landscape) {
     final partOfShow = item.type == 'Episode' || item.type == 'Season';
     final number = item.type == 'Episode' ? episodeNumber(item) : null;
+    final origSubtitle = detailOriginalTitleLine(
+      widget.prefs,
+      item,
+      hasLogo: false,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          partOfShow ? (item.seriesName ?? item.name) : item.name,
+          partOfShow
+              ? (item.seriesName ?? item.name)
+              : detailHeading(widget.prefs, item),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
@@ -460,6 +498,13 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
             height: 1.15,
           ),
         ),
+        if (origSubtitle != null) ...[
+          const SizedBox(height: 2),
+          OriginalTitleSubtitle(
+            text: origSubtitle,
+            fontSize: landscape ? 15 : 13,
+          ),
+        ],
         if (partOfShow) ...[
           const SizedBox(height: 4),
           Text(
@@ -498,6 +543,7 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
       fullWidthPrimary: !landscape,
       overflowAsMenu: true,
       maxVisibleButtonsOverride: prefLimit > 0 ? math.min(prefLimit + 1, 6) : 6,
+      capsAll: true,
       actionsExpanded: widget.actionsExpanded,
       onActionsExpandedChanged: widget.onActionsExpandedChanged,
       omitTrackButtons: true,
@@ -538,14 +584,17 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
         backgroundColor: AppColorScheme.onBackground.withValues(alpha: 0.15),
       ),
     );
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: AppColorScheme.onBackground.withValues(alpha: 0.75),
+    );
     final label = Text(
       line.label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: AppColorScheme.onBackground.withValues(alpha: 0.75),
-      ),
+      style: style,
     );
+    final next = item.type == 'Series' ? _vm.nextUp : null;
+    final description = next == null ? null : overviewText(next);
     return [
       const SizedBox(height: 12),
       Row(
@@ -555,6 +604,15 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
           landscape ? Flexible(child: label) : label,
         ],
       ),
+      if (description != null) ...[
+        const SizedBox(height: 6),
+        Text(
+          description,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: style,
+        ),
+      ],
     ];
   }
 
@@ -579,13 +637,7 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
         focusNode: index == 0 ? node : null,
         onPressed: () {
           if (seerr != null) {
-            showSeerrRequestDialog(
-              context: context,
-              vm: seerr,
-              is4k: false,
-              qualityToggle: true,
-              season: number > 0 ? number : null,
-            );
+            showSeerrSeasonRequestDialog(context, seerr, number);
           } else {
             context.push(
               Destinations.item(
@@ -596,8 +648,14 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
             );
           }
         },
-        onNavigateUp: () => moveUp(node),
-        onNavigateDown: () => moveDown(node),
+        onNavigateUp: () {
+          rememberRowCard(node);
+          moveUp(node);
+        },
+        onNavigateDown: () {
+          rememberRowCard(node);
+          moveDown(node);
+        },
         onNavigateLeft: index == 0 ? () {} : null,
         onNavigateRight: index == seasons.length - 1 ? () {} : null,
         autoScroll: true,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:jellyfin_preference/jellyfin_preference.dart';
@@ -9,16 +10,20 @@ import 'package:moonfin/data/repositories/offline_repository.dart';
 import 'package:moonfin/data/repositories/tmdb_repository.dart';
 import 'package:moonfin/data/services/row_data_source.dart';
 import 'package:moonfin/data/services/plugin_sync_service.dart';
+import 'package:moonfin/data/services/seerr/seerr_api_models.dart';
 import 'package:moonfin/data/viewmodels/item_detail_view_model.dart';
+import 'package:moonfin/data/viewmodels/seerr_media_detail_view_model.dart';
 import 'package:moonfin/auth/repositories/user_repository.dart';
 import 'package:moonfin/l10n/app_localizations.dart';
 import 'package:moonfin/preference/seerr_preferences.dart';
 import 'package:moonfin/preference/user_preferences.dart';
 import 'package:moonfin/auth/repositories/session_repository.dart';
-import 'package:moonfin/ui/screens/detail/detail_layout_metrics.dart';
+import 'package:moonfin/ui/screens/detail/item_detail_screen.dart';
 import 'package:moonfin/ui/screens/detail/stage/stage_detail_content.dart';
 import 'package:moonfin/ui/screens/detail/stage/stage_track_chips.dart';
 import 'package:moonfin/ui/theme/app_theme.dart';
+import 'package:moonfin/ui/widgets/seerr/seerr_item_status.dart';
+import 'package:moonfin/util/platform_detection.dart';
 import 'package:moonfin_design/moonfin_design.dart';
 import 'package:playback_core/playback_core.dart';
 import 'package:server_core/server_core.dart';
@@ -41,6 +46,24 @@ class _PlaybackManager extends Mock implements PlaybackManager {}
 class _OfflineRepository extends Mock implements OfflineRepository {}
 
 class _QueueService extends Mock implements QueueService {}
+
+class _SeerrViewModel extends Mock implements SeerrMediaDetailViewModel {}
+
+/// A real view model with the Seerr lookup handed in directly.
+class _StubbedViewModel extends ItemDetailViewModel {
+  _StubbedViewModel({
+    required super.itemId,
+    required super.client,
+    required super.mutations,
+    required super.mdbListRepository,
+    required super.tmdbRepository,
+  });
+
+  SeerrMediaDetailViewModel? seerrOverride;
+
+  @override
+  SeerrMediaDetailViewModel? get seerr => seerrOverride ?? super.seerr;
+}
 
 Future<UserPreferences> _preferences() async {
   SharedPreferences.setMockInitialValues({});
@@ -129,8 +152,8 @@ void main() {
     'ProviderIds': const {},
   };
 
-  ItemDetailViewModel viewModel(String type, {Map<String, dynamic>? data}) {
-    final vm = ItemDetailViewModel(
+  _StubbedViewModel viewModel(String type, {Map<String, dynamic>? data}) {
+    final vm = _StubbedViewModel(
       itemId: 'item-1',
       client: client,
       mutations: ItemMutationRepository(client),
@@ -152,6 +175,7 @@ void main() {
     WidgetTester tester,
     ItemDetailViewModel vm, {
     Size size = const Size(1920, 1080),
+    FocusNode? playNode,
   }) async {
     // The surface as well as the MediaQuery. A faked MediaQuery alone steers
     // which layout the screen picks but leaves it laying out against the
@@ -176,6 +200,7 @@ void main() {
             body: ListenableBuilder(
               listenable: Listenable.merge([vm, prefs]),
               builder: (context, _) => StageDetailContent(
+                initialFocusNode: playNode,
                 viewModel: vm,
                 prefs: prefs,
                 backdropUrl: ValueNotifier<String?>(null),
@@ -230,6 +255,75 @@ void main() {
 
     expect(find.byKey(const ValueKey('stage-poster')), findsOneWidget);
     expect(find.text('Movie title'), findsOneWidget);
+  });
+
+  testWidgets('a button limit stops at five on a phone but not beside the '
+      'poster on a desktop', (tester) async {
+    addTearDown(
+      () => PlatformDetection.setInterfaceLayout(InterfaceLayout.automatic),
+    );
+    await prefs.set(UserPreferences.detailButtonsMaxVisible, 9);
+    int? count() => tester
+        .widget<DetailActionButtons>(find.byType(DetailActionButtons))
+        .maxVisibleButtonsOverride;
+
+    PlatformDetection.setInterfaceLayout(InterfaceLayout.phone);
+    await pumpContent(tester, viewModel('Movie'), size: const Size(390, 844));
+    expect(count(), 5);
+
+    PlatformDetection.setInterfaceLayout(InterfaceLayout.desktop);
+    await pumpContent(tester, viewModel('Movie'));
+    expect(count(), 10);
+  });
+
+  testWidgets('All still fits only Play, three circles and More', (
+    tester,
+  ) async {
+    await prefs.set(UserPreferences.detailButtonsMaxVisible, -1);
+    await pumpContent(tester, viewModel('Movie', data: movieWithTracks()));
+
+    expect(
+      tester
+          .widget<DetailActionButtons>(find.byType(DetailActionButtons))
+          .maxVisibleButtonsOverride,
+      5,
+    );
+    expect(find.byIcon(Icons.more_horiz), findsOneWidget);
+    // All's own row scrolls sideways instead of folding into More.
+    expect(
+      find.byWidgetPredicate(
+        (w) => '${w.runtimeType}' == '_HorizontalActionRow',
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a download in progress shows its status once', (tester) async {
+    final seerr = _SeerrViewModel();
+    when(() => seerr.state).thenReturn(
+      const SeerrMediaDetailState(
+        movie: SeerrMovieDetails(
+          id: 1,
+          title: 'Movie title',
+          mediaInfo: SeerrMediaInfo(
+            status: 3,
+            downloadStatus: [
+              SeerrDownloadingItem(size: 100, sizeLeft: 40, downloadId: 'dl'),
+            ],
+          ),
+        ),
+      ),
+    );
+    when(() => seerr.relatedLoadComplete).thenReturn(true);
+    when(() => seerr.canRequest).thenReturn(false);
+    when(() => seerr.canRequest4k).thenReturn(false);
+    when(() => seerr.canRequestAdvanced).thenReturn(false);
+    when(() => seerr.canManageRequests).thenReturn(false);
+    when(() => seerr.canReportIssue).thenReturn(false);
+    final vm = viewModel('Movie')..seerrOverride = seerr;
+    await pumpContent(tester, vm);
+
+    expect(find.byType(SeerrItemDownloadBars), findsOneWidget);
   });
 
   testWidgets('a movie with tracks to pick between shows them as chips', (
@@ -296,8 +390,105 @@ void main() {
     expect(find.text('Read More'), findsNothing);
   });
 
-  test('a playlist is left to Modern', () {
-    expect(detailPageDraws('Playlist'), isFalse);
-    expect(detailPageDraws('Movie'), isTrue);
+  testWidgets('a collection gets a row of its movies and one of its shows', (
+    tester,
+  ) async {
+    when(
+      () => itemsApi.getItems(
+        parentId: 'item-1',
+        startIndex: any(named: 'startIndex'),
+        limit: any(named: 'limit'),
+        fields: any(named: 'fields'),
+      ),
+    ).thenAnswer(
+      (_) async => {
+        'Items': [
+          {'Id': 'film-1', 'Type': 'Movie', 'Name': 'First film'},
+          {'Id': 'show-1', 'Type': 'Series', 'Name': 'The show'},
+        ],
+        'TotalRecordCount': 2,
+      },
+    );
+    await pumpContent(tester, viewModel('BoxSet'));
+
+    expect(find.text('Movies'), findsOneWidget);
+    expect(find.text('First film'), findsOneWidget);
+    expect(find.text('Series'), findsOneWidget);
+    expect(find.text('The show'), findsOneWidget);
+  });
+
+  group('on a TV', () {
+    setUp(() => PlatformDetection.setInterfaceLayout(InterfaceLayout.tv));
+    tearDown(
+      () => PlatformDetection.setInterfaceLayout(InterfaceLayout.automatic),
+    );
+
+    testWidgets('a row scrolled past its first card is entered at the card it '
+        'was left from, and comes back into view with it', (tester) async {
+      final films = [
+        for (var i = 0; i < 30; i++)
+          {'Id': 'film-$i', 'Type': 'Movie', 'Name': 'Film $i'},
+      ];
+      when(
+        () => itemsApi.getItems(
+          parentId: 'item-1',
+          startIndex: any(named: 'startIndex'),
+          limit: any(named: 'limit'),
+          fields: any(named: 'fields'),
+        ),
+      ).thenAnswer(
+        (_) async => {
+          'Items': [
+            ...films,
+            {'Id': 'show-1', 'Type': 'Series', 'Name': 'The show'},
+            {'Id': 'clip-1', 'Type': 'Video', 'Name': 'The clip'},
+          ],
+          'TotalRecordCount': films.length + 2,
+        },
+      );
+      final play = FocusNode(debugLabel: 'play');
+      addTearDown(play.dispose);
+      await pumpContent(
+        tester,
+        viewModel('BoxSet'),
+        size: const Size(1920, 600),
+        playNode: play,
+      );
+
+      Focus.of(tester.element(find.text('Film 0'))).requestFocus();
+      await tester.pump();
+      for (var i = 0; i < films.length - 1; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+      }
+      final last = Focus.of(tester.element(find.text('Film 29')));
+      expect(last.hasPrimaryFocus, isTrue);
+      expect(find.text('Film 0'), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(
+        Focus.of(tester.element(find.text('The show'))).hasPrimaryFocus,
+        isTrue,
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(last.hasPrimaryFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(play.hasPrimaryFocus, isTrue);
+
+      // Down through the buttons under Play, then into the row.
+      for (var i = 0; i < 4 && !last.hasPrimaryFocus; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+      }
+      expect(last.hasPrimaryFocus, isTrue);
+      final card = tester.getRect(find.text('Film 29'));
+      expect(card.top, greaterThan(0));
+      expect(card.bottom, lessThan(600));
+    });
   });
 }

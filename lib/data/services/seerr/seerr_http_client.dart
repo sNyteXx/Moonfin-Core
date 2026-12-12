@@ -346,6 +346,11 @@ class SeerrHttpClient {
     _requireSuccess(response, 'deleteRequest');
   }
 
+  /// Only Silo can delete a failed request.
+  Future<void> removeFailedRequest(int requestId) async {
+    throw UnsupportedError('removeFailedRequest');
+  }
+
   Future<void> approveRequest(int requestId) async {
     await _postRequestAction(
       requestId,
@@ -384,10 +389,15 @@ class SeerrHttpClient {
     _requireSuccess(response, opName);
   }
 
-  Future<Map<String, dynamic>> getRecentlyAdded({int take = 20}) async {
+  Future<Map<String, dynamic>> getRecentlyAdded({int take = 20, int skip = 0}) async {
     final response = await _dio.get(
       _apiUrl('media'),
-      queryParameters: {'filter': 'allavailable', 'sort': 'mediaAdded', 'take': take},
+      queryParameters: {
+        'filter': 'allavailable',
+        'sort': 'mediaAdded',
+        'take': take,
+        'skip': skip,
+      },
       options: _authOptions(),
     );
     _requireSuccess(response, 'getRecentlyAdded');
@@ -592,6 +602,10 @@ class SeerrHttpClient {
     _requireSuccess(response, 'getLanguages');
     return response.data as List<dynamic>;
   }
+
+  /// The shortest query the search screen sends. Detail lookups by title
+  /// search with any length.
+  int get minSearchQueryLength => 1;
 
   Future<Map<String, dynamic>> search(
     String query, {

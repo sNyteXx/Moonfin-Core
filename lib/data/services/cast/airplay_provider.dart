@@ -86,6 +86,7 @@ class AirPlayProvider
     List<AggregatedItem>? queueItems,
     int? startPositionTicks,
     String? mediaSourceId,
+    bool pinMediaSource = false,
     int? audioStreamIndex,
     int? subtitleStreamIndex,
   }) async {
@@ -107,6 +108,7 @@ class AirPlayProvider
       subtitleStreamIndex: subtitleStreamIndex,
       startTimeTicks: null,
       mediaSourceId: mediaSourceId,
+      pinMediaSource: pinMediaSource,
       enableDirectPlay: !hasExplicitIndices,
       enableDirectStream: !hasExplicitIndices,
     );

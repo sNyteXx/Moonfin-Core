@@ -50,6 +50,9 @@ class SeerrRequest {
   final bool is4k;
   final List<SeerrSeasonRequest>? seasons;
 
+  /// A failed Silo request with nothing delivered, which the viewer may delete.
+  final bool canRemove;
+
   const SeerrRequest({
     required this.id,
     required this.status,
@@ -63,6 +66,7 @@ class SeerrRequest {
     this.externalId,
     this.is4k = false,
     this.seasons,
+    this.canRemove = false,
   });
 
   factory SeerrRequest.fromJson(Map<String, dynamic> json) =>
@@ -227,6 +231,8 @@ class SeerrUser {
   final int? permissions;
   @JsonKey(readValue: _readUserSetting)
   final String? streamingRegion;
+  @JsonKey(readValue: _readUserSetting)
+  final String? discoverRegion;
 
   const SeerrUser({
     required this.id,
@@ -237,6 +243,7 @@ class SeerrUser {
     this.apiKey,
     this.permissions,
     this.streamingRegion,
+    this.discoverRegion,
   });
 
   String get bestName => displayName ?? username ?? email ?? 'Unknown';
@@ -334,6 +341,13 @@ class SeerrDiscoverPage {
   Map<String, dynamic> toJson() => _$SeerrDiscoverPageToJson(this);
 }
 
+final _nsfwPatterns = [
+  r'\bsex\b', 'sexual', r'\bporn\b', 'erotic', r'\bnude\b', 'nudity',
+  r'\bxxx\b', 'adult film', 'prostitute', 'stripper', r'\bescort\b',
+  'seduction', r'\baffair\b', 'threesome', r'\borgy\b', 'kinky',
+  'fetish', r'\bbdsm\b', 'dominatrix',
+].map((k) => RegExp(k, caseSensitive: false)).toList();
+
 @JsonSerializable()
 class SeerrDiscoverItem {
   final int id;
@@ -361,6 +375,11 @@ class SeerrDiscoverItem {
   final String? job;
   final String? department;
 
+  /// The request a requests row card stands for, so a title requested twice
+  /// keeps a card for each request. Never part of an API response.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  final int? requestId;
+
   const SeerrDiscoverItem({
     required this.id,
     this.mediaType,
@@ -384,6 +403,7 @@ class SeerrDiscoverItem {
     this.character,
     this.job,
     this.department,
+    this.requestId,
   });
 
   String get displayTitle => title ?? name ?? '';
@@ -392,6 +412,15 @@ class SeerrDiscoverItem {
 
   bool get isBlacklisted =>
       mediaInfo?.status == SeerrMediaStatus.blocklisted;
+
+  /// Whether this is adult content, by TMDB's flag or by a title or overview
+  /// that trips the keyword list. Every Seerr path asks this, so "hide adult
+  /// content" means one thing everywhere.
+  bool get isNsfw {
+    if (adult) return true;
+    final text = '$displayTitle ${overview ?? ''}';
+    return _nsfwPatterns.any((p) => p.hasMatch(text));
+  }
 
   factory SeerrDiscoverItem.fromJson(Map<String, dynamic> json) =>
       _$SeerrDiscoverItemFromJson(json);
@@ -414,6 +443,7 @@ class SeerrMovieDetails {
 
   /// The US age rating. Only Silo's detail carries one.
   final String? contentRating;
+  final SeerrMovieReleases? releases;
   final int? budget;
   final int? revenue;
   final double? voteAverage;
@@ -427,6 +457,7 @@ class SeerrMovieDetails {
   final List<SeerrVideo> relatedVideos;
   final SeerrCollectionRef? collection;
   final List<SeerrWatchRegion> watchProviders;
+  final List<SeerrStudio> productionCompanies;
 
   const SeerrMovieDetails({
     required this.id,
@@ -440,6 +471,7 @@ class SeerrMovieDetails {
     this.status,
     this.runtime,
     this.contentRating,
+    this.releases,
     this.budget,
     this.revenue,
     this.voteAverage,
@@ -453,6 +485,7 @@ class SeerrMovieDetails {
     this.relatedVideos = const [],
     this.collection,
     this.watchProviders = const [],
+    this.productionCompanies = const [],
   });
 
   factory SeerrMovieDetails.fromJson(Map<String, dynamic> json) =>
@@ -479,6 +512,7 @@ class SeerrTvDetails {
 
   /// The US age rating. Only Silo's detail carries one.
   final String? contentRating;
+  final SeerrContentRatings? contentRatings;
   final double? voteAverage;
   final int? voteCount;
   final double? popularity;
@@ -507,6 +541,7 @@ class SeerrTvDetails {
     this.numberOfSeasons,
     this.numberOfEpisodes,
     this.contentRating,
+    this.contentRatings,
     this.voteAverage,
     this.voteCount,
     this.popularity,
@@ -527,6 +562,73 @@ class SeerrTvDetails {
       _$SeerrTvDetailsFromJson(json);
 
   Map<String, dynamic> toJson() => _$SeerrTvDetailsToJson(this);
+}
+
+/// Movie certifications are nested by country, then by release. Seerr keeps
+/// TMDB's snake_case keys inside these objects.
+@JsonSerializable()
+class SeerrMovieReleases {
+  final List<SeerrReleaseRegion> results;
+
+  const SeerrMovieReleases({this.results = const []});
+
+  factory SeerrMovieReleases.fromJson(Map<String, dynamic> json) =>
+      _$SeerrMovieReleasesFromJson(json);
+
+  Map<String, dynamic> toJson() => _$SeerrMovieReleasesToJson(this);
+}
+
+@JsonSerializable()
+class SeerrReleaseRegion {
+  @JsonKey(name: 'iso_3166_1')
+  final String region;
+  @JsonKey(name: 'release_dates')
+  final List<SeerrReleaseCertification> releaseDates;
+
+  const SeerrReleaseRegion({required this.region, this.releaseDates = const []});
+
+  factory SeerrReleaseRegion.fromJson(Map<String, dynamic> json) =>
+      _$SeerrReleaseRegionFromJson(json);
+
+  Map<String, dynamic> toJson() => _$SeerrReleaseRegionToJson(this);
+}
+
+@JsonSerializable()
+class SeerrReleaseCertification {
+  final String? certification;
+
+  const SeerrReleaseCertification({this.certification});
+
+  factory SeerrReleaseCertification.fromJson(Map<String, dynamic> json) =>
+      _$SeerrReleaseCertificationFromJson(json);
+
+  Map<String, dynamic> toJson() => _$SeerrReleaseCertificationToJson(this);
+}
+
+@JsonSerializable()
+class SeerrContentRatings {
+  final List<SeerrContentRating> results;
+
+  const SeerrContentRatings({this.results = const []});
+
+  factory SeerrContentRatings.fromJson(Map<String, dynamic> json) =>
+      _$SeerrContentRatingsFromJson(json);
+
+  Map<String, dynamic> toJson() => _$SeerrContentRatingsToJson(this);
+}
+
+@JsonSerializable()
+class SeerrContentRating {
+  @JsonKey(name: 'iso_3166_1')
+  final String region;
+  final String? rating;
+
+  const SeerrContentRating({required this.region, this.rating});
+
+  factory SeerrContentRating.fromJson(Map<String, dynamic> json) =>
+      _$SeerrContentRatingFromJson(json);
+
+  Map<String, dynamic> toJson() => _$SeerrContentRatingToJson(this);
 }
 
 @JsonSerializable()
@@ -1394,6 +1496,27 @@ class SeerrIssue {
   final String? createdAt;
   final String? updatedAt;
 
+  /// Silo's category, which also names ones Seerr's types don't have
+  /// (`metadata`, `version`). Null on Seerr.
+  final String? category;
+
+  /// Closed on Silo without a fix, which Seerr counts as resolved.
+  final bool dismissed;
+
+  /// Set on Silo, whose lists only hold what the viewer may act on: `report`
+  /// for the viewer's own report, `issue` for an issue in the admin queue,
+  /// which gathers everyone's reports of the same problem.
+  final String? siloScope;
+
+  /// People who reported a Silo admin issue.
+  final int reportCount;
+
+  /// Silo without comments on reports.
+  final bool commentsClosed;
+
+  /// Comments also go to the issue tracker the Silo admins use.
+  final bool commentsSharedWithTracker;
+
   const SeerrIssue({
     required this.id,
     required this.issueType,
@@ -1406,6 +1529,12 @@ class SeerrIssue {
     this.comments = const [],
     this.createdAt,
     this.updatedAt,
+    this.category,
+    this.dismissed = false,
+    this.siloScope,
+    this.reportCount = 0,
+    this.commentsClosed = false,
+    this.commentsSharedWithTracker = false,
   });
 
   bool get isOpen => status == statusOpen;

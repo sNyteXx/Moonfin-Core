@@ -77,6 +77,7 @@ void main() {
     when(() => api.getItems(
           recursive: true,
           includeItemTypes: any(named: 'includeItemTypes'),
+          collapseBoxSetItems: false,
           fields: 'ProviderIds',
           imageTypeLimit: 0,
           startIndex: any(named: 'startIndex'),
@@ -222,6 +223,7 @@ void main() {
     when(() => api.getItems(
           recursive: true,
           includeItemTypes: any(named: 'includeItemTypes'),
+          collapseBoxSetItems: false,
           anyProviderIdEquals: any(named: 'anyProviderIdEquals'),
           limit: any(named: 'limit'),
           fields: any(named: 'fields'),
@@ -243,6 +245,7 @@ void main() {
     final batches = verify(() => api.getItems(
           recursive: true,
           includeItemTypes: any(named: 'includeItemTypes'),
+          collapseBoxSetItems: false,
           anyProviderIdEquals: captureAny(named: 'anyProviderIdEquals'),
           limit: any(named: 'limit'),
           fields: any(named: 'fields'),
@@ -254,12 +257,17 @@ void main() {
     expect(items.map((i) => i.serverId).toSet(), {'srv'});
   });
 
-  test('Plex is left as it was, without asking the server', () async {
+  test('Plex titles are found through a read of the library (#2747)', () async {
     when(() => client.serverType).thenReturn(ServerType.plex);
-    final row = [_outside('tt1')];
+    library = [_library('101', imdb: 'tt1', tmdb: '1')];
 
-    expect(await dataSource.withLibraryCopies('srv', row), same(row));
-    verifyZeroInteractions(api);
+    final items = await dataSource.withLibraryCopies('srv', [
+      _outside('tt1'),
+      _outside('tt2'),
+    ]);
+
+    expect(items.map((i) => i.id), ['101', 'tt2']);
+    expect(indexReads, 1);
   });
 
   test('a row without ids asks the server nothing', () async {

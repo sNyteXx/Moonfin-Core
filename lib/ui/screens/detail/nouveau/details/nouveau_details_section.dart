@@ -21,10 +21,8 @@ import '../../../../../util/play_method_label.dart';
 import '../../../../navigation/destinations.dart';
 import '../../../../widgets/focus/focusable_wrapper.dart';
 import '../../../../widgets/navigation_layout.dart';
-import '../../../../widgets/seerr/seerr_item_chips.dart';
+import '../../../../widgets/seerr/seerr_facts.dart';
 import '../../../../widgets/seerr/seerr_item_status.dart';
-import '../../../../widgets/seerr/seerr_stats_card.dart';
-import '../../../../widgets/seerr/seerr_streaming_row.dart';
 import '../../item_detail_screen.dart' show selectedMediaSourceForItem;
 import '../shared/nouveau_spacing.dart';
 
@@ -915,10 +913,27 @@ class NouveauDetailsSectionState extends State<NouveauDetailsSection> {
     }
 
     try {
+      final audioStreams = [
+        for (final s in mediaSource['MediaStreams'] as List? ?? const [])
+          if (s is Map && s['Type'] == 'Audio') s.cast<String, dynamic>(),
+      ];
+      final manager = GetIt.instance<PlaybackManager>();
+      final currentQueueItem = manager.queueService.currentItem;
+      final isPlayingThisItem =
+          currentQueueItem is AggregatedItem && currentQueueItem.id == item.id;
+      final effectiveAudio = highlightedAudioIndex(
+        audioStreams: audioStreams,
+        seriesId: item.seriesId,
+        originalLanguage: item.originalLanguage,
+        selectedIndex: requestedAudioIndex,
+        activePlaybackIndex:
+            isPlayingThisItem ? manager.audioStreamIndex : null,
+      );
+
       final parsed = await fetchDetailPlaybackInfo(
         itemId: requestedItemId,
         mediaSourceId: requestedMediaSourceId,
-        audioStreamIndex: requestedAudioIndex,
+        audioStreamIndex: effectiveAudio,
         subtitleStreamIndex: requestedSubtitleIndex,
         hasOtherVersions: item.mediaSources.length > 1,
       );
@@ -1217,6 +1232,7 @@ class NouveauDetailsSectionState extends State<NouveauDetailsSection> {
       activeAudioIndex = highlightedAudioIndex(
         audioStreams: audioStreams,
         seriesId: item.seriesId,
+        originalLanguage: item.originalLanguage,
         selectedIndex: _vm.selectedAudioIndex,
         activePlaybackIndex: isPlayingThisItem
             ? manager.audioStreamIndex
@@ -1289,9 +1305,11 @@ class NouveauDetailsSectionState extends State<NouveauDetailsSection> {
 
                     KeyedSubtree(
                       key: _seerrRevealKey,
-                      child: SeerrItemChips(
+                      child: SeerrFacts(
                         state: seerrState,
-                        firstFocusNode: _seerrChipsFocusNode,
+                        pieces: seerrPieces,
+                        parts: const {SeerrFactsPart.tags},
+                        tagsFocusNode: _seerrChipsFocusNode,
                         onNavigateUp: () {
                           if (hasStudios &&
                               _focusRememberedStudio(
@@ -1396,26 +1414,21 @@ class NouveauDetailsSectionState extends State<NouveauDetailsSection> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (hasSeerrStats) ...[
+                          if (hasSeerrStats || hasSeerrStreaming) ...[
                             SizedBox(
                               height: hasSeerrChips || hasStudios
                                   ? 26
                                   : NouveauSpacing.detailsTitleToContent,
                             ),
 
-                            SeerrStatsCard(state: seerrState),
-                          ],
-
-                          if (hasSeerrStreaming) ...[
-                            SizedBox(
-                              height:
-                                  hasSeerrStats || hasSeerrChips || hasStudios
-                                  ? 26
-                                  : NouveauSpacing.detailsTitleToContent,
-                            ),
-
-                            SeerrStreamingRow(
-                              providers: seerrState.streamingProviders,
+                            SeerrFacts(
+                              state: seerrState,
+                              pieces: seerrPieces,
+                              parts: const {
+                                SeerrFactsPart.facts,
+                                SeerrFactsPart.streaming,
+                              },
+                              spacing: 26,
                             ),
                           ],
 

@@ -3,6 +3,7 @@ import 'package:moonfin_design/moonfin_design.dart';
 
 import '../../../data/services/background_service.dart';
 import '../../../preference/user_preferences.dart';
+import '../../widgets/baked_gradient.dart';
 import '../../widgets/bounded_network_image.dart';
 import '../../widgets/fullscreen_backdrop_switcher.dart';
 
@@ -12,20 +13,17 @@ class HomeGradientScrim extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return RepaintBoundary(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              AppColorScheme.scrim.withValues(alpha: 0.8),
-              AppColorScheme.scrim.withValues(alpha: 0.4),
-              AppColorScheme.scrim.withValues(alpha: 0.8),
-            ],
-            stops: [0.0, 0.3, 1.0],
-          ),
+      child: BakedGradient(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            AppColorScheme.scrim.withValues(alpha: 0.8),
+            AppColorScheme.scrim.withValues(alpha: 0.4),
+            AppColorScheme.scrim.withValues(alpha: 0.8),
+          ],
+          stops: const [0.0, 0.3, 1.0],
         ),
-        child: SizedBox.expand(),
       ),
     );
   }
@@ -34,7 +32,6 @@ class HomeGradientScrim extends StatelessWidget {
 class HomeBackdrop extends StatelessWidget {
   final String? url;
   final double blurAmount;
-  final bool useMakdBackdropFx;
 
   /// Where it goes: behind the whole screen, in the top right corner fading
   /// into the background toward the left and the bottom, or only its top half
@@ -45,7 +42,6 @@ class HomeBackdrop extends StatelessWidget {
     super.key,
     this.url,
     required this.blurAmount,
-    this.useMakdBackdropFx = false,
     this.style = UserPreferences.homeBackdropFullScreen,
   });
 
@@ -58,40 +54,7 @@ class HomeBackdrop extends StatelessWidget {
     final switcher = FullscreenBackdropSwitcher(
       imageUrl: url,
       duration: BackgroundService.transitionDuration,
-      imageBuilder: (imageUrl) {
-        final image = _blurredImage(context, imageUrl, blurAmount);
-        if (!useMakdBackdropFx) {
-          return image;
-        }
-
-        return ClipRect(
-          child: TweenAnimationBuilder<double>(
-            key: ValueKey('makd_home_backdrop_$imageUrl'),
-            tween: Tween(begin: 1.0, end: 1.08),
-            duration: const Duration(seconds: 10),
-            curve: Curves.easeOut,
-            builder: (context, scale, child) {
-              return Transform.scale(
-                scale: scale,
-                alignment: Alignment.center,
-                child: child,
-              );
-            },
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                image,
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppColorScheme.scrim.withValues(alpha: 0.26),
-                  ),
-                  child: const SizedBox.expand(),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+      imageBuilder: (imageUrl) => _blurredImage(context, imageUrl, blurAmount),
     );
     return RepaintBoundary(
       child: switch (style) {
@@ -104,19 +67,21 @@ class HomeBackdrop extends StatelessWidget {
 
   // Eased stops, so the image melts into the background rather than ending
   // on a visible line.
-  LinearGradient _fade(Alignment start, Alignment end) {
+  Widget _fade(Alignment start, Alignment end) {
     final fade = AppColorScheme.background;
-    return LinearGradient(
-      begin: start,
-      end: end,
-      colors: [
-        fade,
-        fade.withValues(alpha: 0.85),
-        fade.withValues(alpha: 0.5),
-        fade.withValues(alpha: 0.15),
-        fade.withValues(alpha: 0),
-      ],
-      stops: const [0, 0.12, 0.3, 0.48, 0.6],
+    return BakedGradient(
+      gradient: LinearGradient(
+        begin: start,
+        end: end,
+        colors: [
+          fade,
+          fade.withValues(alpha: 0.85),
+          fade.withValues(alpha: 0.5),
+          fade.withValues(alpha: 0.15),
+          fade.withValues(alpha: 0),
+        ],
+        stops: const [0, 0.12, 0.3, 0.48, 0.6],
+      ),
     );
   }
 
@@ -130,16 +95,8 @@ class HomeBackdrop extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             backdrop,
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: _fade(Alignment.centerLeft, Alignment.centerRight),
-              ),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: _fade(Alignment.bottomCenter, Alignment.topCenter),
-              ),
-            ),
+            _fade(Alignment.centerLeft, Alignment.centerRight),
+            _fade(Alignment.bottomCenter, Alignment.topCenter),
           ],
         ),
       ),
@@ -156,13 +113,7 @@ class HomeBackdrop extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: _fade(Alignment.bottomCenter, Alignment.topCenter),
-                ),
-              ),
-            ),
+            Expanded(child: _fade(Alignment.bottomCenter, Alignment.topCenter)),
             Expanded(child: ColoredBox(color: AppColorScheme.background)),
           ],
         ),

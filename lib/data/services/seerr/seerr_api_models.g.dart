@@ -27,6 +27,7 @@ SeerrRequest _$SeerrRequestFromJson(Map<String, dynamic> json) => SeerrRequest(
   seasons: (json['seasons'] as List<dynamic>?)
       ?.map((e) => SeerrSeasonRequest.fromJson(e as Map<String, dynamic>))
       .toList(),
+  canRemove: json['canRemove'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$SeerrRequestToJson(SeerrRequest instance) =>
@@ -43,6 +44,7 @@ Map<String, dynamic> _$SeerrRequestToJson(SeerrRequest instance) =>
       'externalId': instance.externalId,
       'is4k': instance.is4k,
       'seasons': instance.seasons,
+      'canRemove': instance.canRemove,
     };
 
 SeerrSeasonRequest _$SeerrSeasonRequestFromJson(Map<String, dynamic> json) =>
@@ -183,6 +185,7 @@ SeerrUser _$SeerrUserFromJson(Map<String, dynamic> json) => SeerrUser(
   apiKey: json['apiKey'] as String?,
   permissions: (json['permissions'] as num?)?.toInt(),
   streamingRegion: _readUserSetting(json, 'streamingRegion') as String?,
+  discoverRegion: _readUserSetting(json, 'discoverRegion') as String?,
 );
 
 Map<String, dynamic> _$SeerrUserToJson(SeerrUser instance) => <String, dynamic>{
@@ -194,6 +197,7 @@ Map<String, dynamic> _$SeerrUserToJson(SeerrUser instance) => <String, dynamic>{
   'apiKey': instance.apiKey,
   'permissions': instance.permissions,
   'streamingRegion': instance.streamingRegion,
+  'discoverRegion': instance.discoverRegion,
 };
 
 SeerrDiscoverPage _$SeerrDiscoverPageFromJson(Map<String, dynamic> json) =>
@@ -290,6 +294,9 @@ SeerrMovieDetails _$SeerrMovieDetailsFromJson(
   status: json['status'] as String?,
   runtime: (json['runtime'] as num?)?.toInt(),
   contentRating: json['contentRating'] as String?,
+  releases: json['releases'] == null
+      ? null
+      : SeerrMovieReleases.fromJson(json['releases'] as Map<String, dynamic>),
   budget: (json['budget'] as num?)?.toInt(),
   revenue: (json['revenue'] as num?)?.toInt(),
   voteAverage: (json['voteAverage'] as num?)?.toDouble(),
@@ -327,6 +334,11 @@ SeerrMovieDetails _$SeerrMovieDetailsFromJson(
           ?.map((e) => SeerrWatchRegion.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const [],
+  productionCompanies:
+      (json['productionCompanies'] as List<dynamic>?)
+          ?.map((e) => SeerrStudio.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const [],
 );
 
 Map<String, dynamic> _$SeerrMovieDetailsToJson(SeerrMovieDetails instance) =>
@@ -342,6 +354,7 @@ Map<String, dynamic> _$SeerrMovieDetailsToJson(SeerrMovieDetails instance) =>
       'status': instance.status,
       'runtime': instance.runtime,
       'contentRating': instance.contentRating,
+      'releases': instance.releases,
       'budget': instance.budget,
       'revenue': instance.revenue,
       'voteAverage': instance.voteAverage,
@@ -355,6 +368,7 @@ Map<String, dynamic> _$SeerrMovieDetailsToJson(SeerrMovieDetails instance) =>
       'relatedVideos': instance.relatedVideos,
       'collection': instance.collection,
       'watchProviders': instance.watchProviders,
+      'productionCompanies': instance.productionCompanies,
     };
 
 SeerrTvDetails _$SeerrTvDetailsFromJson(Map<String, dynamic> json) =>
@@ -373,6 +387,11 @@ SeerrTvDetails _$SeerrTvDetailsFromJson(Map<String, dynamic> json) =>
       numberOfSeasons: (json['numberOfSeasons'] as num?)?.toInt(),
       numberOfEpisodes: (json['numberOfEpisodes'] as num?)?.toInt(),
       contentRating: json['contentRating'] as String?,
+      contentRatings: json['contentRatings'] == null
+          ? null
+          : SeerrContentRatings.fromJson(
+              json['contentRatings'] as Map<String, dynamic>,
+            ),
       voteAverage: (json['voteAverage'] as num?)?.toDouble(),
       voteCount: (json['voteCount'] as num?)?.toInt(),
       popularity: (json['popularity'] as num?)?.toDouble(),
@@ -435,6 +454,7 @@ Map<String, dynamic> _$SeerrTvDetailsToJson(SeerrTvDetails instance) =>
       'numberOfSeasons': instance.numberOfSeasons,
       'numberOfEpisodes': instance.numberOfEpisodes,
       'contentRating': instance.contentRating,
+      'contentRatings': instance.contentRatings,
       'voteAverage': instance.voteAverage,
       'voteCount': instance.voteCount,
       'popularity': instance.popularity,
@@ -448,6 +468,72 @@ Map<String, dynamic> _$SeerrTvDetailsToJson(SeerrTvDetails instance) =>
       'seasons': instance.seasons,
       'watchProviders': instance.watchProviders,
     };
+
+SeerrMovieReleases _$SeerrMovieReleasesFromJson(Map<String, dynamic> json) =>
+    SeerrMovieReleases(
+      results:
+          (json['results'] as List<dynamic>?)
+              ?.map(
+                (e) => SeerrReleaseRegion.fromJson(e as Map<String, dynamic>),
+              )
+              .toList() ??
+          const [],
+    );
+
+Map<String, dynamic> _$SeerrMovieReleasesToJson(SeerrMovieReleases instance) =>
+    <String, dynamic>{'results': instance.results};
+
+SeerrReleaseRegion _$SeerrReleaseRegionFromJson(Map<String, dynamic> json) =>
+    SeerrReleaseRegion(
+      region: json['iso_3166_1'] as String,
+      releaseDates:
+          (json['release_dates'] as List<dynamic>?)
+              ?.map(
+                (e) => SeerrReleaseCertification.fromJson(
+                  e as Map<String, dynamic>,
+                ),
+              )
+              .toList() ??
+          const [],
+    );
+
+Map<String, dynamic> _$SeerrReleaseRegionToJson(SeerrReleaseRegion instance) =>
+    <String, dynamic>{
+      'iso_3166_1': instance.region,
+      'release_dates': instance.releaseDates,
+    };
+
+SeerrReleaseCertification _$SeerrReleaseCertificationFromJson(
+  Map<String, dynamic> json,
+) => SeerrReleaseCertification(certification: json['certification'] as String?);
+
+Map<String, dynamic> _$SeerrReleaseCertificationToJson(
+  SeerrReleaseCertification instance,
+) => <String, dynamic>{'certification': instance.certification};
+
+SeerrContentRatings _$SeerrContentRatingsFromJson(Map<String, dynamic> json) =>
+    SeerrContentRatings(
+      results:
+          (json['results'] as List<dynamic>?)
+              ?.map(
+                (e) => SeerrContentRating.fromJson(e as Map<String, dynamic>),
+              )
+              .toList() ??
+          const [],
+    );
+
+Map<String, dynamic> _$SeerrContentRatingsToJson(
+  SeerrContentRatings instance,
+) => <String, dynamic>{'results': instance.results};
+
+SeerrContentRating _$SeerrContentRatingFromJson(Map<String, dynamic> json) =>
+    SeerrContentRating(
+      region: json['iso_3166_1'] as String,
+      rating: json['rating'] as String?,
+    );
+
+Map<String, dynamic> _$SeerrContentRatingToJson(SeerrContentRating instance) =>
+    <String, dynamic>{'iso_3166_1': instance.region, 'rating': instance.rating};
 
 SeerrGenre _$SeerrGenreFromJson(Map<String, dynamic> json) => SeerrGenre(
   id: (json['id'] as num).toInt(),
@@ -1232,6 +1318,13 @@ SeerrIssue _$SeerrIssueFromJson(Map<String, dynamic> json) => SeerrIssue(
       const [],
   createdAt: json['createdAt'] as String?,
   updatedAt: json['updatedAt'] as String?,
+  category: json['category'] as String?,
+  dismissed: json['dismissed'] as bool? ?? false,
+  siloScope: json['siloScope'] as String?,
+  reportCount: (json['reportCount'] as num?)?.toInt() ?? 0,
+  commentsClosed: json['commentsClosed'] as bool? ?? false,
+  commentsSharedWithTracker:
+      json['commentsSharedWithTracker'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$SeerrIssueToJson(SeerrIssue instance) =>
@@ -1247,6 +1340,12 @@ Map<String, dynamic> _$SeerrIssueToJson(SeerrIssue instance) =>
       'comments': instance.comments,
       'createdAt': instance.createdAt,
       'updatedAt': instance.updatedAt,
+      'category': instance.category,
+      'dismissed': instance.dismissed,
+      'siloScope': instance.siloScope,
+      'reportCount': instance.reportCount,
+      'commentsClosed': instance.commentsClosed,
+      'commentsSharedWithTracker': instance.commentsSharedWithTracker,
     };
 
 SeerrIssueComment _$SeerrIssueCommentFromJson(Map<String, dynamic> json) =>

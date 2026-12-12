@@ -21,6 +21,7 @@ import '../../../preference/user_preferences.dart';
 import '../../../util/game_library.dart';
 import '../../../util/live_tv_library.dart';
 import '../../../util/signed_in_server_features.dart';
+import '../../../util/user_image_url.dart';
 import '../downloads_nav_slot.dart';
 import '../friends_nav_slot.dart';
 import 'bottom_nav_model.dart';
@@ -41,7 +42,7 @@ class BottomNavController extends ChangeNotifier {
       notifyListeners();
     });
     _signature = _prefsSignature();
-    _multiServer = _prefs.get(UserPreferences.enableMultiServerLibraries);
+    _librarySource = _librarySourceSignature();
     _loadUser();
     _loadLibraries();
   }
@@ -73,7 +74,7 @@ class BottomNavController extends ChangeNotifier {
   StreamSubscription? _userSub;
   Timer? _librariesReloadDebounce;
   String _signature = '';
-  late bool _multiServer;
+  late String _librarySource;
   bool _disposed = false;
 
   List<AggregatedLibrary> _libraries = const [];
@@ -108,7 +109,7 @@ class BottomNavController extends ChangeNotifier {
 
   BottomNavTabGates get gates => BottomNavTabGates.fromPreferences(
         _prefs,
-        seerrAvailable: _pluginSync?.seerrAvailable ?? false,
+        seerrAvailable: _pluginSync?.seerrEntryAvailable ?? false,
         calendarAvailable: _pluginSync?.calendarAvailable ?? false,
       );
 
@@ -160,12 +161,12 @@ class BottomNavController extends ChangeNotifier {
   /// button on and the server has something to say.
   bool get messagesVisible =>
       _prefs.get(UserPreferences.showServerMessagesButton) &&
-      (_messages?.messages.isNotEmpty ?? false);
+      (_messages?.hasAnything ?? false);
 
   /// Unread count for the avatar and the hub row. Zero while the messages
   /// entry is hidden, so the avatar never nags about something unreachable.
   int get unreadMessages =>
-      messagesVisible ? (_messages?.unreadCount ?? 0) : 0;
+      messagesVisible ? (_messages?.badgeCount ?? 0) : 0;
 
   /// Whether the bottom navbar hub lists Friends: the user left the button on
   /// and the server's Achievement Badges plugin has friends turned on.
@@ -197,10 +198,10 @@ class BottomNavController extends ChangeNotifier {
         _prefs.get(UserPreferences.showServerMessagesButton),
         _prefs.get(UserPreferences.showFriendsButton),
         _prefs.get(UserPreferences.showDownloadsButton),
-        _prefs.get(UserPreferences.enableMultiServerLibraries),
+        _librarySourceSignature(),
         _prefs.get(UserPreferences.navbarColor),
         _prefs.get(UserPreferences.navbarOpacity),
-        _pluginSync?.seerrAvailable ?? false,
+        _pluginSync?.seerrEntryAvailable ?? false,
         _pluginSync?.calendarAvailable ?? false,
       ].join('|');
 
@@ -208,14 +209,18 @@ class BottomNavController extends ChangeNotifier {
     final next = _prefsSignature();
     if (next == _signature) return;
     _signature = next;
-    // Only the multi-server switch changes where the libraries come from.
-    final multiServer = _prefs.get(UserPreferences.enableMultiServerLibraries);
-    if (multiServer != _multiServer) {
-      _multiServer = multiServer;
+    final librarySource = _librarySourceSignature();
+    if (librarySource != _librarySource) {
+      _librarySource = librarySource;
       _scheduleLibrariesReload();
     }
     notifyListeners();
   }
+
+  // Only the multi-server and merge switches change which libraries show.
+  String _librarySourceSignature() =>
+      '${_prefs.get(UserPreferences.enableMultiServerLibraries)}|'
+      '${_prefs.effectiveMergeLibrariesByType}';
 
   // Collapses a burst of change notifications, like the settings sync
   // applying a whole profile, into a single library reload.
@@ -234,9 +239,10 @@ class BottomNavController extends ChangeNotifier {
       return;
     }
     try {
-      _userImageUrl = GetIt.instance<MediaServerClient>()
-          .imageApi
-          .getUserImageUrl(user.id);
+      _userImageUrl = taggedUserImageUrl(
+        GetIt.instance<MediaServerClient>(),
+        user,
+      );
     } catch (_) {
       _userImageUrl = null;
     }

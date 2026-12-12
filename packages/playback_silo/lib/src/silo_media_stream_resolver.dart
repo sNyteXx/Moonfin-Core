@@ -56,6 +56,7 @@ class SiloMediaStreamResolver
     int? subtitleStreamIndex,
     int? startTimeTicks,
     String? mediaSourceId,
+    bool pinMediaSource = false,
     bool enableDirectPlay = true,
     bool enableDirectStream = true,
     bool enableTranscoding = true,
@@ -68,50 +69,64 @@ class SiloMediaStreamResolver
     }
     final file = await _file(mediaItem, itemId, mediaSourceId);
 
-    final environment = _environment();
-    final capabilities = siloCapabilitiesFromDeviceProfile(
-      deviceProfile ?? const {},
-      traits: environment.traits,
-    );
-    final context = siloPlaybackContext(
-      environment: environment,
-      appVersion: client.deviceInfo.appVersion,
-      capabilities: capabilities,
-    );
-
     final api = client.playbackApi;
     final server = await _playable(api);
-    // A version the viewer picked plays as that version, on a server that
-    // can keep an attempt on one file.
-    final pinned = file.explicit && server.has('fixed_media_file_v1');
 
-    Map<String, dynamic> body(String installationId) => {
-      'protocol_version': 3,
-      'client_features': capabilities.clientFeatures,
-      'file_id': file.fileId,
-      'profile_id': profileId,
-      'playback_attempt_id': siloNewUuid(),
-      'installation_id': installationId,
-      'quality_preference': 'auto',
-      // Moonfin draws ASS itself but can't fetch a sidecar's fonts, so a
-      // simplified rendering is acceptable.
-      'subtitle_fidelity_preference': 'compatible',
-      'metered': false,
-      'client_capabilities': capabilities.clientCapabilities,
-      'client_playback_context': context,
-      'start_position': siloStartPosition(startTimeTicks),
-      'audio_track_index': ?_audioOrdinal(file.source, audioStreamIndex),
-      // Off (-1) or no choice sends none, which plays without.
-      'subtitle_track_index': ?siloSubtitleCombinedIndex(
-        file.source,
-        subtitleStreamIndex,
-      ),
-      'bandwidth_cap_kbps': ?_kbps(maxStreamingBitrate),
-      if (pinned) 'allow_alternate_versions': false,
-    };
+    final environment = _environment();
+    // Built from the features [playable] advertises, so a retry under a new
+    // installation asks only for what that server reads.
+    Map<String, dynamic> body(SiloPlaybackCapabilities playable) {
+      final capabilities = siloCapabilitiesFromDeviceProfile(
+        deviceProfile ?? const {},
+        // Silo plans no differently for enableDirectPlay, but the player's
+        // own profile 7 conversion or profile 8 base layer would win it the
+        // original file, so a start that asks for a server stream (a Dolby
+        // Vision transcode the viewer picked) offers neither.
+        traits: enableDirectPlay
+            ? environment.traits
+            : environment.traits.withoutOwnDolbyVisionHandling(),
+        channelCeilingsByCodec: playable.has('codec_channel_ceilings_v1'),
+      );
+      final context = siloPlaybackContext(
+        environment: environment,
+        appVersion: client.deviceInfo.appVersion,
+        capabilities: capabilities,
+      );
+      // A version the viewer picked plays as that version, on a server that
+      // can keep an attempt on one file.
+      final pinned =
+          file.pinned(
+            picked: pinMediaSource && (mediaSourceId?.isNotEmpty ?? false),
+          ) &&
+          playable.has('fixed_media_file_v1');
+      return {
+        'protocol_version': 3,
+        'client_features': capabilities.clientFeatures,
+        'file_id': file.fileId,
+        'profile_id': profileId,
+        'playback_attempt_id': siloNewUuid(),
+        'installation_id': playable.installationId,
+        'quality_preference': 'auto',
+        // Moonfin draws ASS itself but can't fetch a sidecar's fonts, so a
+        // simplified rendering is acceptable.
+        'subtitle_fidelity_preference': 'compatible',
+        'metered': false,
+        'client_capabilities': capabilities.clientCapabilities,
+        'client_playback_context': context,
+        'start_position': siloStartPosition(startTimeTicks),
+        'audio_track_index': ?_audioOrdinal(file.source, audioStreamIndex),
+        // Off (-1) or no choice sends none, which plays without.
+        'subtitle_track_index': ?siloListedSubtitleIndex(
+          file.source,
+          subtitleStreamIndex,
+        ),
+        'bandwidth_cap_kbps': ?_kbps(maxStreamingBitrate),
+        if (pinned) 'allow_alternate_versions': false,
+      };
+    }
 
     var installation = server.installationId;
-    var request = body(installation);
+    var request = body(server);
     Map<String, dynamic> decision;
     try {
       decision = await _startOrRefuse(api, request);
@@ -119,8 +134,9 @@ class SiloMediaStreamResolver
       if (!SiloPlaybackApi.isInstallationChanged(error)) rethrow;
       // The server was reset or replaced since the capabilities were read:
       // read them again and start a new attempt under the new installation.
-      installation = (await _playable(api, refresh: true)).installationId;
-      request = body(installation);
+      final replaced = await _playable(api, refresh: true);
+      installation = replaced.installationId;
+      request = body(replaced);
       decision = await _startOrRefuse(api, request);
     }
 
@@ -147,6 +163,7 @@ class SiloMediaStreamResolver
       directPlayRequested: enableDirectPlay,
       auth: await _streamAuth(client),
       tokenInEveryUrl: !environment.traits.sendsRequestHeaders,
+      referenceOnly: environment.traits.authorizesByStreamReference,
       requestedSubtitleStreamIndex: subtitleStreamIndex,
     );
     _sessions.add(
@@ -228,6 +245,10 @@ class SiloMediaStreamResolver
     if (session == null || session.ended) {
       throw StateError('No live Silo session for ${current.playSessionId}');
     }
+    final newSubtitle = await _newSubtitle(session, request);
+    if (session.ended) {
+      throw StateError('No live Silo session for ${current.playSessionId}');
+    }
     final client = _silo;
     final plan = session.plan;
     final failure = request.reason == ReplanReason.failure;
@@ -241,11 +262,24 @@ class SiloMediaStreamResolver
     if (failure) session.recoveries++;
     if (request.reason == ReplanReason.qualityChange) {
       session.bandwidthCapKbps = _kbps(request.maxStreamingBitrate);
+      session.manualQuality = !request.enableDirectPlay;
     }
     final start = session.startBody;
+    // As at the start: a replan that asks for a server stream (a quality
+    // change, a Dolby Vision transcode) offers no profile 7 conversion or
+    // profile 8 base layer of the player's own, which would win it the
+    // original file again. A picked
+    // quality holds through later replans (a track change, a seek) until the
+    // viewer goes back to automatic.
+    final offersTransforms = request.enableDirectPlay && !session.manualQuality;
     final body = <String, dynamic>{
       'protocol_version': 3,
-      'client_features': start['client_features'],
+      'client_features': offersTransforms
+          ? start['client_features']
+          : [
+              for (final feature in start['client_features'] as List)
+                if (feature != siloFeatureClientVideoTransforms) feature,
+            ],
       'operation': _operation(request.reason),
       'playback_attempt_id': session.attemptId,
       'replan_request_id': siloNewUuid(),
@@ -259,9 +293,11 @@ class SiloMediaStreamResolver
         request.position.inMicroseconds * 10,
       ),
       'metered': start['metered'] ?? false,
-      'selected_tracks': _replanTracks(session, request),
+      'selected_tracks': _replanTracks(session, request, newSubtitle),
       'client_capabilities': start['client_capabilities'],
-      'client_playback_context': start['client_playback_context'],
+      'client_playback_context': offersTransforms
+          ? start['client_playback_context']
+          : _withoutClientDolbyVision(start['client_playback_context']),
       'installation_id': session.installationId,
       if (failure) 'failure': const {'classification': 'playback_error'},
       'bandwidth_cap_kbps': ?session.bandwidthCapKbps,
@@ -272,15 +308,16 @@ class SiloMediaStreamResolver
       decision = await _replan(client.playbackApi, session.sessionId, body);
     } catch (error) {
       if (SiloPlaybackApi.isEndedByServer(error)) {
+        // Silo recorded the play when it ended the session.
         session.ended = true;
-        throw const PlaybackRefusedException(
-          siloEndedOnServerMessage,
-          reason: 'playback_session_ended',
-        );
+        client.notePlaybackEnded(session.itemId);
+        _sessions.noteEnded(session);
+        throw siloEndedOnServerRefusal;
       }
       if (SiloPlaybackApi.isSessionGone(error) ||
           SiloPlaybackApi.isInstallationChanged(error)) {
         session.ended = true;
+        _sessions.noteEnded(session);
       }
       rethrow;
     }
@@ -303,6 +340,7 @@ class SiloMediaStreamResolver
       directPlayRequested: request.enableDirectPlay,
       auth: await _streamAuth(client),
       tokenInEveryUrl: !_environment().traits.sendsRequestHeaders,
+      referenceOnly: _environment().traits.authorizesByStreamReference,
       requestedSubtitleStreamIndex: request.subtitleStreamIndex,
     );
     session
@@ -321,6 +359,32 @@ class SiloMediaStreamResolver
     ReplanReason.failure => 'failure_recovery',
   };
 
+  /// [context] with no client transformation and no profile 8 base layer
+  /// claim on any delivery.
+  static dynamic _withoutClientDolbyVision(dynamic context) {
+    if (context is! Map) return context;
+    final copy = Map<String, dynamic>.from(context);
+    final deliveries = copy['deliveries'];
+    if (deliveries is Map) {
+      copy['deliveries'] = {
+        for (final entry in deliveries.entries)
+          entry.key: entry.value is Map
+              ? {
+                  ...(entry.value as Map).cast<String, dynamic>(),
+                  'transformations': const <Map<String, dynamic>>[],
+                  if ((entry.value as Map)['validated_claims'] is List)
+                    'validated_claims': [
+                      for (final claim
+                          in (entry.value as Map)['validated_claims'] as List)
+                        if (claim != siloClaimDolbyVision8BaseLayer) claim,
+                    ],
+                }
+              : entry.value,
+      };
+    }
+    return copy;
+  }
+
   /// The tracks a replan asks for: the plan's, and for a track change the
   /// audio and subtitle Moonfin picked.
   ///
@@ -334,6 +398,7 @@ class SiloMediaStreamResolver
   Map<String, dynamic> _replanTracks(
     SiloPlaybackSession session,
     ReplanRequest request,
+    int? newSubtitle,
   ) {
     final tracks = _selectedTracks(session.plan);
     if (request.reason != ReplanReason.trackChange) return tracks;
@@ -346,24 +411,54 @@ class SiloMediaStreamResolver
     );
     if (audio != null) tracks['audio'] = audio;
     // -1 is off, which a track change says by leaving the subtitle out. An
-    // index Silo knows (the file's own, or a downloaded one from the plan)
+    // index Silo knows (the file's own, or a downloaded one)
     // is named, and anything else keeps the plan's.
     final subtitle = request.subtitleStreamIndex;
     if (subtitle == -1) {
       tracks.remove('subtitle');
     } else if (subtitle != null) {
-      final combined = siloSubtitleIndexByCombined(
-        session.plan,
-        session.mediaSource,
-      ).entries.where((e) => e.value == subtitle).map((e) => e.key);
-      if (combined.isNotEmpty) {
+      final combined = newSubtitle ?? _planSubtitle(session, subtitle);
+      if (combined != null) {
         tracks['subtitle'] = {
-          'id': 'file:$fileId:subtitle:${combined.first}',
-          'index': combined.first,
+          'id': 'file:$fileId:subtitle:$combined',
+          'index': combined,
         };
       }
     }
     return tracks;
+  }
+
+  /// Silo's combined index of subtitle [index] in the session's plan.
+  static int? _planSubtitle(SiloPlaybackSession session, int index) =>
+      siloSubtitleIndexByCombined(session.plan, session.mediaSource).entries
+          .where((e) => e.value == index)
+          .map((e) => e.key)
+          .firstOrNull;
+
+  /// Silo's combined index of the subtitle [request] picks when it was
+  /// downloaded while [session] plays, so its plan doesn't list it yet.
+  Future<int?> _newSubtitle(
+    SiloPlaybackSession session,
+    ReplanRequest request,
+  ) async {
+    final index = request.subtitleStreamIndex;
+    if (request.reason != ReplanReason.trackChange ||
+        index == null ||
+        index < 0 ||
+        _planSubtitle(session, index) != null) {
+      return null;
+    }
+    final fileId = siloIdOf(session.mediaSource?['Id']);
+    final at = index - siloNextStreamIndex(session.mediaSource);
+    if (fileId == null ||
+        at < 0 ||
+        fileId != siloIdOf(session.plan['effective_media_file_id'])) {
+      return null;
+    }
+    final stored = await _silo.itemsApi.storedSubtitles(fileId);
+    return at < stored.length
+        ? siloSubtitleOrder(session.mediaSource).length + at
+        : null;
   }
 
   /// The plan's `selected_tracks`, byte for byte: a seek is checked against
@@ -618,11 +713,14 @@ class _SiloFile {
 
   final String fileId;
 
-  /// Whether the viewer picked this version: it isn't the item's default,
-  /// and the item has others. Moonfin passes the version it last
-  /// played on every re-resolve too, which is the default unless Silo or
-  /// the viewer moved off it.
-  bool get explicit => sources.length > 1 && '${sources.first['Id']}' != fileId;
+  /// Whether Silo must play this version rather than another of the item:
+  /// the item has others, and the viewer [picked] it or it isn't the
+  /// default. Moonfin passes the version it last played on every
+  /// re-resolve too, so an id alone doesn't say the viewer chose the
+  /// default.
+  bool pinned({required bool picked}) =>
+      sources.length > 1 &&
+      (picked || '${sources.first['Id']}' != fileId);
 
   /// Its mapped `MediaSource`, when Moonfin has one.
   final Map<String, dynamic>? source;
@@ -685,6 +783,13 @@ PlaybackRefusedException siloRefusal(Map<String, dynamic> decision) {
 /// Shown when an administrator ended the session (`410`): the player
 /// leaves playback and doesn't start it again by itself.
 const siloEndedOnServerMessage = 'Playback was ended on the Silo server.';
+
+/// An administrator ended the session (`410 playback_session_ended`): the
+/// player stops and must not start it again.
+const siloEndedOnServerRefusal = PlaybackRefusedException(
+  siloEndedOnServerMessage,
+  reason: PlaybackRefusedException.sessionEndedReason,
+);
 
 /// Shown when the server has playback switched off for this account.
 const siloPlaybackUnavailableMessage =

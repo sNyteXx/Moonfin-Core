@@ -65,6 +65,7 @@ class JellyfinItemsApi implements ItemsApi {
     bool? isHd,
     bool? is4K,
     bool? is3D,
+    bool? enableUserData,
   }) async {
     final queryParams = {
       'ParentId': ?parentId,
@@ -112,6 +113,7 @@ class JellyfinItemsApi implements ItemsApi {
       'EnableTotalRecordCount': ?enableTotalRecordCount,
       'EnableImageTypes': ?enableImageTypes,
       'ImageTypeLimit': ?imageTypeLimit,
+      'EnableUserData': ?enableUserData,
       if (tags != null && tags.isNotEmpty) 'Tags': tags.join('|'),
       if (studios != null && studios.isNotEmpty) 'Studios': studios.join('|'),
       if (minPremiereDate != null)
@@ -326,6 +328,9 @@ class JellyfinItemsApi implements ItemsApi {
         'ImageTypeLimit': ?imageTypeLimit,
         'SortBy': 'PremiereDate',
         'SortOrder': 'Descending',
+        // With grouping into collections on, a movie in a collection would
+        // come back as the collection, which has no release of its own.
+        'CollapseBoxSetItems': false,
          'MaxPremiereDate': DateTime.now().toUtc().toIso8601String(),
       },
     );
@@ -754,6 +759,7 @@ class JellyfinItemsApi implements ItemsApi {
     String itemId, {
     required String language,
     bool? isPerfectMatch,
+    String? mediaSourceId,
   }) async {
     final response = await _dio.get(
       '/Items/$itemId/RemoteSearch/Subtitles/$language',

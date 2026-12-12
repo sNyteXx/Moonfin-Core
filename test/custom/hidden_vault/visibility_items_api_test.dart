@@ -238,6 +238,25 @@ void main() {
       },
     );
 
+    test('forwards user data selection on filtered pages', () async {
+      await h.api.getItems(
+        parentId: 'lib-anime',
+        limit: 10,
+        enableUserData: false,
+      );
+      final call = h.server.calls.lastWhere((c) => c.method == 'getItems');
+      expect(call.params['enableUserData'], isFalse);
+    });
+
+    test('forwards the selected source to remote subtitle search', () async {
+      await h.api.searchRemoteSubtitles(
+        'a5',
+        language: 'ger',
+        mediaSourceId: 'v2',
+      );
+      expect(h.server.calls.last.params['mediaSourceId'], 'v2');
+    });
+
     test('Tags is requested with the normal fields, not separately', () async {
       await h.api.getItems(
         parentId: 'lib-anime',

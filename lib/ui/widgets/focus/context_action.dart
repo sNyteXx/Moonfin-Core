@@ -11,6 +11,9 @@ import '../../../data/models/aggregated_item.dart';
 import '../../../data/offline/connectivity_aware_media_server_client.dart';
 import '../../../data/offline/offline_catalog.dart';
 import '../../../data/repositories/item_mutation_repository.dart';
+import '../../../data/services/media_server_client_factory.dart';
+import '../../../data/services/user_data_sync.dart';
+import '../../../data/utils/merged_copies.dart';
 import '../../../util/signed_in_server_features.dart';
 import '../../../util/server_url.dart';
 import '../../../l10n/app_localizations.dart';
@@ -28,6 +31,7 @@ import '../remove_from_playlist_dialog.dart';
 import '../adaptive/adaptive_dialog.dart';
 import '../change_artwork_dialog.dart';
 import '../identify_dialog.dart';
+import '../merged_copy_picker.dart';
 import '../overlay_sheet.dart';
 
 class ItemContextAction {
@@ -79,11 +83,36 @@ bool canPlayFromServer(AggregatedItem item) =>
     GetIt.instance<OfflineCatalog>().byId(item.id) != null &&
     !shouldUseOfflineCatalog();
 
+/// Plays [item] from its details page, which keeps the next episode lookup for
+/// a series and the external player preference working the way the Play
+/// button does.
+Future<void> _playOnDetails(
+  BuildContext context,
+  AggregatedItem item, {
+  bool fromStart = false,
+}) async {
+  if (!context.mounted) return;
+  await openPickedCopy(
+    context,
+    item,
+    (copy) => context.push(
+      Destinations.item(
+        copy.id,
+        serverId: copy.serverId,
+        autoPlay: true,
+        fromStart: fromStart,
+      ),
+    ),
+  );
+}
+
 /// Takes [item] off the server's resume list and keeps its progress where the
 /// server can do that (Emby), or clears the progress that keeps it there where
 /// it can't. Audio always resets, because an audiobook library's Continue row
 /// falls back to an IsResumable query that ignores Emby's flag. A failed
-/// server call resets nothing.
+/// server call resets nothing. A watched item (a rewatch stopped part way)
+/// keeps its watched state and play count: the only reset Jellyfin offers is
+/// marking it unwatched, so the caller's hide on this device is all it gets.
 Future<void> _hideFromResumeOrReset(
   ItemMutationRepository mutations,
   AggregatedItem item,
@@ -95,6 +124,7 @@ Future<void> _hideFromResumeOrReset(
       return;
     }
   }
+  if (item.isPlayed) return;
   try {
     await mutations.setPlayed(item.id, isPlayed: false);
   } catch (_) {}
@@ -109,6 +139,64 @@ bool isContextMediaType(String? type) =>
     type == 'Audio' ||
     type == 'MusicAlbum' ||
     type == 'BoxSet';
+
+/// Marks [item] watched or a favorite on every server that holds it and names
+/// the servers that refused. A title only one server holds takes the usual
+/// path and fails the way it always has.
+Future<void> _changeEveryCopy(
+  BuildContext context,
+  AggregatedItem item, {
+  bool? played,
+  bool? favorite,
+}) async {
+  final copies = copiesOf(item);
+  final factory = GetIt.instance<MediaServerClientFactory>();
+  if (copies.length == 1) {
+    final mutations = ItemMutationRepository(
+      factory.clientForServerOrActive(item.serverId),
+    );
+    return played != null
+        ? mutations.setPlayed(item.id, isPlayed: played)
+        : mutations.setFavorite(item.id, isFavorite: favorite!);
+  }
+  // The shared user data is keyed by item id alone, and another server can
+  // use a copy's id for a different title. So every server is asked directly
+  // and only the card's own entry changes.
+  final refused = <String>[];
+  for (final copy in copies) {
+    final api = factory.clientForServerOrActive(copy.serverId).userLibraryApi;
+    try {
+      await switch ((played, favorite)) {
+        (true, _) => api.markPlayed(copy.id),
+        (false, _) => api.unmarkPlayed(copy.id),
+        (_, true) => api.markFavorite(copy.id),
+        _ => api.unmarkFavorite(copy.id),
+      };
+    } catch (_) {
+      refused.add(mergedServerName(copy.serverId));
+    }
+  }
+  if (refused.length < copies.length) {
+    userDataSync.publish(
+      item.id,
+      played != null
+          ? {
+              'Played': played,
+              'PlayedPercentage': null,
+              'PlaybackPositionTicks': 0,
+            }
+          : {'IsFavorite': favorite},
+    );
+  }
+  if (refused.isEmpty || !context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        AppLocalizations.of(context).mergedCopiesNotChanged(refused.join(', ')),
+      ),
+    ),
+  );
+}
 
 List<ItemContextAction> contextActionsFor(
   BuildContext context,
@@ -165,29 +253,35 @@ List<ItemContextAction> contextActionsFor(
         label: l10n.goToDetailsScreen,
         onSelect: () async {
           if (!context.mounted) return;
-          context.push(
-            Destinations.itemOrPhoto(
-              item.id,
-              serverId: item.serverId,
-              type: item.type,
-              channelId: item.channelId,
+          await openPickedCopy(
+            context,
+            item,
+            (copy) => context.push(
+              Destinations.itemOrPhoto(
+                copy.id,
+                serverId: copy.serverId,
+                type: copy.type,
+                channelId: copy.channelId,
+              ),
             ),
           );
         },
       ));
     } else {
-      // First so a remote lands on it with no extra presses. The detail screen
-      // does the playing, which keeps the next episode lookup for a series and
-      // the external player preference working the way the Play button does.
+      // First so a remote lands on it with no extra presses.
       actions.add(ItemContextAction(
         icon: Icons.play_arrow,
         label: watchStateOf(item).hasProgress ? l10n.resume : l10n.play,
-        onSelect: () async {
-          if (!context.mounted) return;
-          context.push(
-            Destinations.item(item.id, serverId: item.serverId, autoPlay: true),
-          );
-        },
+        onSelect: () => _playOnDetails(context, item),
+      ));
+    }
+
+    final hasProgress = (item.playbackPositionTicks ?? 0) > 0;
+    if (hasProgress) {
+      actions.add(ItemContextAction(
+        icon: Icons.restart_alt,
+        label: l10n.restart,
+        onSelect: () => _playOnDetails(context, item, fromStart: true),
       ));
     }
 
@@ -205,22 +299,23 @@ List<ItemContextAction> contextActionsFor(
       ));
     }
 
-    actions.add(ItemContextAction(
-      icon: item.isPlayed
-          ? Icons.visibility_off_outlined
-          : Icons.visibility_outlined,
-      label: item.isPlayed
-          ? l10n.contextMenuMarkUnwatched
-          : l10n.contextMenuMarkWatched,
+    ItemContextAction markPlayed(bool played) => ItemContextAction(
+      icon: played ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+      label: played
+          ? l10n.contextMenuMarkWatched
+          : l10n.contextMenuMarkUnwatched,
       onSelect: () async {
-        await mutations.setPlayed(item.id, isPlayed: !item.isPlayed);
+        await _changeEveryCopy(context, item, played: played);
         onChanged?.call();
       },
-    ));
+    );
+    // A rewatch stopped part way gets both, so it can be finished without
+    // losing its watched state.
+    if (!item.isPlayed || hasProgress) actions.add(markPlayed(true));
+    if (item.isPlayed) actions.add(markPlayed(false));
 
-    final hasProgress = item.playbackPositionTicks != null &&
-        item.playbackPositionTicks! > 0 &&
-        !item.isPlayed;
+    // A watched item with a resume point (a rewatch stopped part way) sits in
+    // Continue Watching too, so it gets the hide as well.
     if (hasProgress) {
       actions.add(ItemContextAction(
         icon: Icons.visibility_off_outlined,
@@ -276,7 +371,7 @@ List<ItemContextAction> contextActionsFor(
           ? l10n.contextMenuRemoveFromFavorites
           : l10n.contextMenuAddToFavorites,
       onSelect: () async {
-        await mutations.setFavorite(item.id, isFavorite: !item.isFavorite);
+        await _changeEveryCopy(context, item, favorite: !item.isFavorite);
         onChanged?.call();
       },
     ));

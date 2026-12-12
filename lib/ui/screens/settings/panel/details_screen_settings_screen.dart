@@ -28,6 +28,9 @@ class _DetailsScreenSettingsScreenState
         MediaQuery.paddingOf(context).bottom;
     final l10n = AppLocalizations.of(context);
     final prefs = GetIt.instance<UserPreferences>();
+    // Read inside the builder, so the tiles follow a style picked here.
+    DetailScreenStyle style() => detailSettingsStyle(prefs);
+    final theme = ThemeRegistry.active;
     return Scaffold(
       appBar: buildSettingsAppBar(context, Text(l10n.detailsPage)),
       body: FocusScope(
@@ -64,8 +67,21 @@ class _DetailsScreenSettingsScreenState
                       DetailScreenStyle.quickLook =>
                         l10n.detailScreenStyleQuickLook,
                       DetailScreenStyle.frost => l10n.detailScreenStyleFrost,
+                      DetailScreenStyle.marquee =>
+                        l10n.detailScreenStyleMarquee,
                     },
                   ),
+                  if (detailsScreen.active != null ||
+                      personScreen.active != null)
+                    SwitchPreferenceTile(
+                      key: const ValueKey('pref_theme_screen_layouts'),
+                      preference: UserPreferences.themeScreenLayouts,
+                      title: l10n.themeScreenLayouts,
+                      subtitle: l10n.themeScreenLayoutsSubtitle(
+                        theme.displayName,
+                      ),
+                      icon: Icons.dashboard_outlined,
+                    ),
                   EnumPreferenceTile<PersonalRatingStyle>(
                     preference: UserPreferences.personalRatingStyle,
                     title: l10n.personalRatingStyle,
@@ -80,14 +96,81 @@ class _DetailsScreenSettingsScreenState
                       PersonalRatingStyle.stars => l10n.personalRatingStars,
                       PersonalRatingStyle.numeric => l10n.personalRatingNumeric,
                     },
+                    onChangedValue: (style) {
+                      final current = prefs.get(
+                        UserPreferences.personalRatingIntervals,
+                      );
+                      final normalized = effectivePersonalRatingIntervals(
+                        style,
+                        current,
+                      );
+                      if (style != PersonalRatingStyle.thumbs &&
+                          normalized != current) {
+                        prefs.set(
+                          UserPreferences.personalRatingIntervals,
+                          normalized,
+                        );
+                      }
+                      _pushPersonalizationSync();
+                    },
                   ),
+                  if (prefs.get(UserPreferences.personalRatingStyle)
+                          case final ratingStyle
+                      when ratingStyle != PersonalRatingStyle.thumbs &&
+                          GetIt.instance<MediaServerClient>()
+                              .features
+                              .supportsFractionalRatings)
+                    IntPickerPreferenceTile(
+                      key: ValueKey(
+                        'pref_personal_rating_intervals_${ratingStyle.name}',
+                      ),
+                      preference: UserPreferences.personalRatingIntervals,
+                      title: l10n.personalRatingIntervals,
+                      icon: Icons.tune,
+                      options: ratingStyle == PersonalRatingStyle.stars
+                          ? {
+                              6: l10n.personalRatingIntervalWhole,
+                              11: l10n.personalRatingIntervalHalf,
+                              21: l10n.personalRatingIntervalQuarter,
+                            }
+                          : {
+                              11: l10n.personalRatingIntervalWhole,
+                              21: l10n.personalRatingIntervalHalf,
+                              41: l10n.personalRatingIntervalQuarter,
+                            },
+                      onChanged: _pushPersonalizationSync,
+                    ),
                   SwitchPreferenceTile(
                     preference: UserPreferences.detailsBackdropEnabled,
                     title: l10n.detailsScreenBackdrop,
                     icon: Icons.photo,
                     onChanged: _pushPersonalizationSync,
                   ),
-                  if (PlatformDetection.useMobileUi)
+                  if (prefs.get(UserPreferences.detailsBackdropEnabled) &&
+                      GetIt.instance<MediaServerClient>().serverType !=
+                          ServerType.plex) ...[
+                    SwitchPreferenceTile(
+                      preference: UserPreferences.detailsBackdropShuffle,
+                      title: l10n.shuffleBackdrops,
+                      subtitle: l10n.shuffleBackdropsDescription,
+                      icon: Icons.shuffle,
+                      onChanged: _pushPersonalizationSync,
+                    ),
+                    IntPickerPreferenceTile(
+                      preference: UserPreferences.detailsBackdropIntervalMs,
+                      title: l10n.backdropDuration,
+                      icon: Icons.timer,
+                      options: {
+                        5000: l10n.fiveSeconds,
+                        10000: l10n.tenSeconds,
+                        15000: l10n.fifteenSeconds,
+                        30000: l10n.thirtySeconds,
+                      },
+                      onChanged: _pushPersonalizationSync,
+                    ),
+                  ],
+                  if (PlatformDetection.useMobileUi &&
+                      _stylesWithBackdropSize.contains(style()))
                     StringPickerPreferenceTile(
                       preference: UserPreferences.detailsBackdropSize,
                       title: l10n.detailsBackdropSize,
@@ -100,22 +183,13 @@ class _DetailsScreenSettingsScreenState
                       },
                       onChanged: _pushPersonalizationSync,
                     ),
-                  if (prefs.get(UserPreferences.detailScreenStyle) == DetailScreenStyle.classic)
+                  if (_blurSliderBlurs(style()) case final blurs?)
                     SliderPreferenceTile(
                       preference: UserPreferences.detailsBackgroundBlurAmount,
-                      title: l10n.detailsBackgroundBlur,
-                      icon: Icons.blur_on,
-                      min: 0,
-                      max: 25,
-                      divisions: 25,
-                      labelOf: (v) => '$v',
-                      onChangeEnd: _pushPersonalizationSync,
-                    )
-                  else
-                    SliderPreferenceTile(
-                      preference: UserPreferences.detailsBackgroundBlurAmount,
-                      title: l10n.detailsBackgroundOpacity,
-                      icon: Icons.opacity,
+                      title: blurs
+                          ? l10n.detailsBackgroundBlur
+                          : l10n.detailsBackgroundOpacity,
+                      icon: blurs ? Icons.blur_on : Icons.opacity,
                       min: 0,
                       max: 25,
                       divisions: 25,
@@ -134,7 +208,9 @@ class _DetailsScreenSettingsScreenState
                   IntPickerPreferenceTile(
                     preference: UserPreferences.detailButtonsMaxVisible,
                     title: l10n.actionButtonsOnScreen,
-                    description: l10n.actionButtonsOnScreenDescription,
+                    description: _cappedButtonStyles.contains(style())
+                        ? l10n.actionButtonsOnScreenCappedDescription
+                        : l10n.actionButtonsOnScreenDescription,
                     icon: Icons.more_horiz,
                     options: {
                       0: l10n.actionButtonsOnScreenAuto,
@@ -150,6 +226,7 @@ class _DetailsScreenSettingsScreenState
                       10: '10',
                       -1: l10n.actionButtonsOnScreenAll,
                     },
+                    onChanged: _pushPersonalizationSync,
                   ),
                 ],
               ),
@@ -173,7 +250,7 @@ class _DetailsScreenSettingsScreenState
                       const _DetailSectionsScreen(),
                     ),
                   ),
-                  if (prefs.get(UserPreferences.detailScreenStyle) == DetailScreenStyle.modern)
+                  if (_showsModernTabs(style()))
                     SwitchPreferenceTile(
                       preference: UserPreferences.detailExpandedTabs,
                       title: l10n.expandedTabs,
@@ -186,6 +263,22 @@ class _DetailsScreenSettingsScreenState
                     title: l10n.showTechnicalDetails,
                     subtitle: l10n.showTechnicalDetailsSubtitle,
                     icon: Icons.info_outline,
+                    onChanged: _pushPersonalizationSync,
+                  ),
+                  EnumPreferenceTile<OriginalTitleDisplay>(
+                    key: const ValueKey('pref_detail_original_title_mode'),
+                    preference: UserPreferences.detailOriginalTitleMode,
+                    title: l10n.showOriginalTitle,
+                    description: l10n.showOriginalTitleDetailsDescription,
+                    icon: Icons.translate_outlined,
+                    labelOf: (mode) => originalTitleModeLabel(l10n, mode),
+                    onChanged: _pushPersonalizationSync,
+                  ),
+                  SwitchPreferenceTile(
+                    preference: UserPreferences.detailShowFullDate,
+                    title: l10n.detailShowFullDate,
+                    subtitle: l10n.detailShowFullDateSubtitle,
+                    icon: Icons.calendar_today_outlined,
                     onChanged: _pushPersonalizationSync,
                   ),
                   SwitchPreferenceTile(
@@ -202,19 +295,28 @@ class _DetailsScreenSettingsScreenState
                     icon: Icons.closed_caption_outlined,
                     onChanged: _pushPersonalizationSync,
                   ),
-                  SwitchPreferenceTile(
-                    preference: UserPreferences.hideDetailsMediaDescription,
-                    title: l10n.hideDetailsMediaDescription,
-                    subtitle: l10n.hideDetailsMediaDescriptionSubtitle,
-                    icon: Icons.description_outlined,
-                    onChanged: _pushPersonalizationSync,
+                  _TvSettingsListTile(
+                    leading: const Icon(Icons.description_outlined),
+                    title: Text(l10n.toggleMediaDescriptionVisibility),
+                    subtitle: Text(l10n.toggleMediaDescriptionVisibilityDescription),
+                    onTap: () => context.pushSettingsScreen(
+                      const _MediaDescriptionVisibilityScreen(),
+                    ),
                   ),
-                  if (prefs.get(UserPreferences.detailScreenStyle) == DetailScreenStyle.classic)
+                  if (_seriesThumbnailStyles.contains(style()))
                     SwitchPreferenceTile(
                       preference: UserPreferences.detailUseSeriesThumbnails,
                       title: l10n.detailUseSeriesThumbnails,
                       subtitle: l10n.detailUseSeriesThumbnailsSubtitle,
                       icon: Icons.image_outlined,
+                      onChanged: _pushPersonalizationSync,
+                    ),
+                  if (style() == DetailScreenStyle.minimalist)
+                    SwitchPreferenceTile(
+                      preference: UserPreferences.minimalistEpisodeDetails,
+                      title: l10n.minimalistEpisodeDetails,
+                      subtitle: l10n.minimalistEpisodeDetailsSubtitle,
+                      icon: Icons.subject,
                       onChanged: _pushPersonalizationSync,
                     ),
                 ],
@@ -234,6 +336,8 @@ class _DetailsScreenSettingsScreenState
                         l10n.recommendationSystemJellyfin,
                       RecommendationSystemSource.online =>
                         l10n.recommendationSystemTmdb,
+                      RecommendationSystemSource.hybrid =>
+                        l10n.recommendationSystemHybrid,
                     },
                     onChanged: _pushPersonalizationSync,
                   ),
@@ -291,6 +395,49 @@ class _DetailsScreenSettingsScreenState
     );
   }
 }
+
+/// Stage, Quick Look and Frost fit only so many buttons, whatever the count
+/// setting says.
+const _cappedButtonStyles = {
+  DetailScreenStyle.stage,
+  DetailScreenStyle.quickLook,
+  DetailScreenStyle.frost,
+};
+
+/// The styles that size their backdrop to fit a phone. Premiere, Quick Look
+/// and Frost always fill the screen with it.
+const _stylesWithBackdropSize = {
+  DetailScreenStyle.classic,
+  DetailScreenStyle.modern,
+  DetailScreenStyle.spotlight,
+  DetailScreenStyle.nouveau,
+  DetailScreenStyle.minimalist,
+  DetailScreenStyle.stage,
+};
+
+/// The styles that swap an episode's still for the series artwork.
+const _seriesThumbnailStyles = {
+  DetailScreenStyle.classic,
+  DetailScreenStyle.nouveau,
+  DetailScreenStyle.minimalist,
+  DetailScreenStyle.stage,
+  DetailScreenStyle.premiere,
+  DetailScreenStyle.marquee,
+};
+
+/// Every style but Classic hands some pages to Modern: a playlist, and on
+/// Stage, Premiere and Frost a person or an album. Quick Look's full page is
+/// Modern too.
+bool _showsModernTabs(DetailScreenStyle style) =>
+    style != DetailScreenStyle.classic;
+
+/// Whether the blur slider blurs the backdrop (true) or darkens it (false), or
+/// null for a style that ignores it.
+bool? _blurSliderBlurs(DetailScreenStyle style) => switch (style) {
+  DetailScreenStyle.classic || DetailScreenStyle.stage => true,
+  DetailScreenStyle.quickLook || DetailScreenStyle.frost => null,
+  _ => false,
+};
 
 List<Widget> _ratingsSettingsTiles(
   BuildContext context,

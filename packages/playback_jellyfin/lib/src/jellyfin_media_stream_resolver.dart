@@ -67,6 +67,7 @@ class JellyfinMediaStreamResolver implements MediaStreamResolver {
     int? subtitleStreamIndex,
     int? startTimeTicks,
     String? mediaSourceId,
+    bool pinMediaSource = false,
     bool enableDirectPlay = true,
     bool enableDirectStream = true,
     bool enableTranscoding = true,
@@ -253,6 +254,11 @@ class JellyfinMediaStreamResolver implements MediaStreamResolver {
       serverOfferedDirectPlay: source.supportsDirectPlay,
       directPlayRequested: enableDirectPlay,
       sourceBitrate: source.bitrate,
+      // Jellyfin streams a recording it's still writing as a growing HLS
+      // playlist with no length of its own.
+      declaredDuration: MediaStreamResolver.isRecordingInProgress(mediaItem)
+          ? MediaStreamResolver.recordingLength(mediaItem)
+          : null,
     );
   }
 

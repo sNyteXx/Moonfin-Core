@@ -3,6 +3,7 @@ import 'package:custom_tv_text_field/custom_tv_text_field.dart'
 import 'package:jellyfin_preference/jellyfin_preference.dart';
 
 import '../../playback/subtitle_fonts.dart';
+import '../../preference/home_rows.dart';
 import '../../preference/preference_constants.dart' as prefs;
 import '../../preference/user_preferences.dart';
 import '../../ui/widgets/navigation_layout.dart';
@@ -77,11 +78,26 @@ class SyncedField {
   /// Used by [SyncCodec.textAsInt] when the stored string won't parse.
   final int? fallbackInt;
 
-  /// Maps an incoming [SyncCodec.text] value to the stored one. Returning null skips the
+  /// Maps an incoming [SyncCodec.text] or [SyncCodec.enumName] value to the stored one. Returning null skips the
   /// value and keeps what is stored, for a value another client wrote that this one doesn't
   /// know.
   final String? Function(String value)? normalize;
 }
+
+/// Smart-TV 3.1 sends the snake theme ids, so they map onto the enum names here.
+String? visualThemeFromWire(String value) => switch (value) {
+  'neon_pulse' => prefs.VisualThemeId.neonPulse.name,
+  '8bit_hero' => prefs.VisualThemeId.eightbitHero.name,
+  _ => value,
+};
+
+/// An empty focus color means "follow the theme".
+String? focusColorFromWire(String value) =>
+    value.isEmpty ? prefs.AppTheme.themeDefault.name : value;
+
+/// The wire form of an enum field. Theme Default travels as an empty string.
+String enumToWire(Enum value) =>
+    value == prefs.AppTheme.themeDefault ? '' : value.name;
 
 /// Every field carried through the generic sync path.
 ///
@@ -95,31 +111,51 @@ class SyncedField {
 final List<SyncedField> syncedFields = <SyncedField>[
   SyncedField('hiddenContinueWatchingItems', UserPreferences.hiddenContinueWatchingItems, SyncCodec.text),
   SyncedField('hiddenNextUpSeries', UserPreferences.hiddenNextUpSeries, SyncCodec.text),
-  SyncedField('visualTheme', UserPreferences.visualTheme, SyncCodec.enumName, enumValues: prefs.VisualThemeId.values),
+  SyncedField('visualTheme', UserPreferences.visualTheme, SyncCodec.enumName, enumValues: prefs.VisualThemeId.values, normalize: visualThemeFromWire),
   SyncedField('customThemeId', UserPreferences.customThemeId, SyncCodec.text),
   SyncedField('oledMode', UserPreferences.oledMode, SyncCodec.enumName, enumValues: prefs.OledMode.values),
   SyncedField('navbarPosition', UserPreferences.navbarPosition, SyncCodec.enumName, enumValues: NavigationLayout.availableNavbarPositions),
   SyncedField('bottomNavbarStyle', UserPreferences.bottomNavbarStyle, SyncCodec.enumName, enumValues: prefs.BottomNavbarStyle.values),
+  SyncedField('topNavbarStyle', UserPreferences.topNavbarStyle, SyncCodec.enumName, enumValues: prefs.TopNavbarStyle.values),
+  SyncedField('sidebarStyle', UserPreferences.sidebarStyle, SyncCodec.enumName, enumValues: prefs.SidebarStyle.values),
   SyncedField('bottomNavbarTabs', UserPreferences.bottomNavbarTabs, SyncCodec.csvList),
-  SyncedField('focusColor', UserPreferences.focusColor, SyncCodec.enumName, enumValues: prefs.AppTheme.values),
+  SyncedField('focusColor', UserPreferences.focusColor, SyncCodec.enumName, enumValues: prefs.AppTheme.values, normalize: focusColorFromWire),
   SyncedField('watchedIndicator', UserPreferences.watchedIndicatorBehavior, SyncCodec.enumName, enumValues: prefs.WatchedIndicatorBehavior.values),
   SyncedField('showPosterLabels', UserPreferences.showPosterLabels, SyncCodec.boolean),
   SyncedField('cardFocusExpansion', UserPreferences.cardFocusExpansion, SyncCodec.boolean),
   SyncedField('homeRowsStyle', UserPreferences.homeRowsStyle, SyncCodec.enumName, enumValues: prefs.HomeRowsStyle.values),
+  // Each row's type, details and image type (pref homeRows). Not "homeRows":
+  // Smart-TV syncs its row list under that name. The old fields above and
+  // below are worked out from it for older apps, see
+  // PluginSyncService._applyHomeRows. A value this app can't read would
+  // replace the rows' own choices.
+  SyncedField('homeRowTypes', UserPreferences.homeRows, SyncCodec.text, normalize: (v) => HomeRowsSettings.decode(v) == null ? null : v),
   SyncedField('modernHomeRowsPadding', UserPreferences.modernHomeRowsPadding, SyncCodec.integer),
   SyncedField('classicHomeRowsPadding', UserPreferences.classicHomeRowsPadding, SyncCodec.integer),
   SyncedField('modernCardsOnMyMediaRow', UserPreferences.modernCardsOnMyMediaRow, SyncCodec.boolean),
   SyncedField('recommendationSystemSource', UserPreferences.recommendationSystemSource, SyncCodec.enumName, enumValues: prefs.RecommendationSystemSource.values),
   SyncedField('detailScreenStyle', UserPreferences.detailScreenStyle, SyncCodec.enumName, enumValues: prefs.DetailScreenStyle.values),
+  SyncedField('detailOriginalTitleMode', UserPreferences.detailOriginalTitleMode, SyncCodec.enumName, enumValues: UserPreferences.detailOriginalTitleMode.values),
+  SyncedField('libraryOriginalTitleMode', UserPreferences.libraryOriginalTitleMode, SyncCodec.enumName, enumValues: UserPreferences.libraryOriginalTitleMode.values),
   SyncedField('personalRatingStyle', UserPreferences.personalRatingStyle, SyncCodec.enumName, enumValues: prefs.PersonalRatingStyle.values),
+  SyncedField('personalRatingIntervals', UserPreferences.personalRatingIntervals, SyncCodec.integer),
   SyncedField('detailExpandedTabs', UserPreferences.detailExpandedTabs, SyncCodec.boolean),
   SyncedField('detailShowTechnicalDetails', UserPreferences.detailShowTechnicalDetails, SyncCodec.boolean),
+  SyncedField('detailShowFullDate', UserPreferences.detailShowFullDate, SyncCodec.boolean),
   SyncedField('detailTrailersExternal', UserPreferences.detailTrailersExternal, SyncCodec.boolean),
   SyncedField('hideDetailsMediaDescription', UserPreferences.hideDetailsMediaDescription, SyncCodec.boolean),
+  SyncedField('hideDetailsMediaDescriptionMovie', UserPreferences.hideDetailsMediaDescriptionMovie, SyncCodec.boolean),
+  SyncedField('hideDetailsMediaDescriptionShow', UserPreferences.hideDetailsMediaDescriptionShow, SyncCodec.boolean),
+  SyncedField('hideDetailsMediaDescriptionSeason', UserPreferences.hideDetailsMediaDescriptionSeason, SyncCodec.boolean),
+  SyncedField('hideDetailsMediaDescriptionEpisode', UserPreferences.hideDetailsMediaDescriptionEpisode, SyncCodec.boolean),
+  SyncedField('hideDetailsMediaDescriptionBoxSet', UserPreferences.hideDetailsMediaDescriptionBoxSet, SyncCodec.boolean),
   SyncedField('detailUseSeriesThumbnails', UserPreferences.detailUseSeriesThumbnails, SyncCodec.boolean),
+  SyncedField('minimalistEpisodeDetails', UserPreferences.minimalistEpisodeDetails, SyncCodec.boolean),
   SyncedField('hideHomeMediaDescription', UserPreferences.hideHomeMediaDescription, SyncCodec.boolean),
   SyncedField('hideHomeWatchProgress', UserPreferences.hideHomeWatchProgress, SyncCodec.boolean),
   SyncedField('hideHomeUnwatchedCount', UserPreferences.hideHomeUnwatchedCount, SyncCodec.boolean),
+  SyncedField('hideLibraryWatchProgress', UserPreferences.hideLibraryWatchProgress, SyncCodec.boolean),
+  SyncedField('hideLibraryUnwatchedCount', UserPreferences.hideLibraryUnwatchedCount, SyncCodec.boolean),
   SyncedField('fullScreenRows', UserPreferences.fullScreenRows, SyncCodec.boolean),
   SyncedField('homeImageTypeContinueWatching', UserPreferences.homeRowImageType(prefs.HomeSectionType.resume), SyncCodec.enumName, enumValues: prefs.ImageType.values),
   SyncedField('posterSize', UserPreferences.posterSize, SyncCodec.enumName, enumValues: prefs.PosterSize.values),
@@ -167,6 +203,7 @@ final List<SyncedField> syncedFields = <SyncedField>[
   SyncedField('hideWatchedInRecentRows', UserPreferences.hideWatchedInRecentRows, SyncCodec.boolean),
   SyncedField('nextUpMaxDays', UserPreferences.nextUpMaxDays, SyncCodec.integer),
   SyncedField('enableMultiServerLibraries', UserPreferences.enableMultiServerLibraries, SyncCodec.boolean),
+  SyncedField('mergeLibrariesByType', UserPreferences.mergeLibrariesByType, SyncCodec.boolean),
   SyncedField('seasonalSurprise', UserPreferences.seasonalSurprise, SyncCodec.text, normalize: UserPreferences.parseSeasonalSurprise),
   SyncedField('seasonalDensity', UserPreferences.seasonalDensity, SyncCodec.text, normalize: UserPreferences.parseSeasonalDensity),
   SyncedField('seasonalFollower', UserPreferences.seasonalFollower, SyncCodec.boolean),
@@ -176,8 +213,13 @@ final List<SyncedField> syncedFields = <SyncedField>[
   SyncedField('seasonalRowAllYear', UserPreferences.seasonalRowAllYear, SyncCodec.boolean),
   SyncedField('mediaBarItemCount', UserPreferences.mediaBarItemCount, SyncCodec.textAsInt, fallbackInt: 10),
   SyncedField('mediaBarSourceType', UserPreferences.mediaBarSourceType, SyncCodec.text, normalize: UserPreferences.normalizeMediaBarSourceType),
+  SyncedField('mediaBarSortOrder', UserPreferences.mediaBarSortOrder, SyncCodec.text, normalize: UserPreferences.normalizeMediaBarSortOrder),
   SyncedField('mediaBarNewReleaseBanner', UserPreferences.mediaBarNewReleaseBanner, SyncCodec.boolean),
   SyncedField('mediaBarNewReleaseDays', UserPreferences.mediaBarNewReleaseDays, SyncCodec.integer),
+  SyncedField('mediaBarNewReleaseKinds', UserPreferences.mediaBarNewReleaseKinds, SyncCodec.text),
+  SyncedField('mediaBarNewMovieDays', UserPreferences.mediaBarNewMovieDays, SyncCodec.integer),
+  SyncedField('mediaBarNewMovieDetail', UserPreferences.mediaBarNewMovieDetail, SyncCodec.boolean),
+  SyncedField('mediaBarFollowedFirst', UserPreferences.mediaBarFollowedFirst, SyncCodec.boolean),
   SyncedField('mediaBarOpacity', UserPreferences.mediaBarOverlayOpacity, SyncCodec.integer),
   SyncedField('mediaBarOverlayColor', UserPreferences.mediaBarOverlayColor, SyncCodec.text),
   SyncedField('navbarOpacity', UserPreferences.navbarOpacity, SyncCodec.integer),
@@ -210,6 +252,8 @@ final List<SyncedField> syncedFields = <SyncedField>[
   SyncedField('homeBackdropStyle', UserPreferences.homeBackdropStyle, SyncCodec.text),
   SyncedField('detailsBackdropEnabled', UserPreferences.detailsBackdropEnabled, SyncCodec.boolean),
   SyncedField('detailsBackdropSize', UserPreferences.detailsBackdropSize, SyncCodec.text),
+  SyncedField('detailsBackdropShuffle', UserPreferences.detailsBackdropShuffle, SyncCodec.boolean),
+  SyncedField('detailsBackdropIntervalMs', UserPreferences.detailsBackdropIntervalMs, SyncCodec.integer),
   SyncedField('detailsScreenBlur', UserPreferences.detailsBackgroundBlurAmount, SyncCodec.intAsText),
   SyncedField('browsingBlur', UserPreferences.browsingBackgroundBlurAmount, SyncCodec.intAsText),
   SyncedField('mdblistEnabled', UserPreferences.enableAdditionalRatings, SyncCodec.boolean),
@@ -300,7 +344,6 @@ final List<SyncedField> syncedFields = <SyncedField>[
   SyncedField('imdbMostPopularTvShowsEnabled', UserPreferences.imdbMostPopularTvShowsEnabled, SyncCodec.boolean),
   SyncedField('imdbTop250MoviesEnabled', UserPreferences.imdbTop250MoviesEnabled, SyncCodec.boolean),
   SyncedField('imdbTop250TvShowsEnabled', UserPreferences.imdbTop250TvShowsEnabled, SyncCodec.boolean),
-  SyncedField('imdbTopEnglishMoviesEnabled', UserPreferences.imdbTopEnglishMoviesEnabled, SyncCodec.boolean),
   SyncedField('imdbRowsSortBy', UserPreferences.imdbRowsSortBy, SyncCodec.enumName, enumValues: prefs.ExternalRowSortBy.values),
   SyncedField('imdbRowsSortOrder', UserPreferences.imdbRowsSortOrder, SyncCodec.enumName, enumValues: prefs.SortDirection.values),
   SyncedField('interfaceStyle', UserPreferences.interfaceStyle, SyncCodec.enumName, enumValues: InterfaceStyle.values),
@@ -336,6 +379,7 @@ final List<SyncedField> syncedFields = <SyncedField>[
   SyncedField('hiddenDetailButtonsTv', UserPreferences.hiddenDetailButtonsTv, SyncCodec.csvList),
   SyncedField('hiddenDetailButtonsMobile', UserPreferences.hiddenDetailButtonsMobile, SyncCodec.csvList),
   SyncedField('hiddenDetailButtonsDesktop', UserPreferences.hiddenDetailButtonsDesktop, SyncCodec.csvList),
+  SyncedField('detailButtonsMaxVisible', UserPreferences.detailButtonsMaxVisible, SyncCodec.integer),
   SyncedField('detailMetadataOrderTv', UserPreferences.detailMetadataOrderTv, SyncCodec.csvList),
   SyncedField('detailMetadataOrderMobile', UserPreferences.detailMetadataOrderMobile, SyncCodec.csvList),
   SyncedField('detailMetadataOrderDesktop', UserPreferences.detailMetadataOrderDesktop, SyncCodec.csvList),
@@ -368,7 +412,13 @@ final List<SyncedField> syncedFields = <SyncedField>[
   SyncedField('preferSdhSubtitles', UserPreferences.preferSdhSubtitles, SyncCodec.boolean),
   SyncedField('preferTextSubtitles', UserPreferences.preferTextSubtitles, SyncCodec.boolean),
   SyncedField('preferExternalSubtitles', UserPreferences.preferExternalSubtitles, SyncCodec.boolean),
+  SyncedField('quickSubtitleToggle', UserPreferences.quickSubtitleToggle, SyncCodec.boolean),
+  SyncedField('quickSubtitleToggleToast', UserPreferences.quickSubtitleToggleToast, SyncCodec.boolean),
   SyncedField('keyboardStyle', UserPreferences.keyboardStyle, SyncCodec.enumName, enumValues: KeyboardStyle.values),
+  // Picked by a server admin. A push from the device would overwrite their pick.
+  SyncedField('kidsModeShowIds', UserPreferences.kidsModeShowIds, SyncCodec.csvList, receiveOnly: true),
+  SyncedField('kidsModeMovieIds', UserPreferences.kidsModeMovieIds, SyncCodec.csvList, receiveOnly: true),
+  SyncedField('kidsModeGameIds', UserPreferences.kidsModeGameIds, SyncCodec.csvList, receiveOnly: true),
   SyncedField('radarrCalendarShowCinema', UserPreferences.radarrCalendarShowCinema, SyncCodec.boolean),
   SyncedField('radarrCalendarShowDate', UserPreferences.radarrCalendarShowDate, SyncCodec.boolean),
   SyncedField('radarrCalendarHideDownloaded', UserPreferences.radarrCalendarHideDownloaded, SyncCodec.boolean),

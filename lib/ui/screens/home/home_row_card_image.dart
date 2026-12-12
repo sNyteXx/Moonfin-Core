@@ -3,6 +3,7 @@ import 'package:server_core/server_core.dart' show ImageApi;
 import '../../../data/models/aggregated_item.dart';
 import '../../../data/models/home_row.dart';
 import '../../../data/repositories/tmdb_repository.dart';
+import '../../../preference/home_rows.dart';
 import '../../../preference/preference_constants.dart';
 import '../../../preference/user_preferences.dart';
 import '../../../util/artwork_request_size.dart';
@@ -10,7 +11,8 @@ import '../../../util/platform_detection.dart';
 import '../../../util/tmdb_thumb.dart';
 import '../../navigation/destinations.dart';
 import '../../widgets/modern_row.dart';
-import 'home_view_model.dart';
+import '../../widgets/seerr/seerr_image_urls.dart';
+import 'home_row_look.dart';
 
 /// The artwork a home row card paints and the size it paints it at.
 typedef HomeRowCardImage = ({String? url, double width, double aspectRatio});
@@ -32,51 +34,41 @@ typedef HomeRowImageUrlResolver = String? Function(
 double homeRowPlatformScale(double desktopScale) =>
     PlatformDetection.isTV ? 0.8 * desktopScale : desktopScale;
 
-/// Seerr shortcut, genre, studio and network rows, which draw wide filter
-/// cards.
-bool isSeerrFilterRow(HomeRow row) =>
-    row.id == 'seerr_shortcuts' ||
-    row.id == 'seerr_movie_genres' ||
-    row.id == 'seerr_series_genres' ||
-    row.id == 'seerr_studios' ||
-    row.id == 'seerr_networks';
+/// Whether [row] draws Modern cards, still or widening. Rows with wide logo
+/// artwork and game rows keep Classic cards whichever type is picked.
+bool isHomeRowModern(HomeRow row, UserPreferences prefs) =>
+    HomeRowLook.of(row, prefs).cards != HomeRowCards.classic;
 
-/// Rows whose artwork is a wide logo rather than cover art. The modern style
-/// draws every card portrait, which crops those, so these rows stay on the
-/// classic layout whichever style is picked.
-bool _isWideArtworkRow(HomeRow row) =>
-    isSeerrFilterRow(row) ||
-    row.id == 'mdblist_watching_now' ||
-    (row.rowType == HomeRowType.studios && row.id == 'studios');
+/// A row that draws the Carousel panel under its cards.
+bool isHomeRowCarousel(HomeRow row, UserPreferences prefs) =>
+    HomeRowLook.of(row, prefs).details == HomeRowDetails.panelUnderRow;
 
-/// Whether [row] draws in the Modern style. Rows with wide logo artwork stay
-/// Classic whichever style is picked.
-bool isHomeRowModern(HomeRow row, UserPreferences prefs) {
-  if (prefs.get(UserPreferences.homeRowsStyle) != HomeRowsStyle.v2) {
-    return false;
+String? carouselBackdropUrl(AggregatedItem item, ImageApi imageApi) {
+  if (item.backdropImageTags.isNotEmpty) {
+    return imageApi.getBackdropImageUrl(
+      item.id,
+      maxWidth: 1280,
+      tag: item.backdropImageTags.first,
+    );
   }
-  if (_isWideArtworkRow(row)) {
-    return false;
+  final parentId = item.parentBackdropItemId;
+  final parentTags = item.parentBackdropImageTags;
+  if (parentId != null && parentTags.isNotEmpty) {
+    return imageApi.getBackdropImageUrl(
+      parentId,
+      maxWidth: 1280,
+      tag: parentTags.first,
+    );
   }
-  return true;
-}
-
-/// A My Media row in the Modern style whose cards stay static because Modern
-/// cards are turned off for it.
-bool isHomeRowModernMyMediaStatic(HomeRow row, UserPreferences prefs) {
-  return isHomeRowModern(row, prefs) &&
-      (row.rowType == HomeRowType.libraryTiles ||
-          row.rowType == HomeRowType.libraryTilesSmall) &&
-      !prefs.get(UserPreferences.modernCardsOnMyMediaRow);
+  return null;
 }
 
 /// A TMDB image at [width] for a stored Seerr path, which may already be a
 /// full url.
-String? seerrTmdbImageUrl(String? path, int width) {
-  if (path == null || path.isEmpty) return null;
-  if (path.startsWith('http')) return path;
-  return 'https://image.tmdb.org/t/p/w$width$path';
-}
+String? seerrTmdbImageUrl(String? path, int width) =>
+    path == null || path.isEmpty
+    ? null
+    : seerrImageUrl('https://image.tmdb.org/t/p/w$width', path);
 
 /// [seerrThumbUrl] for a Seerr item. A numeric item id counts as its TMDB id.
 String? seerrItemThumbUrl(AggregatedItem item) => seerrThumbUrl(
@@ -171,12 +163,12 @@ String? _resolveLandscapeImageUrl(
 }
 
 /// The image type a Classic card in [row] asks for: forced for audio, Seerr
-/// and music rows, else the universal override or the row's section setting.
-/// [perRow] reads that section setting in place of the saved one.
+/// and music rows, else the row's own or All rows' image type. [settings]
+/// stands in for that, as the settings preview does.
 ImageType homeRowImageTypeForRow(
   HomeRow row,
   UserPreferences prefs, {
-  ImageType Function(HomeSectionType section)? perRow,
+  HomeRowsSettings? settings,
 }) {
   if (row.isAudio) {
     return ImageType.poster;
@@ -188,21 +180,15 @@ ImageType homeRowImageTypeForRow(
     return ImageType.poster;
   }
 
-  if (prefs.get(UserPreferences.homeRowsUniversalOverride)) {
-    return prefs.get(UserPreferences.homeRowsUniversalImageType);
+  final rows = homeRowsSettingsFor(row, settings ?? prefs.homeRowsSettings);
+  final section = homeRowSection(row, prefs);
+  if (section == null) {
+    return row.followsAllRows
+        ? rows.allImageType ?? ImageType.poster
+        : ImageType.poster;
   }
-
-  final sectionType = _sectionTypeForRow(row, prefs);
-  if (sectionType == null) {
-    return ImageType.poster;
-  }
-  return perRow != null
-      ? perRow(sectionType)
-      : prefs.get(UserPreferences.homeRowImageType(sectionType));
+  return rows.imageTypeFor(section);
 }
-
-HomeSectionType? _sectionTypeForRow(HomeRow row, UserPreferences prefs) =>
-    HomeViewModel.sectionConfigForRow(row, prefs.homeSectionsConfig)?.type;
 
 bool _isLatestMusicRow(HomeRow row) {
   if (row.rowType != HomeRowType.latestMedia || row.items.isEmpty) {
@@ -229,15 +215,16 @@ HomeRowCardImage homeRowCardImage(
   required double platformScale,
   required ImageApi imageApi,
   HomeRowImageUrlResolver resolveUrl = resolveRowImageUrl,
-  ImageType Function(HomeSectionType section)? perRowImageType,
+  HomeRowsSettings? settings,
 }) {
-  final isRowsV2 = isHomeRowModern(row, prefs);
-  final isModernMyMediaStatic = isHomeRowModernMyMediaStatic(row, prefs);
+  final cards = HomeRowLook.of(row, prefs, settings: settings).cards;
+  final isRowsV2 = cards != HomeRowCards.classic;
+  final isModernMyMediaStatic = cards == HomeRowCards.modernStill;
   final rowImageType = isSeerrFilterRow(row)
       ? ImageType.thumb
       : (isRowsV2
             ? (isModernMyMediaStatic ? ImageType.thumb : ImageType.poster)
-            : homeRowImageTypeForRow(row, prefs, perRow: perRowImageType));
+            : homeRowImageTypeForRow(row, prefs, settings: settings));
   final isMyMediaRow = row.rowType == HomeRowType.libraryTiles;
   if (row.id == 'mdblist_watching_now') {
     final height = posterSize.landscapeHeight.toDouble() * platformScale;
@@ -312,6 +299,12 @@ double aspectRatioForRowItem(
   if (isSeerrFilterRow(row)) {
     return 16 / 9;
   }
+  final programRatio = item.type == 'TvProgram'
+      ? item.primaryImageAspectRatio
+      : null;
+  if (programRatio != null && imageType != ImageType.banner) {
+    return programRatio > 1 ? 16 / 9 : 2 / 3;
+  }
   double thumbAspectRatio() {
     return switch (item.type) {
       'MusicAlbum' || 'MusicArtist' || 'Audio' || 'Playlist' || 'Person' => 1,
@@ -329,6 +322,11 @@ double aspectRatioForRowItem(
     },
   };
 }
+
+/// Whether a program's guide image is wide. Guides give films a poster and
+/// shows a wide image, both as the program's Primary.
+bool hasWideProgramImage(AggregatedItem item) =>
+    item.type == 'TvProgram' && (item.primaryImageAspectRatio ?? 0) > 1;
 
 /// The artwork url a card in a Home row asks for, or null when there is
 /// nothing to show. A My Media poster card gets null when the library's

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart'
@@ -29,6 +30,7 @@ import 'data/services/server_messages_service.dart';
 import 'data/services/retro_artwork/retro_artwork_data_source.dart';
 import 'data/services/theme_music_service.dart';
 import 'data/services/deep_link_service.dart';
+import 'data/services/ios_widget_service.dart';
 import 'data/services/topshelf_service.dart';
 import 'data/services/watch_next_service.dart';
 import 'di/providers.dart';
@@ -36,6 +38,7 @@ import 'l10n/app_localizations.dart';
 import 'l10n/current_app_localizations.dart';
 import 'preference/preference_constants.dart' show GlassSettledQuality;
 import 'preference/user_preferences.dart';
+import 'preview/preview_session.dart';
 import 'syncplay/syncplay_manager.dart';
 import 'ui/navigation/app_router.dart';
 import 'ui/navigation/deferred_route_pop.dart';
@@ -92,6 +95,7 @@ class _MoonfinAppState extends State<MoonfinApp> {
   late final AppThemeController _themeController;
   final DeepLinkService _deepLinks = DeepLinkService();
   Locale? _lastResolvedLocale;
+  ({bool historyAllowed, String blockedRatings})? _widgetPrivacy;
 
   @override
   void initState() {
@@ -100,13 +104,21 @@ class _MoonfinAppState extends State<MoonfinApp> {
     CustomKeyboard.onStylePicked = (style) =>
         _prefs.set(UserPreferences.keyboardStyle, style);
     _themeController = AppThemeController.fromPreferences(_prefs);
+    attachPreviewBridge(_themeController);
     _lastResolvedLocale = _resolveLocale();
     AppUiIdiomResolver.setOverride(_prefs.get(UserPreferences.interfaceStyle));
     GlassCapability.apply(_prefs.get(UserPreferences.glassQuality));
     _prefs.addListener(_syncThemeFromPrefs);
+    ThemeRegistry.changes.addListener(_syncThemeFromPrefs);
     _prefs.addListener(_syncLocaleFromPrefs);
     _prefs.addListener(_syncIdiomFromPrefs);
     _prefs.addListener(_syncGlassFromPrefs);
+    if (PlatformDetection.isIOS) {
+      _syncWidgetPrivacy();
+      _prefs.addListener(_syncWidgetPrivacy);
+      _publishWidgetTheme();
+      _themeController.addListener(_publishWidgetTheme);
+    }
     if (PlatformDetection.isAppleTV) {
       TopShelfService().startDeepLinkListener(navigateWhenReady);
       if (!FlutterTvosPlatform.isTvos) {
@@ -141,7 +153,39 @@ class _MoonfinAppState extends State<MoonfinApp> {
     // OS-registered moonfin:// links. The service no-ops on platforms without
     // an app_links backend.
     _deepLinks.startListener(navigateWhenReady);
+    // A tab opened on a watch party address starts there, but the router
+    // sends it to startup while the session loads, so it waits like a link.
+    if (PlatformDetection.isWeb) {
+      final start = WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+      if (Uri.tryParse(start)?.path == Destinations.watchParty) {
+        navigateWhenReady(start);
+      }
+    }
   }
+
+  void _syncWidgetPrivacy() {
+    final previous = _widgetPrivacy;
+    final current = (
+      historyAllowed: IosWidgetService.displaysHistory(_prefs),
+      blockedRatings: _prefs.get(UserPreferences.blockedParentalRatings),
+    );
+    _widgetPrivacy = current;
+    // The widgets were filtered with these settings when they were written,
+    // so only a change while the app runs needs a clear.
+    if (previous == null ||
+        previous == current ||
+        (current.historyAllowed &&
+            current.blockedRatings == previous.blockedRatings)) {
+      return;
+    }
+    unawaited(IosWidgetService.clear(retry: true).catchError((Object error) {
+      if (_widgetPrivacy == current) _widgetPrivacy = previous;
+      debugPrint('[iOS widgets] privacy clear failed: ${error.runtimeType}');
+    }));
+  }
+
+  void _publishWidgetTheme() =>
+      IosWidgetService.setPalette(_themeController.activeSpec.colors);
 
   void _syncThemeFromPrefs() {
     _themeController.refreshFromPreferences(_prefs);
@@ -227,11 +271,14 @@ class _MoonfinAppState extends State<MoonfinApp> {
   @override
   void dispose() {
     _prefs.removeListener(_syncThemeFromPrefs);
+    ThemeRegistry.changes.removeListener(_syncThemeFromPrefs);
     _prefs.removeListener(_syncLocaleFromPrefs);
     _prefs.removeListener(_syncIdiomFromPrefs);
     _prefs.removeListener(_syncGlassFromPrefs);
+    _prefs.removeListener(_syncWidgetPrivacy);
     _prefs.removeListener(_syncSiriRemoteFromPrefs);
     _deepLinks.dispose();
+    _themeController.removeListener(_publishWidgetTheme);
     _themeController.dispose();
     super.dispose();
   }
@@ -331,10 +378,12 @@ class _MoonfinAppState extends State<MoonfinApp> {
                               ),
                             ),
                             TimesUpFocusGuard(child: shell),
-                            if (PlatformDetection.isTV) const ScreensaverHost(),
-                            // Last, so nothing sits above it and nothing can be
-                            // reached through it while the schedule is closed.
+                            // Above the app, so nothing can be reached
+                            // through it while the schedule is closed.
                             const TimesUpGate(),
+                            // Above the Time's up screen too, which can stay up
+                            // for hours on a TV that is kept awake.
+                            if (PlatformDetection.isTV) const ScreensaverHost(),
                           ],
                         );
                         if (GlassSettings.usePackageRenderer) {
@@ -348,6 +397,14 @@ class _MoonfinAppState extends State<MoonfinApp> {
                             maxQuality: GlassCapability.adaptiveMaxQuality,
                             initialQuality: _settledGlassInitialQuality(),
                             onQualityChanged: _onGlassQualityChanged,
+                            child: content,
+                          );
+                          // The package reads Increase Contrast as Reduce
+                          // Transparency and swaps every pane for a whitened
+                          // frost, which washes out light text on Moonfin's
+                          // dark surfaces.
+                          content = GlassAccessibilityScope(
+                            reduceTransparency: false,
                             child: content,
                           );
                         }
@@ -392,10 +449,7 @@ class _MoonfinAppState extends State<MoonfinApp> {
                     final systemScale = MediaQuery.textScalerOf(
                       context,
                     ).scale(1.0);
-                    // The pixel font renders far larger and wider than a normal
-                    // face at a given size, so shrink all text to keep dense
-                    // layouts from overflowing.
-                    final pixelScale = AppColorScheme.isPixel ? 0.6 : 1.0;
+                    final pixelScale = ThemeRegistry.active.textScale;
                     return MediaQuery(
                       data: MediaQuery.of(context).copyWith(
                         textScaler: TextScaler.linear(
@@ -511,6 +565,7 @@ class _GlobalShortcutScopeState extends State<_GlobalShortcutScope>
       _onRouterStateChanged();
     }
     WidgetsBinding.instance.addObserver(this);
+    if (_restoresWindowFocus) FocusManager.instance.addListener(_rememberFocus);
     if (PlatformDetection.isDesktop) {
       final prefs = GetIt.instance<UserPreferences>();
       _isMaximized =
@@ -619,7 +674,7 @@ class _GlobalShortcutScopeState extends State<_GlobalShortcutScope>
       return true;
     }
 
-    if (_leaveAdminArea()) return true;
+    if (_leaveStacklessPage()) return true;
 
     if (!_exitDialogShowing) {
       _exitDialogShowing = true;
@@ -630,12 +685,15 @@ class _GlobalShortcutScopeState extends State<_GlobalShortcutScope>
     return false;
   }
 
-  /// The admin area's group tabs replace the router's stack, so its top level
-  /// pages have nothing under them. Back there leaves the area for home
-  /// instead of offering to close the app.
-  bool _leaveAdminArea() {
+  /// The admin area's group tabs and a kids ask opened from its notification
+  /// replace the router's stack, so they have nothing under them. Back there
+  /// goes home instead of offering to close the app.
+  bool _leaveStacklessPage() {
     final path = appRouter.routerDelegate.currentConfiguration.uri.path;
-    if (!path.startsWith(Destinations.admin)) return false;
+    if (!path.startsWith(Destinations.admin) &&
+        !path.startsWith('/kids-ask/')) {
+      return false;
+    }
     appRouter.go(Destinations.home);
     return true;
   }
@@ -697,10 +755,11 @@ class _GlobalShortcutScopeState extends State<_GlobalShortcutScope>
 
   @override
   Future<bool> didPopRoute() async {
-    if (TimesUpGate.isShowing()) return true;
+    // The screensaver sits above the Time's up screen, so Back closes it first.
     if (PlatformDetection.isTV && _screensaverController.dismissIfVisible()) {
       return true;
     }
+    if (TimesUpGate.isShowing()) return true;
     if (DialogBackSuppressor.consume()) return true;
     if (CustomTVTextField.closeTopKeyboard()) return true;
     if (OverlaySheetController.closeTopSheet()) return true;
@@ -713,7 +772,7 @@ class _GlobalShortcutScopeState extends State<_GlobalShortcutScope>
       return true;
     }
     if (!appRouter.canPop()) {
-      if (!_leaveAdminArea() && !_exitDialogShowing) {
+      if (!_leaveStacklessPage() && !_exitDialogShowing) {
         _exitDialogShowing = true;
         unawaited(_showExitConfirmation());
       }
@@ -874,7 +933,7 @@ class _GlobalShortcutScopeState extends State<_GlobalShortcutScope>
         if (PlatformDetection.isAndroid && key == LogicalKeyboardKey.goBack) {
           return true;
         }
-        if (_leaveAdminArea()) return true;
+        if (_leaveStacklessPage()) return true;
         _exitDialogShowing = true;
         unawaited(_showExitConfirmation());
       }
@@ -932,9 +991,39 @@ class _GlobalShortcutScopeState extends State<_GlobalShortcutScope>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final paused = state != AppLifecycleState.resumed;
-    _screensaverController.activityPaused = paused;
+    _screensaverController.activityPaused =
+        ScreensaverController.pausesActivity(state);
     _maybePausePlaybackForBackground(state);
+    if (_restoresWindowFocus) _carryFocusAcrossWindowSwitch(state);
+  }
+
+  // The view can park focus on the root as the window loses it, before the app
+  // turns inactive, and then Flutter has nothing to hand back. A half-typed
+  // field stops taking keys and Backspace acts as Back.
+  static final bool _restoresWindowFocus =
+      PlatformDetection.isWeb || PlatformDetection.isDesktop;
+  FocusNode? _lastFocus;
+  FocusNode? _focusBeforeSwitch;
+
+  void _rememberFocus() {
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary != null && primary is! FocusScopeNode) _lastFocus = primary;
+  }
+
+  void _carryFocusAcrossWindowSwitch(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      _focusBeforeSwitch ??= _lastFocus;
+      return;
+    }
+    final node = _focusBeforeSwitch;
+    _focusBeforeSwitch = null;
+    if (node == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (FocusManager.instance.primaryFocus is! FocusScopeNode) return;
+      if (node.context?.mounted == true && node.canRequestFocus) {
+        node.requestFocus();
+      }
+    });
   }
 
   void _maybePausePlaybackForBackground(AppLifecycleState state) {
@@ -985,6 +1074,7 @@ class _GlobalShortcutScopeState extends State<_GlobalShortcutScope>
       appRouter.routerDelegate.removeListener(_onRouterStateChanged);
     }
     WidgetsBinding.instance.removeObserver(this);
+    FocusManager.instance.removeListener(_rememberFocus);
     HardwareKeyboard.instance.removeHandler(_hardwareKeyHandler);
     _screensaverController.visible.removeListener(_onScreensaverVisibleChanged);
     _focusNode.dispose();
@@ -1056,8 +1146,23 @@ class _GlobalShortcutScopeState extends State<_GlobalShortcutScope>
     try {
       await windowManager.hide();
     } catch (_) {}
-    await AppExit.prepareForExit();
+    // A stuck teardown shouldn't keep the hidden window and its process alive.
+    try {
+      await AppExit.prepareForExit().timeout(const Duration(seconds: 5));
+    } catch (_) {}
     await windowManager.destroy();
+  }
+
+  // Cmd+Q on macOS quits without closing the window, so it never reaches
+  // onWindowClose and needs the same teardown here.
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    if (PlatformDetection.isDesktop) {
+      try {
+        await AppExit.prepareForExit().timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
+    return AppExitResponse.exit;
   }
 
   @override
@@ -1145,6 +1250,7 @@ class _ConnectivityListenerState extends ConsumerState<_ConnectivityListener>
               event.route,
               requestId: event.requestId,
               isRequest: event.isRequest,
+              category: event.category,
             ),
           );
     }

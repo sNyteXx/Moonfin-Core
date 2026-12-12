@@ -3,19 +3,18 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:get_it/get_it.dart';
 
 import '../../../../data/models/aggregated_item.dart';
-import '../../../../data/repositories/seerr_repository.dart';
-import '../../../../data/services/plugin_sync_service.dart';
 import '../../../../data/services/seerr/seerr_api_models.dart';
 import '../../../../data/viewmodels/item_detail_view_model.dart';
 import '../../../../preference/detail_section_layout.dart';
 import '../../../../preference/user_preferences.dart';
 import '../../../../util/platform_detection.dart';
 import '../../../../util/seerr_credits.dart';
-import '../../../widgets/fullscreen_backdrop_switcher.dart';
+import '../../../../util/wheel_scroll_controller.dart';
+import '../../../widgets/baked_gradient.dart';
 import '../../../widgets/navigation_layout.dart';
+import '../detail_backdrop.dart';
 import '../detail_layout_metrics.dart';
 import '../item_detail_screen.dart';
 import 'chapters/nouveau_chapters_section.dart';
@@ -67,7 +66,7 @@ class NouveauDetailContent extends StatefulWidget {
 }
 
 class NouveauDetailContentState extends State<NouveauDetailContent> {
-  late final ScrollController _scrollController = ScrollController();
+  late final ScrollController _scrollController = WheelScrollController();
 
   final GlobalKey<DetailActionButtonsState> _actionButtonsKey =
       GlobalKey<DetailActionButtonsState>();
@@ -109,12 +108,6 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
       GlobalKey<NouveauPersonContentState>();
 
   final GlobalKey _detailsRevealKey = GlobalKey();
-
-  List<SeerrDiscoverItem>? _seerrAppearances;
-  List<SeerrDiscoverItem>? _seerrCrewCredits;
-
-  String? _seerrLoadedForItemId;
-  String? _seerrLoadingForItemId;
 
   int _outerRevealRequest = 0;
 
@@ -162,7 +155,7 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
       _ when key == _chaptersSectionKey =>
         _visibility.shows(DetailSection.chapters) && item.chapters.isNotEmpty,
       _ when key == _extrasSectionKey =>
-        _visibility.shows(DetailSection.extras) && _vm.features.isNotEmpty,
+        _visibility.shows(DetailSection.extras) && _vm.extras.isNotEmpty,
       _ when key == _discoverySectionKey =>
         NouveauDiscoverySection.shouldInclude(_vm, _visibility),
       _ when key == _reviewsSectionKey =>
@@ -709,22 +702,12 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
 
     NavigationLayout.focusDetailsPlayButtonNotifier.value =
         widget.initialFocusNode;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) {
-        return;
-      }
-
-      _ensureSeerrPersonCreditsLoaded();
-    });
   }
 
   void _onViewModelChanged() {
     if (!mounted) {
       return;
     }
-
-    _ensureSeerrPersonCreditsLoaded();
 
     setState(() {});
   }
@@ -852,82 +835,6 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
     return _nouveauLandscapeContentInsets();
   }
 
-  Future<void> _ensureSeerrPersonCreditsLoaded() async {
-    final item = _vm.item;
-
-    if (item == null || item.type != 'Person') {
-      return;
-    }
-
-    final itemId = item.id;
-
-    if (_seerrLoadedForItemId == itemId || _seerrLoadingForItemId == itemId) {
-      return;
-    }
-
-    final tmdbId = item.tmdbId;
-
-    if (tmdbId == null || tmdbId.isEmpty) {
-      _seerrLoadedForItemId = itemId;
-      return;
-    }
-
-    if (!GetIt.instance<PluginSyncService>().seerrAvailable) {
-      _seerrLoadedForItemId = itemId;
-      return;
-    }
-
-    final personId = int.tryParse(tmdbId);
-
-    if (personId == null) {
-      _seerrLoadedForItemId = itemId;
-      return;
-    }
-
-    _seerrLoadingForItemId = itemId;
-
-    if (mounted) {
-      setState(() {
-        _seerrAppearances = null;
-        _seerrCrewCredits = null;
-      });
-    }
-
-    try {
-      final repository = await GetIt.instance.getAsync<SeerrRepository>();
-
-      await repository.ensureInitialized();
-
-      final credits = await loadSeerrPersonCredits(repository, personId);
-
-      if (!mounted || _vm.item?.id != itemId) {
-        return;
-      }
-
-      setState(() {
-        _seerrAppearances = credits.cast;
-        _seerrCrewCredits = credits.crew;
-        _seerrLoadedForItemId = itemId;
-      });
-    } catch (error) {
-      debugPrint('Error loading nouveau Seerr person credits: $error');
-
-      if (!mounted || _vm.item?.id != itemId) {
-        return;
-      }
-
-      setState(() {
-        _seerrAppearances = const [];
-        _seerrCrewCredits = const [];
-        _seerrLoadedForItemId = itemId;
-      });
-    } finally {
-      if (_seerrLoadingForItemId == itemId) {
-        _seerrLoadingForItemId = null;
-      }
-    }
-  }
-
   @override
   void didUpdateWidget(covariant NouveauDetailContent oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -947,12 +854,6 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
     final newId = widget.viewModel.item?.id;
 
     if (oldId != newId) {
-      _seerrAppearances = null;
-      _seerrCrewCredits = null;
-
-      _seerrLoadedForItemId = null;
-      _seerrLoadingForItemId = null;
-
       _outerRevealRequest++;
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -963,8 +864,6 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
         if (_scrollController.hasClients) {
           _scrollController.jumpTo(_scrollController.position.minScrollExtent);
         }
-
-        _ensureSeerrPersonCreditsLoaded();
       });
     }
   }
@@ -1079,7 +978,7 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
       compactHeroHeight: isPerson
           ? (380.0 * heroLayoutScale).clamp(340.0, 410.0)
           : (395.0 * heroLayoutScale).clamp(355.0, 425.0),
-      compactHeroToSectionSpacing: isPerson ? 0 : NouveauSpacing.sectionGap,
+      compactHeroToSectionSpacing: isPerson ? 0 : NouveauSpacing.heroToSection,
       firstSectionPadding: isPerson
           ? EdgeInsets.fromLTRB(
               landscapeContentInsets.left,
@@ -1101,12 +1000,12 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
 
   List<Widget> _buildPersonSections() {
     final seerrCrewCredits = _processedSeerrItems(
-      _seerrCrewCredits,
+      _vm.seerrCredits?.crew,
       isCrew: true,
     );
 
     final seerrAppearances = _processedSeerrItems(
-      _seerrAppearances,
+      _vm.seerrCredits?.cast,
       isCrew: false,
     );
 
@@ -1136,15 +1035,7 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
   ) {
     final sections = <Widget>[];
 
-    final isPhonePortrait = _isPhonePortrait(context);
-
-    final sectionGap = isPhonePortrait
-        ? NouveauSpacing.mobileSectionGap
-        : NouveauSpacing.sectionGap;
-
-    final detailsSectionGap = isPhonePortrait
-        ? NouveauSpacing.mobileDetailsSectionGap
-        : NouveauSpacing.detailsSectionGap;
+    final rowGap = detailRowGap(landscape: !_usePortraitLayout(context));
 
     void addSection(String name, Widget child) {
       final index = sections.length;
@@ -1155,9 +1046,9 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               contentInsets.left,
-              index == 0 ? 0 : sectionGap,
+              index == 0 ? 0 : rowGap,
               contentInsets.right,
-              0,
+              detailRowRingRoom,
             ),
             child: _NouveauSectionEntrance(
               delay: Duration(milliseconds: index * 40),
@@ -1227,9 +1118,7 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
       KeyedSubtree(
         key: const ValueKey<String>('nouveau-section-details'),
         child: Padding(
-          padding: EdgeInsets.only(
-            top: sections.isEmpty ? 0 : detailsSectionGap,
-          ),
+          padding: EdgeInsets.only(top: sections.isEmpty ? 0 : rowGap),
           child: _NouveauSectionEntrance(
             delay: Duration(milliseconds: detailsIndex * 40),
             child: KeyedSubtree(
@@ -1297,27 +1186,8 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
       return const [];
     }
 
-    final grouped = _groupSeerrItems(items, isCrew: isCrew);
-
-    return _sortSeerrItems(grouped);
+    return arrangeSeerrCredits(items, widget.prefs, isCrew: isCrew);
   }
-
-  List<SeerrDiscoverItem> _groupSeerrItems(
-    List<SeerrDiscoverItem> items, {
-    required bool isCrew,
-  }) {
-    if (!widget.prefs.get(UserPreferences.personPageGroupItems)) {
-      return List<SeerrDiscoverItem>.from(items);
-    }
-
-    return groupSeerrCredits(items, isCrew: isCrew);
-  }
-
-  List<SeerrDiscoverItem> _sortSeerrItems(List<SeerrDiscoverItem> items) =>
-      sortSeerrCredits(
-        items,
-        widget.prefs.get(UserPreferences.personPageSortOption),
-      );
 
   Widget _buildBackdrop(
     BuildContext context,
@@ -1325,14 +1195,11 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
     AggregatedItem item,
   ) {
     final base = Theme.of(context).scaffoldBackgroundColor;
+    final scrim = Theme.of(context).colorScheme.scrim;
 
     final portrait = _usePortraitLayout(context);
 
-    final backgroundAmount = widget.prefs
-        .get(UserPreferences.detailsBackgroundBlurAmount)
-        .toDouble()
-        .clamp(0.0, 25.0)
-        .toDouble();
+    final backgroundAmount = detailBackdropAmount(widget.prefs);
 
     final opacityFactor = backgroundAmount / 25.0;
 
@@ -1351,99 +1218,85 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
       children: [
         ColoredBox(color: base),
 
-        DetailBackdropFit(
+        DetailBackdropImage(
+          url: backdropUrl,
           prefs: widget.prefs,
-          child: FullscreenBackdropSwitcher(
-            imageUrl: backdropUrl != null && backdropUrl.isNotEmpty
-                ? backdropUrl
-                : null,
-            duration: const Duration(milliseconds: 350),
-            alignment: portrait ? Alignment.topCenter : Alignment.centerRight,
-            fadeInDuration: Duration.zero,
-          ),
+          alignment: portrait ? Alignment.topCenter : Alignment.centerRight,
         ),
 
-        ColoredBox(color: Colors.black.withValues(alpha: overlayAlpha)),
+        ColoredBox(color: scrim.withValues(alpha: overlayAlpha)),
 
         if (!portrait)
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  base.withValues(alpha: scaledAlpha(0.96)),
-                  base.withValues(alpha: scaledAlpha(0.86)),
-                  base.withValues(alpha: scaledAlpha(0.58)),
-                  base.withValues(alpha: scaledAlpha(0.22)),
-                  Colors.transparent,
-                ],
-                stops: const [0.0, 0.18, 0.38, 0.60, 0.82],
-              ),
-            ),
-          ),
-
-        DecoratedBox(
-          decoration: BoxDecoration(
+          BakedGradient(
             gradient: LinearGradient(
-              begin: Alignment.bottomCenter,
-              end: Alignment.topCenter,
-              colors: portrait
-                  ? [
-                      base.withValues(alpha: scaledAlpha(1.0)),
-                      base.withValues(alpha: scaledAlpha(0.96)),
-                      base.withValues(alpha: scaledAlpha(0.76)),
-                      base.withValues(alpha: scaledAlpha(0.30)),
-                      Colors.transparent,
-                    ]
-                  : [
-                      base.withValues(alpha: scaledAlpha(1.0)),
-                      base.withValues(alpha: scaledAlpha(0.96)),
-                      base.withValues(alpha: scaledAlpha(0.78)),
-                      base.withValues(alpha: scaledAlpha(0.48)),
-                      base.withValues(alpha: scaledAlpha(0.18)),
-                      Colors.transparent,
-                    ],
-              stops: portrait
-                  ? const [0.00, 0.20, 0.43, 0.68, 0.88]
-                  : const [0.00, 0.18, 0.38, 0.58, 0.76, 0.94],
-            ),
-          ),
-        ),
-
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
               colors: [
-                Colors.black.withValues(
-                  alpha: scaledAlpha(portrait ? 0.20 : 0.28),
-                ),
-                Colors.black.withValues(
-                  alpha: scaledAlpha(portrait ? 0.04 : 0.08),
-                ),
+                base.withValues(alpha: scaledAlpha(0.96)),
+                base.withValues(alpha: scaledAlpha(0.86)),
+                base.withValues(alpha: scaledAlpha(0.58)),
+                base.withValues(alpha: scaledAlpha(0.22)),
                 Colors.transparent,
               ],
-              stops: const [0.0, 0.18, 0.42],
+              stops: const [0.0, 0.18, 0.38, 0.60, 0.82],
             ),
+          ),
+
+        BakedGradient(
+          gradient: LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: portrait
+                ? [
+                    base.withValues(alpha: scaledAlpha(1.0)),
+                    base.withValues(alpha: scaledAlpha(0.96)),
+                    base.withValues(alpha: scaledAlpha(0.76)),
+                    base.withValues(alpha: scaledAlpha(0.30)),
+                    Colors.transparent,
+                  ]
+                : [
+                    base.withValues(alpha: scaledAlpha(1.0)),
+                    base.withValues(alpha: scaledAlpha(0.96)),
+                    base.withValues(alpha: scaledAlpha(0.78)),
+                    base.withValues(alpha: scaledAlpha(0.48)),
+                    base.withValues(alpha: scaledAlpha(0.18)),
+                    Colors.transparent,
+                  ],
+            stops: portrait
+                ? const [0.00, 0.20, 0.43, 0.68, 0.88]
+                : const [0.00, 0.18, 0.38, 0.58, 0.76, 0.94],
+          ),
+        ),
+
+        BakedGradient(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              scrim.withValues(
+                alpha: scaledAlpha(portrait ? 0.20 : 0.28),
+              ),
+              scrim.withValues(
+                alpha: scaledAlpha(portrait ? 0.04 : 0.08),
+              ),
+              Colors.transparent,
+            ],
+            stops: const [0.0, 0.18, 0.42],
           ),
         ),
 
         if (!portrait)
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0.30, -0.10),
-                radius: 1.15,
-                colors: [
-                  Colors.transparent,
-                  Colors.transparent,
-                  Colors.black.withValues(alpha: scaledAlpha(0.12)),
-                  Colors.black.withValues(alpha: scaledAlpha(0.30)),
-                ],
-                stops: const [0.00, 0.58, 0.82, 1.00],
-              ),
+          BakedGradient(
+            gradient: RadialGradient(
+              center: const Alignment(0.30, -0.10),
+              radius: 1.15,
+              colors: [
+                Colors.transparent,
+                Colors.transparent,
+                scrim.withValues(alpha: scaledAlpha(0.12)),
+                scrim.withValues(alpha: scaledAlpha(0.30)),
+              ],
+              stops: const [0.00, 0.58, 0.82, 1.00],
             ),
           ),
       ],
@@ -1477,7 +1330,7 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
   Widget _buildExtrasSection() {
     return NouveauExtrasSection(
       key: _extrasSectionKey,
-      items: _vm.features,
+      items: _vm.extras,
       imageApi: _vm.imageApi,
       prefs: widget.prefs,
       onNavigateUp: () => _moveUp(_extrasSectionKey),
