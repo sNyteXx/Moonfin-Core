@@ -1,6 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show AppLifecycleState, TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moonfin/data/models/aggregated_item.dart';
+import 'package:moonfin/playback/playback_lifecycle_handler.dart';
+import 'package:moonfin/util/platform_detection.dart';
 import 'package:playback_core/playback_core.dart';
 
 class _TestBackend extends Fake implements PlayerBackend {
@@ -195,7 +199,9 @@ class _TestResolver extends MediaStreamResolver {
     requestedStartTicks.add(startTimeTicks);
     requestedDirectPlay.add(enableDirectPlay);
     requestedDirectStream.add(enableDirectStream);
-    final type = (mediaItem as Map<String, dynamic>)['Type'];
+    final type = mediaItem is AggregatedItem
+        ? mediaItem.type
+        : (mediaItem as Map<String, dynamic>)['Type'];
     final isLive = type == 'TvChannel' || type == 'LiveTvChannel';
     return StreamResolutionResult(
       streamUrl: 'https://example.test/session-$calls',
@@ -317,6 +323,48 @@ PlaybackManager _manager(
   ..setPlayerService(service);
 
 void main() {
+  testWidgets(
+    'a paused Shield episode reopens paused and needs just one Play',
+    (tester) async {
+      PlatformDetection.setTvMode(true);
+      final backend = _TestBackend();
+      final manager = _manager(backend, _TestResolver(), _TestService());
+      final lifecycle = PlaybackLifecycleHandler(manager);
+      const position = Duration(minutes: 12);
+      final episode = AggregatedItem(
+        id: 'episode',
+        serverId: 'server',
+        rawData: {'Id': 'episode', 'Type': 'Episode'},
+      );
+      try {
+        await manager.playItems([episode]);
+        backend.currentPosition = position;
+        manager.state.setPosition(position);
+        await manager.pause();
+        manager.state.setPlaying(false);
+        lifecycle.setScreenLocked(true);
+        lifecycle.didChangeAppLifecycleState(AppLifecycleState.paused);
+        await tester.pump(const Duration(seconds: 4));
+        lifecycle.didChangeAppLifecycleState(AppLifecycleState.resumed);
+        await tester.pump();
+
+        expect(manager.queueService.currentItem, same(episode));
+        expect(backend.playedUrls, hasLength(2));
+        expect(backend.startPositions.last, position);
+        expect(backend.playedPayloads.last['autoPlay'], isFalse);
+        expect(backend.playing, isFalse);
+        await manager.resume();
+        expect(backend.playing, isTrue);
+        expect(backend.currentPosition, position);
+      } finally {
+        tester.binding.removeObserver(lifecycle);
+        manager.dispose();
+        PlatformDetection.setTvMode(false);
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
   for (final type in <String>['Movie', 'Episode']) {
     test(
       '$type background stop preserves queue and fresh-resolves position',

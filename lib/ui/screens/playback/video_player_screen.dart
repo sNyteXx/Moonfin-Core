@@ -1531,7 +1531,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     _tvBackgroundExitTimer = Timer(const Duration(seconds: 2), () {
       if (!mounted || _isStopping) return;
       if (_isTvLifecycleExitSuppressed()) return;
-      if (_isInPiP || _pipService.isScreenLocked) return;
+      if (_isInPiP || _lifecycleHandler.isScreenLocked) return;
       final lifecycle = WidgetsBinding.instance.lifecycleState;
       if (lifecycle == AppLifecycleState.resumed ||
           lifecycle == AppLifecycleState.inactive) {
@@ -1723,6 +1723,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
 
   void _onScreenLock(bool locked) {
     _lifecycleHandler.setScreenLocked(locked);
+    // On TV the lifecycle handler owns both short suspends and reopening
+    // expired streams. The phone's unlock overlay and seek would race it.
+    if (PlatformDetection.isTV) return;
     if (locked) {
       // Android phones keep video on in the background so picture in picture
       // has something to show, which leaves mpv bound to the surface the system

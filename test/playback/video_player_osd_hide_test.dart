@@ -1638,6 +1638,55 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('Android TV restores only on foreground, not on screen unlock', (
+    tester,
+  ) async {
+    PlatformDetection.setTvMode(true);
+    addTearDown(() => PlatformDetection.setTvMode(false));
+    final lifecycle = PlaybackLifecycleHandler(manager);
+    addTearDown(() => tester.binding.removeObserver(lifecycle));
+    await GetIt.instance.unregister<PlaybackLifecycleHandler>();
+    GetIt.instance.registerSingleton<PlaybackLifecycleHandler>(lifecycle);
+    manager.queueService.setQueue([playlistEntry('episode', type: 'Episode')]);
+    await mountPlayer(tester);
+    manager.state.setDuration(const Duration(minutes: 40));
+    manager.state.setPosition(const Duration(minutes: 12));
+    manager.state.setPlaying(true);
+    await tester.pump();
+
+    Future<void> screenLock(bool locked) async {
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'org.moonfin.androidtv/pip',
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall('onScreenLock', locked),
+        ),
+        (_) {},
+      );
+      await tester.pump();
+    }
+
+    // SCREEN_OFF can pause playback before Flutter reports the app hidden.
+    await screenLock(true);
+    expect(manager.transport, ['pause']);
+    manager.state.setPlaying(false);
+    final change = tester.binding.handleAppLifecycleStateChanged;
+    change(AppLifecycleState.inactive);
+    change(AppLifecycleState.hidden);
+    change(AppLifecycleState.paused);
+    await screenLock(false);
+    await tester.pump(const Duration(seconds: 1));
+    expect(manager.transport, ['pause'], reason: 'the app is still hidden');
+
+    change(AppLifecycleState.hidden);
+    change(AppLifecycleState.inactive);
+    change(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds: 1));
+    expect(manager.transport, ['pause', 'resume']);
+    expect(manager.seeks, isEmpty);
+    expect(manager.stopCalls, 0);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   group('an iOS player left in the background', () {
     Future<void> background(WidgetTester tester) async {
       for (final state in [

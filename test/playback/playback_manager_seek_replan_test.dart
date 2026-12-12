@@ -1,6 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moonfin/playback/playback_lifecycle_handler.dart';
+import 'package:moonfin/util/platform_detection.dart';
 import 'package:playback_core/playback_core.dart';
 
 /// A backend whose position and duration the test drives.
@@ -87,7 +91,7 @@ class _TestBackend extends Fake implements PlayerBackend {
   }) async {
     playStarts.add(startPosition);
     currentPosition = startPosition;
-    playing = true;
+    playing = mediaItem['autoPlay'] != false;
   }
 
   @override
@@ -120,6 +124,7 @@ class _TestBackend extends Fake implements PlayerBackend {
 class _RemuxResolver extends MediaStreamResolver implements StreamReplanner {
   final List<ReplanRequest> requests = <ReplanRequest>[];
   int resolves = 0;
+  void Function()? duringResolve;
   Completer<void>? gate;
   Object? refusal;
 
@@ -151,6 +156,7 @@ class _RemuxResolver extends MediaStreamResolver implements StreamReplanner {
     bool enableTranscoding = true,
   }) async {
     resolves++;
+    duringResolve?.call();
     return _cut(
       Duration(microseconds: (startTimeTicks ?? 0) ~/ 10),
       'start-$resolves',
@@ -305,6 +311,79 @@ void main() {
     await manager.resume();
     expect(resolver.requests, isEmpty);
     expect(backend.playing, isTrue);
+  });
+
+  Future<void> reopenPausedAfterBackground() async {
+    await start();
+    await manager.pause();
+    await manager.stopForBackground(manager.queueService.currentItem);
+    now = now.add(const Duration(minutes: 2));
+    await manager.startQueuedPlayback(
+      startPosition: const Duration(minutes: 10),
+      freshResolution: true,
+      autoPlay: false,
+    );
+    expect(backend.playing, isFalse);
+  }
+
+  test('a fresh paused stream reopens after a long pause', () async {
+    await reopenPausedAfterBackground();
+    backend.emitPosition(const Duration(seconds: 3));
+    now = now.add(const Duration(minutes: 2));
+    await manager.resume();
+    expect(resolver.requests.single.reason, ReplanReason.seek);
+    expect(
+      resolver.requests.single.position,
+      const Duration(minutes: 10, seconds: 1),
+    );
+    expect(backend.playing, isTrue);
+  });
+
+  test('a fresh paused stream ignores time spent in the background', () async {
+    await reopenPausedAfterBackground();
+    now = now.add(const Duration(seconds: 30));
+    await manager.resume();
+    expect(resolver.requests, isEmpty);
+    expect(backend.playing, isTrue);
+  });
+
+  test('a slow resolution does not age the new paused stream', () async {
+    resolver.duringResolve = () {
+      if (resolver.resolves == 2) now = now.add(const Duration(minutes: 2));
+    };
+    await reopenPausedAfterBackground();
+    expect(resolver.resolves, 2);
+    await manager.resume();
+    expect(resolver.requests, isEmpty);
+    expect(backend.playing, isTrue);
+  });
+
+  testWidgets('a TV wake compares remux positions on the same timeline', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    PlatformDetection.setTvMode(true);
+    final lifecycle = PlaybackLifecycleHandler(manager);
+    try {
+      await start();
+      backend.emitPosition(const Duration(seconds: 2));
+      manager.state.setPlaying(true);
+      expect(manager.state.position, const Duration(minutes: 10));
+      expect(backend.position, const Duration(seconds: 2));
+      lifecycle.setScreenLocked(true);
+      lifecycle.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await tester.pump(const Duration(milliseconds: 300));
+      lifecycle.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(resolver.requests, isEmpty);
+      expect(backend.playing, isTrue);
+    } finally {
+      tester.binding.removeObserver(lifecycle);
+      PlatformDetection.setTvMode(false);
+      debugDefaultTargetPlatformOverride = null;
+      await manager.stopForBackground(manager.queueService.currentItem);
+    }
   });
 
   test(

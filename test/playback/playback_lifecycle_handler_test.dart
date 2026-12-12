@@ -41,12 +41,16 @@ void main() {
   }
 
   setUp(() {
+    offlineMetadata = null;
     manager = _MockPlaybackManager();
     queue = QueueService();
     playerState = PlayerState();
     when(() => manager.queueService).thenReturn(queue);
     when(() => manager.state).thenReturn(playerState);
     when(() => manager.backend).thenReturn(null);
+    when(
+      () => manager.backendMediaPosition,
+    ).thenAnswer((_) => playerState.position);
     when(
       () => manager.currentOfflineMetadata,
     ).thenAnswer((_) => offlineMetadata);
@@ -173,6 +177,162 @@ void main() {
     });
   }
 
+  testWidgets(
+    'Shield wakes before unlock and reopens the stopped episode once',
+    (tester) async {
+      await asAndroidTv(() async {
+        final episode = item('Episode');
+        queue.setQueue([episode]);
+        const position = Duration(minutes: 17, seconds: 12);
+        playerState.setPosition(position);
+        playerState.setPlaying(true);
+        handler.didChangeAppLifecycleState(AppLifecycleState.hidden);
+        handler.setScreenLocked(true);
+        playerState.setPlaying(false);
+        handler.didChangeAppLifecycleState(AppLifecycleState.paused);
+        await tester.pump(const Duration(seconds: 4));
+        verify(() => manager.stopForBackground(episode)).called(1);
+        playerState.setPosition(Duration.zero);
+        await tester.pump(const Duration(seconds: 1));
+        verifyNever(() => manager.seekTo(any()));
+
+        // Android TV may send USER_PRESENT late, or not at all.
+        handler.didChangeAppLifecycleState(AppLifecycleState.hidden);
+        handler.didChangeAppLifecycleState(AppLifecycleState.inactive);
+        handler.didChangeAppLifecycleState(AppLifecycleState.resumed);
+        await tester.pump();
+        verify(
+          () => manager.startQueuedPlayback(
+            startPosition: position,
+            freshResolution: true,
+          ),
+        ).called(1);
+        handler.setScreenLocked(false);
+        await tester.pump();
+        verifyNever(() => manager.resume());
+        verifyNever(() => manager.seekTo(any()));
+        verifyNever(
+          () => manager.startQueuedPlayback(
+            startPosition: any(named: 'startPosition'),
+            freshResolution: true,
+          ),
+        );
+      });
+    },
+  );
+
+  testWidgets('a quick Shield wake waits for the screen-off pause', (
+    tester,
+  ) async {
+    await asAndroidTv(() async {
+      final pause = Completer<void>();
+      when(() => manager.pause()).thenAnswer((_) => pause.future);
+      queue.setQueue([item('Episode')]);
+      playerState.setPlaying(true);
+      handler.setScreenLocked(true);
+      handler.didChangeAppLifecycleState(AppLifecycleState.paused);
+      handler.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pump();
+      verifyNever(() => manager.resume());
+      // Even the pause Future can complete before the playing stream updates.
+      pause.complete();
+      await tester.pump();
+      verify(() => manager.resume()).called(1);
+      verifyNever(() => manager.stopForBackground(any()));
+    });
+  });
+
+  testWidgets('a Shield lock does not pause the SyncPlay group', (
+    tester,
+  ) async {
+    await asAndroidTv(() async {
+      when(() => manager.hasTransportInterceptor).thenReturn(true);
+      queue.setQueue([item('Movie')]);
+      playerState.setPlaying(true);
+      handler.setScreenLocked(true);
+      handler.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await tester.pump(const Duration(seconds: 1));
+      handler.setScreenLocked(false);
+      handler.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pump();
+      verifyNever(() => manager.pause());
+      verifyNever(() => manager.resume());
+      verifyNever(() => manager.seekTo(any()));
+    });
+  });
+
+  testWidgets('SyncPlay takes over during the TV wake seek', (tester) async {
+    await asAndroidTv(() async {
+      queue.setQueue([item('Episode')]);
+      const position = Duration(minutes: 9);
+      playerState.setPlaying(true);
+      playerState.setPosition(position);
+      handler.setScreenLocked(true);
+      handler.didChangeAppLifecycleState(AppLifecycleState.paused);
+      playerState.setPosition(Duration.zero);
+      handler.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pump();
+      verify(() => manager.seekTo(position)).called(1);
+
+      when(() => manager.hasTransportInterceptor).thenReturn(true);
+      await tester.pump(const Duration(milliseconds: 150));
+      verifyNever(() => manager.resume());
+      verifyNever(() => manager.seekTo(any()));
+    });
+  });
+
+  testWidgets('screen off leaves offline audio playing on TV', (tester) async {
+    await asAndroidTv(() async {
+      offlineMetadata = {'Type': 'Audio'};
+      queue.setQueue(['download']);
+      playerState.setPlaying(true);
+      handler.setScreenLocked(true);
+      handler.didChangeAppLifecycleState(AppLifecycleState.paused);
+      handler.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pump(const Duration(seconds: 11));
+      verifyNever(() => manager.pause());
+      verifyNever(() => manager.resume());
+    });
+  });
+
+  testWidgets('a screen-off correction never seeks a replacement', (
+    tester,
+  ) async {
+    await asAndroidTv(() async {
+      queue.setQueue([item('Episode')]);
+      playerState.setPlaying(true);
+      playerState.setPosition(const Duration(minutes: 5));
+      handler.setScreenLocked(true);
+      handler.didChangeAppLifecycleState(AppLifecycleState.paused);
+      queue.setQueue([item('Movie')]);
+      playerState.setPosition(Duration.zero);
+      await tester.pump(const Duration(milliseconds: 300));
+      handler.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pump();
+      verifyNever(() => manager.seekTo(any()));
+      verifyNever(() => manager.resume());
+    });
+  });
+
+  testWidgets('a pending TV pause cannot restart a replacement', (
+    tester,
+  ) async {
+    await asAndroidTv(() async {
+      final pause = Completer<void>();
+      when(() => manager.pause()).thenAnswer((_) => pause.future);
+      queue.setQueue([item('Episode')]);
+      playerState.setPlaying(true);
+      handler.setScreenLocked(true);
+      handler.didChangeAppLifecycleState(AppLifecycleState.paused);
+      playerState.setPlaying(false);
+      handler.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      queue.setQueue([item('Movie')]);
+      pause.complete();
+      await tester.pump();
+      verifyNever(() => manager.resume());
+    });
+  });
+
   testWidgets('live TV timeout resumes fresh at the live edge', (tester) async {
     await asAndroidTv(() async {
       final current = item('LiveTvChannel');
@@ -230,6 +390,80 @@ void main() {
           freshResolution: true,
         ),
       ).called(1);
+    });
+  });
+
+  testWidgets('a second standby interrupts a pending Shield restore', (
+    tester,
+  ) async {
+    await asAndroidTv(() async {
+      final cleanup = Completer<bool>();
+      when(() => manager.stopForBackground(any()))
+          .thenAnswer((_) => cleanup.future);
+      final episode = item('Episode');
+      queue.setQueue([episode]);
+      const position = Duration(minutes: 8);
+      playerState.setPosition(position);
+      playerState.setPlaying(true);
+      handler.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await tester.pump(const Duration(seconds: 4));
+      handler.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      playerState.setPosition(Duration.zero);
+      playerState.setPlaying(false);
+      handler.didChangeAppLifecycleState(AppLifecycleState.hidden);
+      cleanup.complete(true);
+      await tester.pump(const Duration(seconds: 4));
+      verifyNever(
+        () => manager.startQueuedPlayback(
+          startPosition: any(named: 'startPosition'),
+          freshResolution: true,
+        ),
+      );
+      handler.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pump();
+      verify(() => manager.stopForBackground(episode)).called(1);
+      verify(
+        () => manager.startQueuedPlayback(
+          startPosition: position,
+          freshResolution: true,
+        ),
+      ).called(1);
+    });
+  });
+
+  testWidgets('an old cleanup cannot consume a new episode wake', (
+    tester,
+  ) async {
+    await asAndroidTv(() async {
+      final cleanup = Completer<bool>();
+      when(() => manager.stopForBackground(any()))
+          .thenAnswer((_) => cleanup.future);
+      queue.setQueue([item('Episode')]);
+      playerState.setPlaying(true);
+      handler.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await tester.pump(const Duration(seconds: 4));
+      handler.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pump();
+
+      final next = item('Episode');
+      queue.setQueue([next]);
+      handler.setScreenLocked(true);
+      playerState.setPlaying(false);
+      handler.didChangeAppLifecycleState(AppLifecycleState.paused);
+      cleanup.complete(true);
+      await tester.pump();
+      handler.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pump();
+
+      expect(queue.currentItem, same(next));
+      verify(() => manager.pause()).called(1);
+      verify(() => manager.resume()).called(1);
+      verifyNever(
+        () => manager.startQueuedPlayback(
+          startPosition: any(named: 'startPosition'),
+          freshResolution: true,
+        ),
+      );
     });
   });
 

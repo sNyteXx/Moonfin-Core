@@ -759,6 +759,13 @@ class PlaybackManager implements AudioOwnable {
   Duration _mediaPosition(Duration playerPosition) =>
       playerPosition + _timelineOffset;
 
+  /// The player's actual position on the media timeline. Unlike
+  /// [currentPlaybackPosition], this exposes a surface reset after standby.
+  Duration get backendMediaPosition {
+    final position = _backend?.position;
+    return position == null ? state.position : _mediaPosition(position);
+  }
+
   /// A position on the media's timeline, as the player counts it. A position
   /// before the stream's start is the stream's start.
   Duration _playerPosition(Duration mediaPosition) {
@@ -3192,6 +3199,7 @@ class PlaybackManager implements AudioOwnable {
     bool enableDirectStream = true,
     bool enableTranscoding = true,
     bool freshResolution = false,
+    bool autoPlay = true,
   }) async {
     _deferredStartPosition = Duration.zero;
     _deferPlaybackToExternalPlayer = false;
@@ -3199,12 +3207,18 @@ class PlaybackManager implements AudioOwnable {
       // A background timeout has ended ownership of the old source. Do not
       // carry its selected source into the new PlaybackInfo request.
       _forgetMediaSource();
+      // Start a paused episode paused, even if the backend reports playing
+      // asynchronously. A new Play/Pause during resolution takes precedence.
+      _viewerPaused = !autoPlay;
+      _viewerPausedAt = null;
     }
     await _playCurrentItem(
       startPosition: startPosition,
       enableDirectPlay: enableDirectPlay,
       enableDirectStream: enableDirectStream,
       enableTranscoding: enableTranscoding,
+      autoPlay: autoPlay,
+      autoPlayIntent: freshResolution ? () => !_viewerPaused : null,
     );
   }
 
@@ -3994,6 +4008,11 @@ class PlaybackManager implements AudioOwnable {
       // it returns, and a reset placed after would erase that first frame.
       _liveFrameSeenSinceOpen = false;
       _liveResumedInPlace = false;
+      // Only time spent on this stream counts toward its idle timeout, not
+      // the time spent resolving it or waiting for the audio device.
+      if (resolution.reopenAfterPause != null) {
+        _viewerPausedAt = autoPlay ? null : clock();
+      }
       await _backend!.play(
         backendMediaPayload,
         startPosition: useNativeStart

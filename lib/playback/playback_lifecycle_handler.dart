@@ -35,14 +35,45 @@ class PlaybackLifecycleHandler with WidgetsBindingObserver {
   int _bgCorrectionTicks = 0;
   bool _bgSeekInFlight = false;
   bool _screenLocked = false;
+  Future<void>? _tvLockPause;
+  bool _inBackground = false;
   Timer? _videoStopTimer;
   AggregatedItem? _videoStopItem;
   dynamic _savedStateItem;
   _StaleVideoClaim? _staleVideoClaim;
   _StaleVideoClaim? _staleRestoreClaim;
 
+  bool get isScreenLocked => _screenLocked;
+
+  bool _isAudio(dynamic item) {
+    if (item is AggregatedItem) return item.isAudioLike;
+    if (item is! String) return false;
+    final meta = _manager.currentOfflineMetadata;
+    final type = meta?['Type']?.toString();
+    return type == 'Audio' ||
+        type == 'AudioBook' ||
+        meta?['MediaType']?.toString() == 'Audio';
+  }
+
   void setScreenLocked(bool locked) {
+    if (_screenLocked == locked) return;
     _screenLocked = locked;
+    if (locked && PlatformDetection.isAndroid && PlatformDetection.isTV) {
+      // SCREEN_OFF can arrive before hidden. Remember the viewer's intent
+      // before pausing, and leave the actual restore to the foreground event.
+      final item = _manager.queueService.currentItem;
+      if (item == null ||
+          _isAudio(item) ||
+          identical(_staleVideoClaim?.item, item) ||
+          _manager.hasTransportInterceptor ||
+          _manager.playbackDeferredToExternalPlayer) {
+        return;
+      }
+      _saveState();
+      if (_manager.state.isPlaying) {
+        _tvLockPause ??= _manager.pause().catchError((Object _) {});
+      }
+    }
   }
 
   PlaybackLifecycleHandler(this._manager) {
@@ -52,31 +83,24 @@ class PlaybackLifecycleHandler with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _inBackground = false;
       _cancelVideoStop();
+      // Android TV may resume before USER_PRESENT, or never send it at all.
+      // A released session must be reopened here, not by a later Play/seek.
+      if (PlatformDetection.isAndroid && PlatformDetection.isTV) {
+        _screenLocked = false;
+      }
     }
 
     final currentItem = _manager.queueService.currentItem;
-    bool isAudio = false;
-    if (currentItem is AggregatedItem) {
-      isAudio = currentItem.isAudioLike;
-    } else if (currentItem is String) {
-      final meta = _manager.currentOfflineMetadata;
-      if (meta != null) {
-        final type = meta['Type']?.toString();
-        final mediaType = meta['MediaType']?.toString();
-        isAudio =
-            type == 'Audio' || type == 'AudioBook' || mediaType == 'Audio';
-      }
-    }
-    if (isAudio) {
-      return;
-    }
+    if (_isAudio(currentItem)) return;
     switch (state) {
       case AppLifecycleState.inactive:
         if (PlatformDetection.isMobile) _saveState();
         break;
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
+        _inBackground = true;
         _saveState();
         final backend = _manager.backend;
         if (backend is Media3PlayerBackend) {
@@ -121,6 +145,10 @@ class PlaybackLifecycleHandler with WidgetsBindingObserver {
           !identical(_manager.queueService.currentItem, currentItem)) {
         return;
       }
+      // The released backend can report zero. Seeking it now would race the
+      // fresh session, which already carries its own start position.
+      _stopBgCorrection();
+      _tvLockPause = null;
       final claim = _StaleVideoClaim(
         item: currentItem,
         position: _isLiveTv(currentItem)
@@ -154,7 +182,15 @@ class PlaybackLifecycleHandler with WidgetsBindingObserver {
   void _saveState() {
     final currentItem = _manager.queueService.currentItem;
     if (currentItem == null) return;
+    // Flutter passes through hidden again on its way back to resumed.
+    if (identical(_staleVideoClaim?.item, currentItem)) return;
+    // A previous episode's cleanup must not claim this item's wake.
+    _staleVideoClaim = null;
+    if (!identical(_staleRestoreClaim?.item, currentItem)) {
+      _staleRestoreClaim = null;
+    }
     if (!identical(_savedStateItem, currentItem)) {
+      _tvLockPause = null;
       _savedPosition = null;
       _wasPlaying = null;
       _savedStateItem = currentItem;
@@ -194,7 +230,7 @@ class PlaybackLifecycleHandler with WidgetsBindingObserver {
   Future<void> _bgCorrect() async {
     final saved = _savedPosition;
     if (saved == null) return;
-    if (_manager.queueService.currentItem == null) {
+    if (!identical(_manager.queueService.currentItem, _savedStateItem)) {
       _stopBgCorrection();
       return;
     }
@@ -207,7 +243,7 @@ class PlaybackLifecycleHandler with WidgetsBindingObserver {
     }
     if (_bgSeekInFlight) return;
 
-    final currentPos = _manager.backend?.position ?? _manager.state.position;
+    final currentPos = _manager.backendMediaPosition;
     if (currentPos >= saved - const Duration(seconds: 1)) return;
 
     final regressedBy = saved - currentPos;
@@ -233,7 +269,6 @@ class PlaybackLifecycleHandler with WidgetsBindingObserver {
 
     final staleClaim = _staleVideoClaim;
     if (staleClaim != null) {
-      _staleVideoClaim = null;
       _staleRestoreClaim = staleClaim;
       _savedPosition = null;
       _wasPlaying = null;
@@ -241,6 +276,11 @@ class PlaybackLifecycleHandler with WidgetsBindingObserver {
 
       try {
         final cleanupSucceeded = await staleClaim.cleanup;
+        // Keep the original position if the Shield sleeps again before the
+        // server has released the session. A later resume can reuse cleanup.
+        if (!identical(_staleVideoClaim, staleClaim)) return;
+        if (_inBackground || _screenLocked) return;
+        _staleVideoClaim = null;
         if (!cleanupSucceeded ||
             !identical(_manager.queueService.currentItem, staleClaim.item)) {
           return;
@@ -248,10 +288,8 @@ class PlaybackLifecycleHandler with WidgetsBindingObserver {
         await _manager.startQueuedPlayback(
           startPosition: staleClaim.position,
           freshResolution: true,
+          autoPlay: staleClaim.wasPlaying,
         );
-        if (!staleClaim.wasPlaying && _manager.state.isPlaying) {
-          await _manager.pause();
-        }
       } catch (_) {
       } finally {
         if (identical(_staleRestoreClaim, staleClaim)) {
@@ -261,6 +299,19 @@ class PlaybackLifecycleHandler with WidgetsBindingObserver {
       return;
     }
 
+    // A quick wake can beat both the pause command and its state event.
+    // Finish our own pause first, then explicitly undo it on the same item.
+    final lockPause = _tvLockPause;
+    if (lockPause != null) {
+      await lockPause;
+      if (!identical(_tvLockPause, lockPause) ||
+          _inBackground ||
+          _screenLocked) {
+        return;
+      }
+      _tvLockPause = null;
+    }
+    final savedItem = _savedStateItem;
     final savedPos = _savedPosition;
     final wasPlaying = _wasPlaying;
     _savedPosition = null;
@@ -268,30 +319,38 @@ class PlaybackLifecycleHandler with WidgetsBindingObserver {
     _savedStateItem = null;
 
     if (savedPos == null || wasPlaying == null) return;
-    if (_manager.queueService.currentItem == null) return;
-    // The group may well have unpaused or seeked while we were hidden;
-    // restoring what we saved would pause or seek every member back.
-    if (_manager.hasTransportInterceptor) return;
+    // SyncPlay or another item can take over at any await during restore.
+    bool canRestore() =>
+        !_inBackground &&
+        !_screenLocked &&
+        identical(_manager.queueService.currentItem, savedItem) &&
+        !_manager.hasTransportInterceptor;
+
+    if (!canRestore()) return;
 
     try {
       if (!wasPlaying && _manager.state.isPlaying) {
         await _manager.pause();
+        if (!canRestore()) return;
       }
 
-      final currentPos = _manager.backend?.position ?? _manager.state.position;
+      final currentPos = _manager.backendMediaPosition;
       final regressedBy = savedPos - currentPos;
       if (savedPos > const Duration(seconds: 1) &&
           regressedBy > const Duration(seconds: 2)) {
         await _manager.seekTo(savedPos);
+        if (!canRestore()) return;
 
         await Future.delayed(const Duration(milliseconds: 120));
-        final verifyPos = _manager.backend?.position ?? _manager.state.position;
+        if (!canRestore()) return;
+        final verifyPos = _manager.backendMediaPosition;
         if (verifyPos < savedPos - const Duration(seconds: 3)) {
           await _manager.seekTo(savedPos);
+          if (!canRestore()) return;
         }
       }
 
-      if (wasPlaying && !_manager.state.isPlaying) {
+      if (wasPlaying && (lockPause != null || !_manager.state.isPlaying)) {
         await _manager.resume();
       }
     } catch (_) {}
