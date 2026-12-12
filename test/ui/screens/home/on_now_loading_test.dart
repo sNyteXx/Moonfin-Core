@@ -72,6 +72,8 @@ void main() {
       mediaBarViewModel: mediaBar,
       multiServerRepo: _MockMultiServer(),
     );
+    GetIt.instance.registerSingleton<MediaServerClient>(client);
+    GetIt.instance.registerSingleton<HomeViewModel>(model);
   });
 
   tearDown(() async {

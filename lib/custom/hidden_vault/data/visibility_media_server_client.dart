@@ -11,7 +11,8 @@ import 'vault_store.dart';
 ///
 /// Sits outside the connectivity wrapper, so offline lists from the
 /// downloads catalog are filtered the same way as online ones.
-class VisibilityMediaServerClient implements MediaServerClient {
+class VisibilityMediaServerClient
+    implements MediaServerClient, ProfileAwareClient {
   final MediaServerClient _inner;
 
   /// The id the client factory knows this server by.
@@ -107,6 +108,26 @@ class VisibilityMediaServerClient implements MediaServerClient {
 
   @override
   set userId(String? id) => _inner.userId = id;
+
+  // Keep the session on the routed client. A profile change must not leave
+  // a cached profile or PIN proof in the visibility wrapper.
+  ProfileAwareClient? get _profile =>
+      _inner is ProfileAwareClient ? _inner as ProfileAwareClient : null;
+
+  @override
+  String? get profileId => _profile?.profileId;
+
+  @override
+  set profileId(String? id) => _profile?.profileId = id;
+
+  @override
+  String? get profileToken => _profile?.profileToken;
+
+  @override
+  set profileToken(String? token) => _profile?.profileToken = token;
+
+  @override
+  Map<String, String> authHeaders() => serverAuthHeaders(_inner);
 
   @override
   AuthApi get authApi => _inner.authApi;

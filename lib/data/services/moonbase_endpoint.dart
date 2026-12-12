@@ -67,7 +67,11 @@ Future<MoonbaseEndpoint?> moonbaseEndpoint(
 
   // These requests go out on Moonfin's own Dio, past the Silo client's
   // refresh interceptor, so an expiring token is refreshed here first.
+  // A refresh belongs to the account, but the caller's payload belongs to
+  // the profile it started under. Never sign it for a replacement profile.
+  final identity = silo.session.identity;
   if (silo.session.needsRefresh) await silo.refreshSession();
+  if (silo.session.identity != identity) return null;
   final token = silo.accessToken;
   if (token == null || token.isEmpty) return null;
   final headers = silo.requestHeaders;
@@ -82,6 +86,7 @@ Future<MoonbaseEndpoint?> moonbaseEndpoint(
     }
     try {
       id = await _findSiloInstallation(dio, base, headers);
+      if (silo.session.identity != identity) return null;
     } catch (_) {
       // Unreachable is not the same as not installed: ask again next time.
       return null;

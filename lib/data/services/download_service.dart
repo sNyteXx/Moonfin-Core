@@ -31,7 +31,6 @@ import '../database/offline_database.dart';
 import '../models/aggregated_item.dart';
 import '../models/download_quality.dart';
 import '../models/download_source.dart';
-import '../offline/connectivity_aware_media_server_client.dart';
 import '../offline/offline_media_segments.dart';
 import 'auto_download_downloader.dart';
 import '../repositories/offline_repository.dart';
@@ -1909,10 +1908,8 @@ class DownloadService extends ChangeNotifier implements AutoDownloadDownloader {
   /// [ServerDownloadsApi]). Downloads then ask the server for the file
   /// instead of building Jellyfin's URLs.
   ServerDownloadsApi? get _serverDownloads {
-    final client = _client;
-    final online = client is ConnectivityAwareMediaServerClient
-        ? client.onlineClient
-        : client;
+    // hidden-vault: only the download registry belongs to the underlying client.
+    final online = MediaServerClientFactory.onlineClientOf(_client);
     return online is ServerDownloadsProvider
         ? (online as ServerDownloadsProvider).serverDownloads
         : null;

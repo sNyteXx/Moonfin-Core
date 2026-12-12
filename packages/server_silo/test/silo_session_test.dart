@@ -223,6 +223,49 @@ void main() {
       },
     );
 
+    test('a new login has its own refresh even with the same pair', () async {
+      final pair = _pair('a1');
+      final saved = <SiloTokens>[];
+      final session = SiloSession(clock: () => _t0)
+        ..setTokens(pair)
+        ..onTokensChanged = saved.add;
+      final old = FixtureServer({
+        '/api/v2/auth/refresh': (_) => _refreshed('stale'),
+      });
+      final current = FixtureServer({
+        '/api/v2/auth/refresh': (_) => _refreshed('a2'),
+      });
+
+      final pending = session.refresh(_dio(old));
+      session.setTokens(pair);
+      final renewed = session.refresh(_dio(current));
+
+      expect(await pending, isFalse);
+      expect(await renewed, isTrue);
+      expect(session.accessToken, 'a2');
+      expect(saved.single.accessToken, 'a2');
+    });
+
+    test('a stale refusal cannot end a restored login after sign-out', () async {
+      final pair = _pair('a1');
+      final ended = <SiloSessionEnd>[];
+      final session = SiloSession(clock: () => _t0)
+        ..setTokens(pair)
+        ..onSessionEnded = ended.add;
+      final server = FixtureServer({
+        '/api/v2/auth/refresh': (_) =>
+            FixtureServer.problem(401, 'session_expired', 'Sign in again.'),
+      });
+
+      final pending = session.refresh(_dio(server));
+      session.clear();
+      session.setTokens(pair);
+
+      expect(await pending, isFalse);
+      expect(session.tokens, same(pair));
+      expect(ended, isEmpty);
+    });
+
     test('a failing save or end callback does not break the refresh', () async {
       final ok = SiloSession(clock: () => _t0)
         ..setTokens(_pair('a1'))

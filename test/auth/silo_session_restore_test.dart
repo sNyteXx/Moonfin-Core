@@ -199,6 +199,24 @@ void main() {
     expect(client.profileId, 'main');
   });
 
+  for (final token in ['access-a', '', 'access-b']) {
+    test('restoring A with only "$token" cannot reuse B\'s pair', () async {
+      await storage.save('s1', 'b', _pair('b'));
+      storage.restore(client: client, user: _user(account: 'b'));
+      final before = client.session.identity;
+
+      storage.restore(client: client, user: _user(account: 'a', token: token));
+
+      expect(client.accessToken, token.isEmpty ? isNull : token);
+      expect(client.session.canRefresh, isFalse);
+      expect(client.session.identity, isNot(before));
+      expect(await client.refreshSession(), isFalse);
+      expect(server.requests, isEmpty);
+      expect(storage.read('s1', 'a'), isNull);
+      expect(storage.read('s1', 'b')?.refreshToken, 'refresh-b');
+    });
+  }
+
   test('Jellyfin users and clients are not handled', () async {
     final jellyfin = JellyfinMediaServerClient(
       baseUrl: 'https://jf.example',

@@ -144,6 +144,8 @@ void main() {
       multiServerRepo: _MultiServer(),
       cacheStore: _Cache(cached),
     );
+    GetIt.instance.registerSingleton<MediaServerClient>(client);
+    GetIt.instance.registerSingleton<HomeViewModel>(vm);
     addTearDown(vm.dispose);
     return vm;
   }

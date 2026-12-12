@@ -163,6 +163,17 @@ void main() {
       expect(profilePosts(), isEmpty);
     });
 
+    test('a re-ping after picking a profile waits for a real edit', () async {
+      await service.setSyncProfile('global');
+      expect(await service.refreshAvailability(client), isTrue);
+      await settle();
+      expect(profilePosts(), isEmpty);
+
+      await prefs.set(UserPreferences.use24HourClock, true);
+      await settle();
+      expect(profilePosts(), ['POST /Moonfin/Settings/Profile/global']);
+    });
+
     test('a picked profile is stored and takes the next push', () async {
       await service.setSyncProfile('global');
 

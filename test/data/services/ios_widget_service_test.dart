@@ -109,6 +109,7 @@ void main() {
       mediaBarViewModel: _MediaBar(),
       multiServerRepo: _MultiServer(),
     );
+    GetIt.instance.registerSingleton<HomeViewModel>(home);
     addTearDown(home.dispose);
     return home;
   }
@@ -288,6 +289,8 @@ void main() {
         .thenReturn(true);
     when(() => preferences.get(UserPreferences.enableMultiServerLibraries))
         .thenReturn(false);
+    when(() => preferences.get(UserPreferences.homeSectionsJson))
+        .thenReturn('[]');
     when(() => preferences.activeHomeSections).thenReturn([]);
 
     fakeAsync((time) {

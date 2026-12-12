@@ -7,6 +7,7 @@ import 'package:get_it/get_it.dart';
 import 'package:jellyfin_preference/jellyfin_preference.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:moonfin/auth/repositories/session_repository.dart';
+import 'package:moonfin/custom/hidden_vault/data/visibility_media_server_client.dart';
 import 'package:moonfin/data/services/plugin_sync_service.dart';
 import 'package:moonfin/preference/seerr_preferences.dart';
 import 'package:moonfin/preference/user_preferences.dart';
@@ -22,6 +23,7 @@ class _MockSessionRepository extends Mock implements SessionRepository {}
 /// [siloPlugins], and records every request.
 class _RecordingAdapter implements HttpClientAdapter {
   final List<String> requests = [];
+  void Function(RequestOptions)? onRequest;
   List<Map<String, Object>> siloPlugins = const [];
 
   @override
@@ -31,6 +33,29 @@ class _RecordingAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add('${options.method} ${options.uri}');
+    onRequest?.call(options);
+    if (options.uri.path == '/api/v2/auth/refresh') {
+      return ResponseBody.fromString(
+        jsonEncode({
+          'access_token': 'renewed',
+          'refresh_token': 'rotated',
+          'expires_in': 3600,
+        }),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+    if (options.uri.path.contains('/Moonfin/Settings/')) {
+      return ResponseBody.fromString(
+        '{}',
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
     if (options.uri.path == '/api/v2/settings/plugins') {
       return ResponseBody.fromString(
         jsonEncode({'items': siloPlugins}),
@@ -108,10 +133,11 @@ class _SiloCollections implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-SiloMediaServerClient _silo(String baseUrl) {
+SiloMediaServerClient _silo(String baseUrl, {HttpClientAdapter? adapter}) {
   final now = DateTime.now().toUtc();
   return SiloMediaServerClient(
     baseUrl: baseUrl,
+    httpClientAdapter: adapter,
     deviceInfo: const DeviceInfo(
       id: 'dev1',
       name: 'test',
@@ -133,12 +159,13 @@ void main() {
 
   late _RecordingAdapter adapter;
   late PluginSyncService service;
+  late UserPreferences prefs;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     final store = PreferenceStore();
     await store.init();
-    final prefs = UserPreferences(store);
+    prefs = UserPreferences(store);
     final session = _MockSessionRepository();
     when(() => session.activeUserId).thenReturn('user1');
     GetIt.instance.registerSingleton<SeerrPreferences>(
@@ -154,6 +181,137 @@ void main() {
   });
 
   tearDown(() => GetIt.instance.reset());
+
+  group('Silo settings sync through the vault', () {
+    late SiloMediaServerClient silo;
+    late VisibilityMediaServerClient client;
+
+    setUp(() async {
+      await prefs.set(UserPreferences.pluginSyncEnabled, true);
+      adapter.siloPlugins = [
+        {'id': '5', 'plugin_id': 'moonfin.moonbase'},
+      ];
+      silo = _silo('https://silo-switch.example', adapter: adapter)
+        ..profileId = 'a';
+      client = VisibilityMediaServerClient(silo, serverId: 's1');
+      expect(await service.refreshAvailability(client), isTrue);
+      adapter.requests.clear();
+    });
+
+    void expireSession() {
+      silo.session.setTokens(
+        SiloTokens.fromResponse({
+          'access_token': 'old',
+          'refresh_token': 'initial',
+          'expires_in': 10,
+        }),
+      );
+      silo.profileId = 'a';
+    }
+
+    test('a profile switch during refresh cancels the old push', () async {
+      expireSession();
+      final posts = <String>[];
+      adapter.onRequest = (request) {
+        if (request.uri.path == '/api/v2/auth/refresh') silo.profileId = 'b';
+        if (request.uri.path.contains('/Settings/Profile/')) {
+          posts.add(request.headers['X-Profile-Id'] as String);
+        }
+      };
+
+      await service.pushSettings(client, force: true);
+      expect(silo.profileId, 'b');
+      expect(silo.session.tokens?.accessToken, 'renewed');
+      expect(posts, isEmpty);
+      await service.pushSettings(client);
+      expect(posts, ['b']);
+    });
+
+    test('a pending local edit survives a same-profile re-ping', () async {
+      GetIt.instance.registerSingleton<MediaServerClient>(client);
+      final posts = <String>[];
+      adapter.onRequest = (request) {
+        if (request.method == 'POST' &&
+            request.uri.path.contains('/Settings/Profile/')) {
+          posts.add(request.headers['X-Profile-Id'] as String);
+        }
+      };
+      await prefs.set(UserPreferences.use24HourClock, true);
+      expect(await service.refreshAvailability(client), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 1400));
+      expect(posts, ['a']);
+    });
+
+    test('a re-ping after selecting global cannot overwrite it', () async {
+      GetIt.instance.registerSingleton<MediaServerClient>(client);
+      await service.setSyncProfile('global');
+      expect(await service.refreshAvailability(client), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 1400));
+      expect(adapter.requests.where((r) => r.startsWith('POST ')), isEmpty);
+    });
+
+    test('a full session reset discards a pending local edit', () async {
+      GetIt.instance.registerSingleton<MediaServerClient>(client);
+      await prefs.set(UserPreferences.use24HourClock, true);
+      service.resetState();
+      expect(await service.refreshAvailability(client), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 1400));
+      expect(adapter.requests.where((r) => r.startsWith('POST ')), isEmpty);
+    });
+
+    test('a pending local edit cannot push for the next profile', () async {
+      GetIt.instance.registerSingleton<MediaServerClient>(client);
+      await prefs.set(UserPreferences.pluginSyncEnabled, false);
+      await prefs.set(UserPreferences.pluginSyncEnabled, true);
+      silo.profileId = 'b';
+      await Future<void>.delayed(const Duration(milliseconds: 1400));
+      expect(adapter.requests, isEmpty);
+    });
+
+    test('each Silo profile has its own sync snapshot', () async {
+      await service.pushSettings(client);
+      silo.profileId = 'b';
+      await service.pushSettings(client);
+      await service.pushSettings(client);
+      expect(adapter.requests, hasLength(2));
+    });
+
+    test('a normal refresh keeps the push under its profile', () async {
+      expireSession();
+      RequestOptions? sent;
+      adapter.onRequest = (request) {
+        if (request.uri.path.contains('/Settings/Profile/')) sent = request;
+      };
+      await service.pushSettings(client, force: true);
+      expect(sent?.headers['X-Profile-Id'], 'a');
+      expect(sent?.headers['Authorization'], 'Bearer renewed');
+      silo.profileId = 'b';
+      expect(sent?.cancelToken?.isCancelled, isFalse);
+    });
+
+    for (final push in [true, false]) {
+      test(
+        'a profile switch cancels an in-flight ${push ? 'push' : 'pull'}',
+        () async {
+          RequestOptions? sent;
+          adapter.onRequest = (request) {
+            if (!request.uri.path.contains('/Moonfin/Settings/')) return;
+            sent = request;
+            silo.profileId = 'b';
+          };
+          if (push) {
+            await service.pushSettings(client, force: true);
+          } else {
+            await service.handleServerEvent(client, {
+              'type': 'settingsUpdated',
+            });
+          }
+          expect(sent?.headers['X-Profile-Id'], 'a');
+          expect(sent?.cancelToken?.isCancelled, isTrue);
+        },
+      );
+    }
+  });
 
   test('a Silo server without Moonbase reads as having no plugin', () async {
     final silo = _silo('https://silo-none.example');

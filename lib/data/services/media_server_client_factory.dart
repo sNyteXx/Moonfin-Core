@@ -38,14 +38,16 @@ class MediaServerClientFactory {
   /// comparing. Matching only the wrapper falls through to the base URL,
   /// which changes whenever the server address is edited.
   String serverIdOf(MediaServerClient client) {
-    final target = _unwrapped(client);
+    final target = onlineClientOf(client);
     for (final entry in _clients.entries) {
-      if (identical(_unwrapped(entry.value), target)) return entry.key;
+      if (identical(onlineClientOf(entry.value), target)) return entry.key;
     }
     return client.baseUrl;
   }
 
-  static MediaServerClient _unwrapped(MediaServerClient client) {
+  /// Server-specific capabilities (sessions, downloads), not browsing: the
+  /// returned client bypasses offline routing and the visibility filter.
+  static MediaServerClient onlineClientOf(MediaServerClient client) {
     // hidden-vault: the visibility filter wraps the connectivity wrapper.
     final inner = HiddenVault.unwrapClient(client);
     return inner is ConnectivityAwareMediaServerClient

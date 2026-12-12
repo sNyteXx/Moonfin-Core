@@ -64,6 +64,8 @@ const _passwordChangeRoutes = {
 /// A small Silo: sign-in, profiles, account and sign-out, plus the
 /// temporary-password flow.
 class _Silo implements HttpClientAdapter {
+  String loginAccountId = '9';
+  String? expiredToken;
   bool wrongPassword = false;
   bool rateLimited = false;
   bool mainHasPin = false;
@@ -107,6 +109,9 @@ class _Silo implements HttpClientAdapter {
       'Bearer ',
       '',
     );
+    if (bearer != null && bearer == expiredToken) {
+      return _problem(401, 'invalid_token', 'Access token expired.');
+    }
     if (restrictedTokens.contains(bearer) &&
         !_passwordChangeRoutes.contains(path)) {
       return _problem(
@@ -140,7 +145,11 @@ class _Silo implements HttpClientAdapter {
         }
         return _json(200, {
           ..._pair(),
-          'user': {..._account, 'password_change_required': temporaryPassword},
+          'user': {
+            ..._account,
+            'id': loginAccountId,
+            'password_change_required': temporaryPassword,
+          },
         });
       case '/api/v2/auth/device/poll':
         return _json(200, {
@@ -154,6 +163,7 @@ class _Silo implements HttpClientAdapter {
             ..._pair(),
             'user': {
               ..._account,
+              'id': loginAccountId,
               'password_change_required': temporaryPassword,
             },
           },
@@ -329,6 +339,15 @@ void main() {
     expect(store.getSiloAccountIds('s1'), isEmpty);
   });
 
+  test('a wrong password keeps the current login bound', () async {
+    await signIn();
+    silo.wrongPassword = true;
+    expect(await signIn(), isA<ApiClientError>());
+
+    expect(await client.refreshSession(), isTrue);
+    expect(SiloTokenStorage(store).read('s1', '9')?.refreshToken, 'refresh-2');
+  });
+
   test('too many attempts says how long to wait', () async {
     silo.rateLimited = true;
 
@@ -362,6 +381,21 @@ void main() {
 
     expect(store.getUsers('s1'), hasLength(1));
     expect(store.getSiloAccountIds('s1'), ['9']);
+  });
+
+  Future<void> startAccountSwitch() async {
+    expect(await signIn(), isA<Authenticated>());
+    silo.loginAccountId = '10';
+    silo.temporaryPassword = true;
+    silo.expiredToken = 'access-2'; // Force a refresh on the first request.
+  }
+
+  test('a password change refresh preserves the old login', () async {
+    await startAccountSwitch();
+
+    expect(await signIn(), isA<SiloPasswordChangeRequired>());
+    expect(silo.paths, contains('/api/v2/auth/refresh'));
+    expect(SiloTokenStorage(store).read('s1', '9')?.refreshToken, 'refresh-1');
   });
 
   group('sign in with a code', () {
@@ -405,6 +439,17 @@ void main() {
         expect(store.getSiloAccountIds('s1'), isEmpty);
       },
     );
+
+    test('a refresh during sign-out preserves the old login', () async {
+      await startAccountSwitch();
+
+      expect(await codeSignIn(), isA<SiloCodeSignInPasswordChangeRequired>());
+      expect(silo.paths, contains('/api/v2/auth/refresh'));
+      expect(
+        SiloTokenStorage(store).read('s1', '9')?.refreshToken,
+        'refresh-1',
+      );
+    });
 
     test('a PIN-locked profile is chosen in the grid, login kept', () async {
       silo.mainHasPin = true;

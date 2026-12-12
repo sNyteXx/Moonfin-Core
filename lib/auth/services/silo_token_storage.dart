@@ -1,19 +1,15 @@
 import 'package:server_core/server_core.dart';
 import 'package:server_silo/server_silo.dart';
 
-import '../../data/offline/connectivity_aware_media_server_client.dart';
+import '../../data/services/media_server_client_factory.dart';
 import '../models/user.dart';
 import '../store/authentication_store.dart';
 
 /// The Silo client behind [client], or null for a Jellyfin or Emby client.
 ///
-/// The client factory wraps every client in the offline-aware
-/// [ConnectivityAwareMediaServerClient], so the Silo client is looked for
-/// inside it too.
+/// hidden-vault: session operations need the same client behind both wrappers.
 SiloMediaServerClient? siloClientOf(MediaServerClient client) {
-  final online = client is ConnectivityAwareMediaServerClient
-      ? client.onlineClient
-      : client;
+  final online = MediaServerClientFactory.onlineClientOf(client);
   return online is SiloMediaServerClient ? online : null;
 }
 
@@ -234,11 +230,16 @@ class SiloTokenStorage {
 
     final stored = read(user.serverId, accountId);
     final current = silo.session.tokens;
+    final alreadyBound =
+        _bindings[silo.session] == '${user.serverId}\u0000$accountId';
     if (stored != null) {
       if (current?.refreshToken != stored.refreshToken) {
         silo.session.setTokens(stored);
       }
-    } else if (current == null && user.accessToken.isNotEmpty) {
+    } else if (!alreadyBound || current == null) {
+      // The access token setter keeps a matching pair. Drop any other
+      // login first, even if the stored access token happens to match.
+      if (current != null) silo.session.clear();
       silo.accessToken = user.accessToken;
     }
     // The stored user is one of the account's profiles, and a locked one
@@ -246,8 +247,6 @@ class SiloTokenStorage {
     silo.profileId = user.id;
     silo.profileToken = profileToken(user);
     silo.userId = user.id;
-    final alreadyBound =
-        _bindings[silo.session] == '${user.serverId}\u0000$accountId';
     if (onEnded != null || !alreadyBound) {
       bind(
         client: silo,

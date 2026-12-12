@@ -2,6 +2,8 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_preference/jellyfin_preference.dart';
+import 'package:moonfin/auth/services/silo_token_storage.dart';
+import 'package:moonfin/custom/hidden_vault/data/visibility_media_server_client.dart';
 import 'package:moonfin/data/database/offline_database.dart';
 import 'package:moonfin/data/offline/connectivity_aware_media_server_client.dart';
 import 'package:moonfin/data/offline/offline_catalog.dart';
@@ -73,6 +75,32 @@ void main() {
     expect(headers['X-Profile-Token'], 'pvt_1');
   });
 
+  test(
+    'the outer vault filter preserves the active Silo session and profile',
+    () {
+      final silo = SiloMediaServerClient(
+        baseUrl: 'https://silo.example',
+        deviceInfo: _device,
+      )..accessToken = 'tok';
+      final routed = wrap(silo);
+      final filtered = VisibilityMediaServerClient(routed, serverId: 's1');
+      routed.profileId = 'p1';
+      routed.profileToken = 'pvt_1';
+      expect(siloClientOf(filtered), same(silo));
+      expect(clientProfileId(filtered), 'p1');
+      expect(serverAuthHeaders(filtered), serverAuthHeaders(routed));
+      expect(filtered.itemsApi, isNot(same(routed.itemsApi)));
+      filtered.profileToken = null;
+      filtered.profileId = 'p2';
+      expect(silo.profileId, 'p2');
+      expect(silo.profileToken, isNull);
+      expect(
+        serverAuthHeaders(filtered).containsKey('X-Profile-Token'),
+        isFalse,
+      );
+    },
+  );
+
   test('is inert for a Jellyfin client', () {
     final jellyfin = JellyfinMediaServerClient(
       baseUrl: 'https://jf.example',
@@ -83,6 +111,9 @@ void main() {
     wrapped.profileId = 'ignored';
     expect(wrapped.profileId, isNull);
     expect(wrapped.profileToken, isNull);
+    final filtered = VisibilityMediaServerClient(wrapped, serverId: 's1');
+    expect(clientProfileId(filtered), isNull);
+    expect(serverAuthHeaders(filtered), serverAuthHeaders(wrapped));
     expect(serverAuthHeaders(wrapped), {
       'Authorization': buildServerAuthorizationHeader(
         scheme: 'MediaBrowser',

@@ -243,13 +243,20 @@ void main() {
           },
         ),
       );
-      client = _client(server)..profileId = 'profile-1';
+      final saved = <SiloTokens>[];
+      client = _client(server)
+        ..profileId = 'profile-1'
+        ..session.onTokensChanged = saved.add;
 
       await expectLater(
         client.systemApi.getSystemInfo(),
         throwsA(isA<DioException>()),
       );
       expect(_sent(server, '/api/v2/account/me'), hasLength(1));
+      expect(client.profileId, 'profile-2');
+      expect(client.accessToken, 'new-access');
+      expect(client.session.tokens?.refreshToken, 'refresh-new-access');
+      expect(saved.single, same(client.session.tokens));
     });
 
     test('a request waiting on an early refresh is not sent if the profile '

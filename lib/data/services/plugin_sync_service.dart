@@ -305,8 +305,11 @@ class PluginSyncService extends ChangeNotifier {
     return normalized.replaceAll(RegExp(r'[^a-z0-9]+'), '_');
   }
 
-  String _snapshotKey(MediaServerClient client, String profile) =>
-      '${_serverSyncKey(client)}/$profile';
+  String _snapshotKey(MediaServerClient client, String profile) {
+    final server = _serverSyncKey(client);
+    final household = siloClientOf(client)?.profileId;
+    return household == null ? '$server/$profile' : '$server/$household/$profile';
+  }
 
   dynamic _readValue(Map<String, dynamic> data, String key) {
     if (data.containsKey(key)) {
@@ -346,11 +349,11 @@ class PluginSyncService extends ChangeNotifier {
     _syncRetryTimer?.cancel();
     _signInSettingsRead.clear();
     if (stopStream) {
+      _pushDebounceTimer?.cancel();
+      // A re-ping keeps the pending push and needs its snapshot to skip echoes.
+      _lastSyncedProfileJson.clear();
       _stopSettingsStream();
     }
-    // A snapshot describes the server state of the session being torn down, so
-    // keeping it could wrongly suppress the next user's first push.
-    _lastSyncedProfileJson.clear();
     _pluginAvailable = false;
     _pluginVersion = null;
     _seerrUrl = null;
@@ -1078,10 +1081,11 @@ class PluginSyncService extends ChangeNotifier {
 
     if (!supportedProfiles.contains(profile)) return;
 
+    final request = siloClientOf(client)?.session.beginProfileRequest();
     try {
       final payloadProfile = _buildProfileFromLocal();
       final ep = await moonbaseEndpoint(client, _dio);
-      if (ep == null) return;
+      if (ep == null || request?.token.isCancelled == true) return;
       final headers = ep.headers;
 
       // Pushing a payload the server already has makes the plugin broadcast a
@@ -1095,14 +1099,19 @@ class PluginSyncService extends ChangeNotifier {
 
       await _dio.post(
         '${ep.base}/Moonfin/Settings/Profile/$profile',
+        cancelToken: request?.token,
         data: {'profile': payloadProfile, 'clientId': 'moonfin-flutter'},
         options: Options(
           headers: {...headers, 'Content-Type': 'application/json'},
         ),
       );
       // Only after the POST lands, so a failed push retries on the next change.
+      if (request?.token.isCancelled == true) return;
       _lastSyncedProfileJson[snapshotKey] = payloadJson;
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      request?.release();
+    }
   }
 
   /// Sends the notification choices named in [changed], plus any earlier
@@ -1626,19 +1635,23 @@ class PluginSyncService extends ChangeNotifier {
     MediaServerClient client,
     String profile,
   ) async {
-    final ep = await moonbaseEndpoint(client, _dio);
-    if (ep == null) return null;
-    final headers = ep.headers;
-
+    final request = siloClientOf(client)?.session.beginProfileRequest();
     try {
+      final ep = await moonbaseEndpoint(client, _dio);
+      if (ep == null || request?.token.isCancelled == true) return null;
       final response = await _dio.get(
         '${ep.base}/Moonfin/Settings/Resolved/$profile',
-        options: Options(headers: headers),
+        cancelToken: request?.token,
+        options: Options(headers: ep.headers),
       );
+      if (request?.token.isCancelled == true) return null;
       if (response.data is Map<String, dynamic>) {
         return response.data as Map<String, dynamic>;
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      request?.release();
+    }
     return null;
   }
 
@@ -2988,28 +3001,31 @@ class PluginSyncService extends ChangeNotifier {
       return;
     }
     _pushDebounceTimer?.cancel();
-    _pushDebounceTimer = Timer(_pushDebounce, _pushWhenProfileRead);
+    final owner = _activeSyncClient;
+    final session = owner == null ? null : siloClientOf(owner)?.session;
+    final identity = session?.identity;
+
+    // Wait for the sign-in read before pushing a local edit, but don't let
+    // a queued edit follow a Silo profile switch during that wait.
+    void pushWhenProfileRead() {
+      if (session?.identity != identity) return;
+      if (_readingProfileOnSignIn) {
+        _pushDebounceTimer = Timer(_pushDebounce, pushWhenProfileRead);
+        return;
+      }
+      final client = _activeSyncClient;
+      if (client == null || client.accessToken?.isNotEmpty != true) return;
+      if (!identical(siloClientOf(client)?.session, session)) return;
+      unawaited(pushSettings(client));
+    }
+
+    _pushDebounceTimer = Timer(_pushDebounce, pushWhenProfileRead);
   }
 
-  /// Sends the pending change once sign-in knows what the server holds.
-  ///
-  /// Sign-in reads the server profile behind the calls ahead of it, so a change
-  /// made in that window would write local state over the stored profile and
-  /// take the rows it defines with it. Waiting keeps the change.
-  void _pushWhenProfileRead() {
-    if (_readingProfileOnSignIn) {
-      _pushDebounceTimer = Timer(_pushDebounce, _pushWhenProfileRead);
-      return;
-    }
-    final client = GetIt.instance.isRegistered<MediaServerClient>()
-        ? GetIt.instance<MediaServerClient>()
-        : null;
-    if (client != null &&
-        client.accessToken != null &&
-        client.accessToken!.isNotEmpty) {
-      pushSettings(client);
-    }
-  }
+  MediaServerClient? get _activeSyncClient =>
+      GetIt.instance.isRegistered<MediaServerClient>()
+      ? GetIt.instance<MediaServerClient>()
+      : null;
 
 
 

@@ -55,6 +55,9 @@ class AuthRepository {
       );
       final silo = siloClientOf(client);
       if (silo != null) {
+        // Silo replaced the login. Detach the previous account before the
+        // password capability request can refresh the new session.
+        _siloTokens.unbind(silo);
         return await _handleSiloSignIn(
           result: result,
           client: client,
@@ -91,6 +94,8 @@ class AuthRepository {
       final result = await client.authApi.authenticateWithQuickConnect(secret);
       final silo = siloClientOf(client);
       if (silo != null) {
+        // A code replaces the login too, even if we must sign it out.
+        _siloTokens.unbind(silo);
         return await _handleSiloCodeSignIn(
           result: result,
           client: client,

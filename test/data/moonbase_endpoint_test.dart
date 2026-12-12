@@ -148,6 +148,20 @@ void main() {
     expect(server.calls, 2);
   });
 
+  test('a profile switch invalidates a pending Silo plugin lookup', () async {
+    final client = _silo('https://silo-interrupted.example');
+    final server = _PluginList([
+      {'id': '12', 'plugin_id': siloMoonbasePluginId},
+    ]);
+    final pending = moonbaseEndpoint(client, _dio(server));
+    client.profileId = '8';
+    client.profileId = '7';
+    expect(await pending, isNull);
+    expect(server.calls, 1);
+    expect(await moonbaseEndpoint(client, _dio(server)), isNotNull);
+    expect(server.calls, 2);
+  });
+
   test('a Silo without Moonbase is not asked again straight away', () async {
     final client = _silo('https://silo-missing.example');
     final server = _PluginList(const []);

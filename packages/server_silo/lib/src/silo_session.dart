@@ -105,6 +105,9 @@ class SiloSession {
   Future<bool>? _refreshing;
   int _identity = 0;
 
+  // Profiles share a login's refresh, but never each other's requests.
+  int _loginGeneration = 0;
+
   /// Changes whenever the login or profile that requests act for changes
   /// (sign-in, a stored session restored, sign-out, a profile switch), but not
   /// when a refresh renews the same login. The request interceptor only
@@ -112,8 +115,25 @@ class SiloSession {
   /// was sent under, so a late reply is never retried as someone else.
   int get identity => _identity;
 
-  /// Marks that requests now act for a different login or profile.
-  void identityChanged() => _identity++;
+  final _profileRequests = <CancelToken>{};
+
+  /// Tie a request outside the Silo interceptor to this login and profile.
+  /// Release it in `finally` so a completed request isn't retained.
+  ({CancelToken token, void Function() release}) beginProfileRequest() {
+    final token = CancelToken();
+    _profileRequests.add(token);
+    return (token: token, release: () => _profileRequests.remove(token));
+  }
+
+  /// A different profile or PIN proof invalidates pending requests, but
+  /// not the token refresh shared by this account's profiles.
+  void identityChanged() {
+    _identity++;
+    for (final token in _profileRequests) {
+      token.cancel('Silo identity changed');
+    }
+    _profileRequests.clear();
+  }
 
   final _accountListeners = <void Function()>[];
 
@@ -126,7 +146,9 @@ class SiloSession {
       _accountListeners.add(listener);
 
   void _accountChanged() {
-    _identity++;
+    identityChanged();
+    _loginGeneration++;
+    _refreshing = null;
     for (final listener in List.of(_accountListeners)) {
       listener();
     }
@@ -183,12 +205,14 @@ class SiloSession {
   /// client passes a Dio without the session interceptor). Concurrent callers
   /// share one request. Returns whether a new access token is in place.
   Future<bool> refresh(Dio dio) {
-    return _refreshing ??= _refresh(dio).whenComplete(() => _refreshing = null);
+    final generation = _loginGeneration;
+    return _refreshing ??= _refresh(dio, generation).whenComplete(() {
+      if (_loginGeneration == generation) _refreshing = null;
+    });
   }
 
-  Future<bool> _refresh(Dio dio) async {
+  Future<bool> _refresh(Dio dio, int generation) async {
     final current = _tokens;
-    final identity = _identity;
     if (current == null || current.refreshToken.isEmpty) return false;
     try {
       final response = await dio.post<dynamic>(
@@ -204,7 +228,7 @@ class SiloSession {
       if (next.accessToken.isEmpty || next.refreshToken.isEmpty) return false;
       // A refresh that lost a race with a sign-out or a new login must not
       // bring the old login back, nor report success on the new one's behalf.
-      if (_identity != identity || !identical(_tokens, current)) return false;
+      if (_loginGeneration != generation) return false;
       _tokens = next;
       try {
         onTokensChanged?.call(next);
@@ -216,7 +240,7 @@ class SiloSession {
       return true;
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) {
-        if (_identity == identity && identical(_tokens, current)) {
+        if (_loginGeneration == generation) {
           _tokens = null;
           _accountChanged();
           try {

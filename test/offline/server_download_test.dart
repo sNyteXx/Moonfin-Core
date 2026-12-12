@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:jellyfin_preference/jellyfin_preference.dart';
+import 'package:moonfin/custom/hidden_vault/data/visibility_media_server_client.dart';
 import 'package:moonfin/data/database/offline_database.dart';
 import 'package:moonfin/data/models/aggregated_item.dart';
 import 'package:moonfin/data/models/download_quality.dart';
@@ -599,6 +600,17 @@ void main() {
         .whereType<File>()
         .where((f) => f.path.endsWith('_sub_5.srt'));
     expect(saved, hasLength(1));
+  });
+
+  test('the vault keeps the server download capabilities', () async {
+    final wrapped = VisibilityMediaServerClient(
+      _Client(_Items(movie), registry),
+      serverId: 's1',
+    );
+    final filtered = DownloadService(wrapped, DownloadNotificationService());
+    addTearDown(filtered.dispose);
+    registry.convertsUpTo = null;
+    expect(await filtered.offeredQualities(), [DownloadQuality.original]);
   });
 
   test('only the qualities the server converts to are offered', () async {

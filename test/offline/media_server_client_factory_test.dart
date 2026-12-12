@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moonfin/auth/services/silo_token_storage.dart';
+import 'package:moonfin/custom/hidden_vault/data/visibility_media_server_client.dart';
 import 'package:moonfin/data/offline/connectivity_aware_media_server_client.dart';
 import 'package:moonfin/data/services/media_server_client_factory.dart';
 import 'package:server_core/server_core.dart';
@@ -23,7 +25,10 @@ void main() {
       baseUrl: 'http://example.test',
     );
 
-    expect(client, isNot(isA<ConnectivityAwareMediaServerClient>()));
+    expect(client, isA<VisibilityMediaServerClient>());
+    final inner = (client as VisibilityMediaServerClient).unfilteredClient;
+    expect(inner, isNot(isA<ConnectivityAwareMediaServerClient>()));
+    expect(siloClientOf(client), isNull);
   });
 
   test('builds a Silo client for a Silo server', () {
@@ -42,10 +47,13 @@ void main() {
       baseUrl: 'https://silo.example',
     );
 
-    expect(client, isA<SiloMediaServerClient>());
+    expect(client, isA<VisibilityMediaServerClient>());
     expect(client.serverType, ServerType.silo);
     expect(client.baseUrl, 'https://silo.example');
-    final silo = client as SiloMediaServerClient;
+    final inner = (client as VisibilityMediaServerClient).unfilteredClient;
+    expect(inner, isA<SiloMediaServerClient>());
+    expect(siloClientOf(client), same(inner));
+    final silo = inner as SiloMediaServerClient;
     // The test host is Linux, and the platform header is always filled in.
     expect(silo.platform, isNotEmpty);
     expect(silo.requestHeaders['X-Silo-Device-Platform'], silo.platform);

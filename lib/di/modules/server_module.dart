@@ -90,10 +90,7 @@ void setActiveServerClient(
   // the downloads catalog whenever the server is unreachable.
   // hidden-vault: peel the visibility filter off before the connectivity
   // wrapper, and put it back around the result below.
-  final routedClient = HiddenVault.unwrapClient(client);
-  final rawClient = routedClient is ConnectivityAwareMediaServerClient
-      ? routedClient.onlineClient
-      : routedClient;
+  final rawClient = MediaServerClientFactory.onlineClientOf(client);
   final wrapped = offlineRouting
       ? HiddenVault.wrapClient(
           ConnectivityAwareMediaServerClient(

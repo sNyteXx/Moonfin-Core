@@ -49,7 +49,7 @@ HomeRow populated(String id, HomeRowType type, {int totalCount = 0}) => HomeRow(
   rowType: type,
   totalCount: totalCount,
   items: [
-    AggregatedItem(id: '$id-item', serverId: 'server', rawData: {'Name': id}),
+    AggregatedItem(id: '$id-item', serverId: 'http://server', rawData: {'Name': id}),
   ],
 );
 
@@ -63,7 +63,7 @@ HomeRow resumeWith(String itemId) => HomeRow(
   id: 'resume',
   title: 'Continue Watching',
   rowType: HomeRowType.resume,
-  items: [AggregatedItem(id: itemId, serverId: 'server', rawData: {})],
+  items: [AggregatedItem(id: itemId, serverId: 'http://server', rawData: {})],
 );
 
 void main() {
@@ -135,6 +135,8 @@ void main() {
       multiServerRepo: _MultiServer(),
       cacheStore: _Cache(cached),
     );
+    GetIt.instance.registerSingleton<MediaServerClient>(client);
+    GetIt.instance.registerSingleton<HomeViewModel>(vm);
     addTearDown(vm.dispose);
     return vm;
   }
@@ -293,7 +295,7 @@ void main() {
         title: 'resume',
         rowType: HomeRowType.resume,
         items: [
-          AggregatedItem(id: 'played-since', serverId: 'server', rawData: {}),
+          AggregatedItem(id: 'played-since', serverId: 'http://server', rawData: {}),
         ],
       ),
     );

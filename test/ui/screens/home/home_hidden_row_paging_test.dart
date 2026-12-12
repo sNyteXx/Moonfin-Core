@@ -128,6 +128,8 @@ void main() {
       multiServerRepo: _MultiServer(),
       cacheStore: _Cache(),
     );
+    GetIt.instance.registerSingleton<MediaServerClient>(client);
+    GetIt.instance.registerSingleton<HomeViewModel>(vm);
     addTearDown(vm.dispose);
     await vm.load();
     return vm;
@@ -215,6 +217,8 @@ void main() {
       multiServerRepo: _MultiServer(),
       cacheStore: _Cache(),
     );
+    GetIt.instance.registerSingleton<MediaServerClient>(client);
+    GetIt.instance.registerSingleton<HomeViewModel>(vm);
     addTearDown(vm.dispose);
 
     vm.setRowsForTesting([latestRow]);
@@ -266,6 +270,8 @@ void main() {
       multiServerRepo: _MultiServer(),
       cacheStore: _Cache(),
     );
+    GetIt.instance.registerSingleton<MediaServerClient>(client);
+    GetIt.instance.registerSingleton<HomeViewModel>(vm);
     addTearDown(vm.dispose);
 
     vm.setRowsForTesting([favRow]);
