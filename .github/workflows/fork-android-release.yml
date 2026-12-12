@@ -1,5 +1,5 @@
-# Fork only: builds the Android phone/tablet and Android TV APKs and publishes
-# them as a pre-release. Started in one of three ways:
+# Fork only: builds the shared Android phone/tablet/TV APK and publishes
+# it as a pre-release. Started in one of three ways:
 #   - a push that changes .github/fork-release, whose one line is the tag to
 #     create (e.g. fork-v2.6.0-vault.1), on any branch
 #   - pushing a tag like fork-v2.6.0-vault.1
@@ -26,7 +26,7 @@ permissions:
   contents: write
 
 env:
-  FLUTTER_VERSION: '3.47.2'
+  FLUTTER_VERSION: '3.47.9'
 
 jobs:
   android:
@@ -112,13 +112,12 @@ jobs:
           chmod +x build-android.sh
           ./build-android.sh
 
-      - name: Name the files after the tag
+      - name: Name the unified APK after the tag
         id: files
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
           mv Moonfin_Android_v*.apk "Moonfin_Android_${TAG}.apk"
-          mv Moonfin_AndroidTV_v*.apk "Moonfin_AndroidTV_${TAG}.apk"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Write release notes
@@ -130,12 +129,11 @@ jobs:
           {
             echo "Fork build of \`${SHA:0:7}\` with the Hidden Content Vault (see \`docs/custom/hidden-content-vault.md\`)."
             echo
-            echo "- **Android TV:** \`Moonfin_AndroidTV_${TAG}.apk\`"
-            echo "- **Phone / tablet:** \`Moonfin_Android_${TAG}.apk\`"
+            echo "- **Android TV, phone and tablet:** \`Moonfin_Android_${TAG}.apk\`"
             echo
             echo "- Vault home: persistent library shortcuts, even for empty or watched-only rows. Clear filter guidance and retry for failed loading."
             echo
-            echo "Both use the package name of the official Moonfin with a different signature: if the official app is installed, uninstall it before the first install."
+            echo "This APK uses the official Moonfin package name with a different signature. It cannot update the official app. Uninstalling clears local data."
             echo
             if [ "$SIGNED" = "true" ]; then
               echo "Signed with this fork's own key: later releases install over this one and keep the settings."
@@ -153,4 +151,3 @@ jobs:
           body_path: release-notes.md
           files: |
             Moonfin_Android_${{ steps.files.outputs.tag }}.apk
-            Moonfin_AndroidTV_${{ steps.files.outputs.tag }}.apk

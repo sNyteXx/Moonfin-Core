@@ -432,10 +432,10 @@ gleiche Tags außerhalb der Library (bleiben sichtbar) und wie viele Next-Up-
 Episoden über ihre Serie gefiltert würden. Die IDs oben sind nur die
 Entwicklungsreferenz und stehen nirgends im Code.
 
-Android: Für Moonfin 3.1.0 wird Flutter 3.47.2 verwendet. Der Android-Build
+Android: Für Moonfin 3.1.1 wurde lokal Flutter 3.47.2 verwendet. Der Android-Build
 läuft auf UbuntuDev mit **Java 17** wie im GitHub-Release-Workflow. Java 21
 verursacht mit `file_picker` einen JVM-Target-Konflikt (Java 17 vs. Kotlin 21).
-Das reguläre `./build-android.sh tv` erstellt die TV-Artefakte.
+`./build-android.sh` baut eine gemeinsame APK für TV, Handy und Tablet.
 
 Für ein **In-Place-Update der bereits installierten Shield-Testvariante**
 `org.moonfin.androidtv.vault` muss zusätzlich die bisherige Paketkennung
@@ -443,10 +443,14 @@ beibehalten werden:
 
 ```bash
 MOONFIN_TEST_ID_SUFFIX=.vault flutter build apk --release \
-  --flavor androidTv --target-platform android-arm64 \
+  --flavor mobile --target-platform android-arm64 \
   --dart-define=MOONFIN_FORCE_TV=true \
-  --dart-define=DISTRIBUTION_CHANNEL=android_tv_apk
+  --dart-define=DISTRIBUTION_CHANNEL=apk
 ```
+
+Ergebnis: `build/app/outputs/flutter-apk/app-mobile-release.apk`. Nach Tests
+den Release-Build mit Pub ausführen, damit Flutter die Plugin-Registrierung
+für den Release neu erzeugt. Die Testversion erzwingt die TV-Oberfläche.
 
 Unbedingt vor `adb install -r` die `applicationId`, den Versionscode und das
 Signierzertifikat der APK mit dem vorhandenen Paket vergleichen. Derselbe
@@ -458,8 +462,8 @@ gegebenenfalls Spielstände löschen. Die normale Moonfin-App
 iOS: nach dem Pull `pod install` (neues lokales Plugin); der Swift-Teil ist
 hier nicht kompiliert.
 
-Fork-Releases: `.github/workflows/fork-android-release.yml` baut die Handy-
-und die TV-APK und veröffentlicht sie als Pre-Release. Auslöser ist ein Push,
+Fork-Releases: `.github/workflows/fork-android-release.yml` veröffentlicht
+die gemeinsame APK **ohne** `.vault` als Pre-Release. Auslöser ist ein Push,
 der `.github/fork-release` ändert (eine Zeile mit dem Tag, z. B.
 `fork-v3.1.0-vault.1`), ein gepushter Tag `fork-v*` oder ein manueller Lauf.
 Das Upstream-Tag-Muster (`1.2.3`) startet dabei nicht den Build aller
@@ -518,6 +522,7 @@ diese Zeilen wieder einsetzen:
 | Datei | Hook |
 |---|---|
 | `lib/data/services/media_server_client_factory.dart` | Client wrappen / unwrappen |
+| `lib/auth/services/silo_token_storage.dart`, `lib/data/services/download_service.dart` | Serverfunktionen über `onlineClientOf` auflösen, Listen weiterhin über den gefilterten Client laden |
 | `lib/di/modules/server_module.dart` | aktiven Client wrappen |
 | `lib/di/modules/playback_module.dart` | Content-Refusal kombinieren |
 | `lib/di/modules/app_module.dart` | `HiddenVault.initForeground()` |
