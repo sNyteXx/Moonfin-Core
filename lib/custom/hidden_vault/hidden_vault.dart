@@ -29,6 +29,7 @@ import 'gate/hidden_content_gate.dart';
 import 'model/vault_config.dart';
 import 'session/vault_session.dart';
 
+export 'data/screensaver_scope.dart' show ScreensaverScope;
 export 'gate/hidden_content_gate.dart' show HiddenContentGate;
 
 abstract final class HiddenVault {

@@ -25,17 +25,16 @@ class _ScreensaverViewState extends State<ScreensaverView> {
   static const _slideDuration = Duration(seconds: 30);
 
   final _prefs = GetIt.instance<UserPreferences>();
-  late final ScreensaverContentService _service;
+  ScreensaverContentService? _service;
+  VoidCallback? _stopWatching;
 
   List<ScreensaverItem> _items = const [];
   int _index = -1;
-  bool _libraryEmpty = false;
   Timer? _slideTimer;
 
   @override
   void initState() {
     super.initState();
-    _service = ScreensaverContentService(_prefs);
     if (_prefs.get(UserPreferences.screensaverBackdrop) ==
         ScreensaverBackdrop.library) {
       _startSlideshow();
@@ -44,48 +43,63 @@ class _ScreensaverViewState extends State<ScreensaverView> {
 
   @override
   void dispose() {
+    _stopWatching?.call();
     _slideTimer?.cancel();
     super.dispose();
   }
 
+  // hidden-vault: revoke even the outgoing crossfade and any pending load.
+  // Only rule/index changes in the same account can restart this slideshow.
+  void _invalidate() {
+    if (!mounted || _service == null) return;
+    final reload = _service!.scope?.sameAccount ?? false;
+    _stopWatching?.call();
+    _stopWatching = null;
+    _slideTimer?.cancel();
+    setState(() {
+      _service = null;
+      _items = const [];
+      _index = -1;
+    });
+    if (reload) _startSlideshow();
+  }
+
   Future<void> _startSlideshow() async {
+    final service = ScreensaverContentService(_prefs);
+    final scope = service.scope;
+    if (scope == null) return;
+    _service = service;
+    _stopWatching = scope.watch(_invalidate);
     final splash = Future<void>.delayed(_splashDelay);
-    final items = await _service.loadBatch();
+    final items = await service.loadBatch();
     await splash;
-    if (!mounted) return;
-    if (items.isEmpty) {
-      setState(() => _libraryEmpty = true);
+    if (!mounted || service != _service || !scope.isCurrent || items.isEmpty) {
       return;
     }
-    setState(() {
-      _items = items;
-      _index = 0;
-    });
-    _precacheNext();
-    _slideTimer = Timer.periodic(_slideDuration, (_) => _advance());
+    _show(items, 0);
   }
 
   Future<void> _advance() async {
-    if (!mounted || _items.isEmpty) return;
-    if (_index + 1 >= _items.length) {
-      final items = await _service.loadBatch();
-      if (!mounted) return;
-      if (items.isNotEmpty) {
-        setState(() {
-          _items = items;
-          _index = 0;
-        });
-        _precacheNext();
-        return;
-      }
-      setState(() => _index = 0);
+    final service = _service;
+    if (!mounted || service == null) return;
+    if (service.scope?.isCurrent != true) return _invalidate();
+    if (_index + 1 < _items.length) {
+      _show(_items, _index + 1);
       return;
     }
-    setState(() => _index++);
-    _precacheNext();
+    final items = await service.loadBatch();
+    if (!mounted || service != _service) return;
+    if (service.scope?.isCurrent != true) return _invalidate();
+    // Never recycle a batch for which the fresh query returned no public art.
+    _show(items, items.isEmpty ? -1 : 0);
   }
 
-  void _precacheNext() {
+  void _show(List<ScreensaverItem> items, int index) {
+    setState(() {
+      _items = items;
+      _index = index;
+    });
+    _slideTimer = Timer(_slideDuration, _advance);
     if (_index + 1 < _items.length) {
       ArtworkDecode.precache(
         context,
@@ -109,7 +123,7 @@ class _ScreensaverViewState extends State<ScreensaverView> {
 
     final showSlides =
         backdrop == ScreensaverBackdrop.library &&
-        !_libraryEmpty &&
+        _service?.scope?.isCurrent == true &&
         _index >= 0;
 
     return ColoredBox(
@@ -122,7 +136,7 @@ class _ScreensaverViewState extends State<ScreensaverView> {
             AnimatedSwitcher(
               duration: const Duration(seconds: 1),
               child: ScreensaverSlide(
-                key: ValueKey(_index),
+                key: ObjectKey(_items[_index]),
                 item: _items[_index],
               ),
             )

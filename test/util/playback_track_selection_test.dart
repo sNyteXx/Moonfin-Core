@@ -7,6 +7,7 @@ import 'package:moonfin/util/playback_track_selection.dart';
 
 import 'media_segment_fakes.dart';
 
+const _smartSubs = bool.fromEnvironment('MOONFIN_GERMAN_AUDIO_SMART_SUBS');
 const _series = 'series-1';
 
 /// An anime episode with the Italian dub flagged default and the original
@@ -27,6 +28,85 @@ void main() {
     await prefs.set(UserPreferences.defaultAudioLanguage, 'ita');
     await prefs.set(UserPreferences.defaultSubtitleLanguage, 'ita');
     await prefs.set(UserPreferences.subtitleMode, SubtitleMode.foreign);
+  });
+
+  group('German audio in the private Shield build', () {
+    final subtitles = <Map<String, dynamic>>[
+      {'Type': 'Subtitle', 'Index': 3, 'Language': 'deu', 'IsDefault': true},
+    ];
+
+    setUp(() async {
+      await prefs.set(UserPreferences.subtitleMode, SubtitleMode.flagged);
+    });
+
+    int? pick(
+      String? language, {
+      SessionTrackChoices session = const SessionTrackChoices(
+        explicitAudioIndex: 2,
+      ),
+      List<Map<String, dynamic>> extra = const [],
+    }) => selectPlaybackSubtitleIndex(
+      subtitleStreams: [...subtitles, ...extra],
+      audioStreams: [
+        _audio.first,
+        {'Type': 'Audio', 'Index': 2, 'Language': language},
+      ],
+      prefs: prefs,
+      seriesId: _series,
+      session: session,
+    );
+
+    test('the selected dub, not the profile or file default, decides', () {
+      for (final tag in ['de', 'deu', 'ger', 'de-DE', ' DE_at ']) {
+        expect(pick(tag), _smartSubs ? -1 : 3, reason: tag);
+      }
+      expect(pick('deu', session: const SessionTrackChoices()), 3);
+    });
+
+    test('a German preference alone does not silence other audio', () async {
+      await prefs.set(UserPreferences.defaultAudioLanguage, 'de');
+      for (final tag in ['eng', 'und', '', null]) {
+        expect(pick(tag), 3, reason: tag);
+      }
+    });
+
+    test('a manual session choice carries over to another episode', () {
+      const session = SessionTrackChoices(
+        explicitAudioIndex: 2,
+        subtitleEnabled: true,
+        subtitleLanguage: 'de',
+      );
+      expect(pick('deu', session: session), 3);
+    });
+
+    test('a remembered series choice still wins', () async {
+      await prefs.setSeriesSubtitlePreference(
+        _series,
+        const SeriesTrackPreference(language: 'deu'),
+      );
+      expect(pick('deu'), 3);
+      await prefs.setSeriesSubtitlePreference(
+        _series,
+        SeriesTrackPreference.none,
+      );
+      expect(pick('deu'), -1);
+    });
+
+    test('keeps German forced dialogue unless switched off', () async {
+      const forced = [
+        {'Index': 4, 'Language': 'ita', 'IsForced': true},
+        {'Index': 5, 'Language': 'ger', 'Title': 'Deutsch (Forced)'},
+      ];
+      await prefs.set(UserPreferences.subtitleMode, SubtitleMode.always);
+      expect(pick('de', extra: forced), _smartSubs ? 5 : 4);
+      const off = SessionTrackChoices(
+        explicitAudioIndex: 2,
+        subtitleEnabled: false,
+      );
+      expect(pick('de', extra: forced, session: off), -1);
+      await prefs.set(UserPreferences.subtitleMode, SubtitleMode.none);
+      expect(pick('de', extra: forced), -1);
+    });
   });
 
   group('subtitles only for foreign audio', () {

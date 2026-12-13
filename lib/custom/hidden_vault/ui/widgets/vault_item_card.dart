@@ -11,17 +11,16 @@ import '../../../../ui/widgets/focus/context_menu_sheet.dart';
 import '../../../../ui/widgets/media_card.dart';
 import 'vault_card_metrics.dart';
 
-/// Artwork for a vault card. Episodes show a landscape still, everything else
-/// its poster.
+/// Only use the item's own artwork for cards and the banner. A referenced
+/// parent or series may belong to a different, locked vault.
 String? vaultImageUrl(
   ImageApi images,
   AggregatedItem item, {
   required bool landscape,
   int maxWidth = 400,
 }) {
-  final raw = item.rawData;
   if (landscape) {
-    final thumb = (raw['ImageTags'] as Map?)?['Thumb'] as String?;
+    final thumb = item.thumbImageTag;
     if (thumb != null) {
       return images.getThumbImageUrl(item.id, maxWidth: maxWidth, tag: thumb);
     }
@@ -33,15 +32,7 @@ String? vaultImageUrl(
         tag: primary,
       );
     }
-    final parentThumbId = raw['ParentThumbItemId']?.toString();
-    final parentThumb = raw['ParentThumbImageTag'] as String?;
-    if (parentThumbId != null && parentThumb != null) {
-      return images.getThumbImageUrl(
-        parentThumbId,
-        maxWidth: maxWidth,
-        tag: parentThumb,
-      );
-    }
+
     final backdrops = item.backdropImageTags;
     if (backdrops.isNotEmpty) {
       return images.getBackdropImageUrl(
@@ -54,15 +45,6 @@ String? vaultImageUrl(
   final primary = item.primaryImageTag;
   if (primary != null) {
     return images.getPrimaryImageUrl(item.id, maxWidth: maxWidth, tag: primary);
-  }
-  final seriesId = item.seriesId;
-  final seriesPrimary = raw['SeriesPrimaryImageTag'] as String?;
-  if (seriesId != null && seriesPrimary != null) {
-    return images.getPrimaryImageUrl(
-      seriesId,
-      maxWidth: maxWidth,
-      tag: seriesPrimary,
-    );
   }
   return null;
 }

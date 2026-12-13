@@ -133,6 +133,7 @@ int? selectPlaybackSubtitleIndex({
     subtitleMode: subtitleMode,
     preferredLanguage: preferredLanguage,
     activeAudioLanguage: activeAudioLanguage,
+    hasSessionChoice: session.subtitleEnabled == true,
   );
 }
 
@@ -233,10 +234,12 @@ int? _rankSubtitles({
   required SubtitleMode subtitleMode,
   required String preferredLanguage,
   required String? activeAudioLanguage,
+  bool hasSessionChoice = false,
 }) {
   return computeEffectiveSubtitleIndex(
     subtitleStreams: subtitleStreams,
     selectedSubtitleIndex: null,
+    hasSessionChoice: hasSessionChoice,
     activePlaybackSubtitleIndex: null,
     subtitleMode: subtitleMode,
     preferredLanguage: preferredLanguage,

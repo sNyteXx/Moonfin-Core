@@ -237,16 +237,31 @@ Aufgebaut wie der Startbildschirm, aus dessen öffentlichen Bausteinen:
   Fokus-Vergrößerung und Größe wie im Home (`VaultCardMetrics`: Postergröße,
   UI-Skalierung, TV-Faktor 0,8). Über den Karten bleibt Platz für die
   Vergrößerung; vorher wurden fokussierte Karten oben abgeschnitten.
-* Hoch/Runter wechselt die Reihe, von der obersten Reihe nach oben geht es
-  zur Suche. Der Fokus startet auf der obersten Reihe mit Inhalt.
+* Bei vorhandenen Postern startet der Fokus auf der Vault-Media-Bar.
+  Links/Rechts wechselt den Titel, OK öffnet die Details. Hoch führt zur
+  Suche, Runter zu den Reihen bzw. zur Wiederholung nach einem Ladefehler.
+  Ohne passende Titel bleiben Bibliothekszugänge und Suche erreichbar.
 * Lang drücken / Menütaste: das Kontextmenü des Home (als gesehen markieren,
   aus *Weiterschauen* ausblenden, …). Danach werden die Reihen neu gelesen,
   ohne dass die alten vorher verschwinden.
 * Bibliotheks-Raster und Suche nutzen dieselben Karten und Maße.
 
-Der Media-Bar-Slider des Home ist bewusst nicht dabei: er hängt an
-Trailer-Autoplay, Bildschirmschoner und Wiedergabe-Diensten, über die
-Vault-Inhalte nach außen gelangen könnten.
+Die Media Bar nutzt nur die bereits geladenen Vault-Reihen und die
+Anzeige-Widgets von Home, nicht dessen Datenquelle oder Trailer-Player.
+Der automatische Wechsel folgt dem eingestellten Intervall und pausiert,
+wenn die Leiste den Fokus verliert oder die Route nicht mehr aktiv ist.
+Banner und Karten verwenden nur eigene Bilder des jeweiligen Titels. Ein
+Verweis auf eine Serie oder einen übergeordneten Titel reicht nicht aus:
+Das Bild könnte aus einem anderen, gesperrten Vault stammen. Bei einem
+Titel ohne Bild und beim Sperren verschwindet der bisherige Hintergrund.
+
+Der **Moonfin-Bildschirmschoner** bleibt auch im geöffneten Vault öffentlich.
+`ScreensaverScope` bindet eine Diashow an den gefilterten Client, das Konto,
+das Profil und den Stand der Regeln und des Index. Bei aktiven Regeln sind
+nur eigene Bilder sichtbarer Titel erlaubt: `ParentBackdropItemId` kann auf
+ein anderes, ungeprüftes Medium zeigen. Nach einer Änderung verwirft die
+Ansicht auch vorgeladene und gerade überblendende Bilder. Der separate
+Android-Systembildschirmschoner wird nicht verändert.
 
 Globale Listen erhalten **nie** eine Ausnahme. Der Vault-Kontext ist reiner
 In-Memory-Session-State; Routen (`/vault/<id>`) sind über den Router-Redirect
@@ -445,12 +460,18 @@ beibehalten werden:
 MOONFIN_TEST_ID_SUFFIX=.vault flutter build apk --release \
   --flavor mobile --target-platform android-arm64 \
   --dart-define=MOONFIN_FORCE_TV=true \
+  --dart-define=MOONFIN_GERMAN_AUDIO_SMART_SUBS=true \
   --dart-define=DISTRIBUTION_CHANNEL=apk
 ```
 
 Ergebnis: `build/app/outputs/flutter-apk/app-mobile-release.apk`. Nach Tests
 den Release-Build mit Pub ausführen, damit Flutter die Plugin-Registrierung
 für den Release neu erzeugt. Die Testversion erzwingt die TV-Oberfläche.
+`MOONFIN_GERMAN_AUDIO_SMART_SUBS` ist standardmäßig aus. In diesem Build
+unterdrückt es bei ausgewähltem deutschem Ton automatische Volluntertitel.
+Deutsche Forced-Spuren und manuelle Entscheidungen (auch „Aus“) bleiben
+möglich. Eine lediglich verfügbare deutsche Tonspur genügt nicht. Das Flag
+ändert keine Kontoeinstellungen auf dem Server.
 
 Unbedingt vor `adb install -r` die `applicationId`, den Versionscode und das
 Signierzertifikat der APK mit dem vorhandenen Paket vergleichen. Derselbe
@@ -529,6 +550,7 @@ diese Zeilen wieder einsetzen:
 | `lib/ui/navigation/app_router.dart` | Vault-Routen + Redirect |
 | `lib/data/viewmodels/item_detail_view_model.dart` | Refusal → blocked |
 | `lib/ui/screens/home/home_view_model.dart` | Cache-Key-Token + Hydrate-Filter |
+| `lib/ui/screensaver/screensaver_content_service.dart`, `screensaver_view.dart` | Öffentliche Bilder prüfen und veraltete Diashow verwerfen |
 | `lib/util/pin_code_util.dart` | `PinCodeUtil.vault` |
 | `lib/data/providers/offline_providers.dart` | Downloads-Listen filtern |
 | `lib/ui/screens/settings/settings_side_panel.dart` + `panel/about_category_screen.dart` | Einstieg über *Version* |

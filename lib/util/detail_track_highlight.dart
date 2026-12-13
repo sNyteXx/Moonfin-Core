@@ -105,6 +105,7 @@ int? highlightedSubtitleIndex({
   return computeEffectiveSubtitleIndex(
     subtitleStreams: subtitleStreams,
     selectedSubtitleIndex: null,
+    hasSessionChoice: manager.lastExplicitSubtitleEnabled == true,
     activePlaybackSubtitleIndex: null,
     subtitleMode: subtitleMode,
     preferredLanguage: preferredLanguage,

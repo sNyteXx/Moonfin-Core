@@ -1,8 +1,8 @@
 import 'dart:math';
 
-import 'package:get_it/get_it.dart';
 import 'package:server_core/server_core.dart';
 
+import '../../custom/hidden_vault/hidden_vault.dart'; // hidden-vault: public slides only
 import '../../preference/user_preferences.dart';
 
 class ScreensaverItem {
@@ -21,6 +21,7 @@ class ScreensaverContentService {
   ScreensaverContentService(this._prefs);
 
   final UserPreferences _prefs;
+  final scope = ScreensaverScope.capture();
 
   static const _batchSize = 60;
 
@@ -35,10 +36,9 @@ class ScreensaverContentService {
   }
 
   Future<List<ScreensaverItem>> loadBatch() async {
-    if (!GetIt.instance.isRegistered<MediaServerClient>()) {
-      return const [];
-    }
-    final client = GetIt.instance<MediaServerClient>();
+    final snapshot = scope;
+    if (snapshot == null || !snapshot.isCurrent) return const [];
+    final client = snapshot.client;
     final maxAge = _prefs.get(UserPreferences.screensaverMaxAgeRating);
     final requireRating = _prefs.get(UserPreferences.screensaverRequireRating);
     final contentType = _prefs.get(UserPreferences.screensaverContentType);
@@ -123,12 +123,14 @@ class ScreensaverContentService {
         );
       }
 
+      // hidden-vault: another library can finish after an account or rule change.
+      if (!snapshot.isCurrent) return const [];
       rawItems.shuffle();
 
       final items = <ScreensaverItem>[];
       for (final raw in rawItems) {
-        if (_hasExcludedGenre(raw, excludedGenres)) continue;
-        final item = _toItem(client, raw, requireRating: requireRating);
+        if (!snapshot.allows(raw) || _hasExcludedGenre(raw, excludedGenres)) continue;
+        final item = _toItem(snapshot, raw, requireRating: requireRating);
         if (item != null) {
           items.add(item);
         }
@@ -178,10 +180,11 @@ class ScreensaverContentService {
   }
 
   ScreensaverItem? _toItem(
-    MediaServerClient client,
+    ScreensaverScope snapshot,
     Map<String, dynamic> raw, {
     required bool requireRating,
   }) {
+    final client = snapshot.client;
     final id = raw['Id']?.toString() ?? '';
     if (id.isEmpty) return null;
     if (requireRating &&
@@ -197,7 +200,7 @@ class ScreensaverContentService {
         maxWidth: 1920,
         tag: backdropTags.first as String?,
       );
-    } else {
+    } else if (snapshot.allowInheritedArt) {
       final parentId = raw['ParentBackdropItemId']?.toString();
       final parentTags = raw['ParentBackdropImageTags'] as List?;
       if (parentId != null && parentTags != null && parentTags.isNotEmpty) {

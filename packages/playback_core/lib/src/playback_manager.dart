@@ -13,6 +13,14 @@ import 'stream_replanner.dart';
 import 'stream_resolution_result.dart';
 import 'track_ordinal_mapper.dart';
 
+/// Private Shield playback policy. Never persisted to the server profile.
+const _germanAudioSmartSubs = bool.fromEnvironment(
+  'MOONFIN_GERMAN_AUDIO_SMART_SUBS',
+);
+
+bool useGermanAudioSmartSubs(String? language) =>
+    _germanAudioSmartSubs && _toIso3(_normalizeLanguage(language)) == 'deu';
+
 class _ProgressGeneration {
   _ProgressGeneration({
     required this.item,
@@ -186,7 +194,6 @@ class PlaybackManager implements AudioOwnable {
   StreamResolutionResult? _currentResolution;
   dynamic _lastPlaybackItem;
   StreamResolutionResult? _lastPlaybackResolution;
-  bool _reResolvingForTrackMatch = false;
   int? _audioStreamIndex;
   int? _subtitleStreamIndex;
   int? _secondarySubtitleStreamIndex;
@@ -224,8 +231,11 @@ class PlaybackManager implements AudioOwnable {
   // only read while that is set.
   Map<String, dynamic>? _lastExplicitSubtitleStream;
   bool? _lastExplicitSubtitleEnabled;
-  bool _briefSubtitle = false;
+  int? _briefSubtitleSession;
+  bool get _briefSubtitle => _briefSubtitleSession != null &&
+      (!_germanAudioSmartSubs || _briefSubtitleSession == _playbackSessionToken);
   int? _subtitleIndexBeforeBrief;
+  bool _reselectAfterBrief = false;
   Duration _lastKnownPosition = Duration.zero;
   Duration _itemKnownDuration = Duration.zero;
   int? _maxBitrateOverrideMbps;
@@ -1171,6 +1181,16 @@ class PlaybackManager implements AudioOwnable {
       if (audioContainerIndex != null) 'audioStreamIndex': audioContainerIndex,
       if (audioTrackOrdinal != null) 'audioTrackOrdinal': audioTrackOrdinal,
       if (audioStreamLang != null) 'preferredAudioLanguage': audioStreamLang,
+      // Unlike the language hint, this must not guess from a title or a
+      // fallback track if the requested audio is missing.
+      if (audioStreamIndex != null &&
+          audioStream?['Index'] == audioStreamIndex &&
+          useGermanAudioSmartSubs(audioStream?['Language']?.toString()))
+        // A selected HLS rendition is part of the playlist, not a sidecar
+        // that the post-prepare track picker can turn back on.
+        'forceSubtitlesDisabledOnStart': !(_embeddedTracksStripped &&
+            subtitleStream?['DeliveryMethod']?.toString().trim().toLowerCase() ==
+                'hls'),
       if (subtitleStreamLang != null)
         'preferredTextLanguage': subtitleStreamLang,
       if (videoStream != null && videoStream['DvProfile'] is int)
@@ -3204,9 +3224,12 @@ class PlaybackManager implements AudioOwnable {
     _deferredStartPosition = Duration.zero;
     _deferPlaybackToExternalPlayer = false;
     if (freshResolution) {
-      // A background timeout has ended ownership of the old source. Do not
-      // carry its selected source into the new PlaybackInfo request.
-      _forgetMediaSource();
+      // Drop the server's old source, but on Shield keep a version the
+      // viewer pinned: its track indices may mean something else in a
+      // different cut. PlaybackInfo and the server session are still fresh.
+      if (!_germanAudioSmartSubs || !_mediaSourcePinned) {
+        _forgetMediaSource();
+      }
       // Start a paused episode paused, even if the backend reports playing
       // asynchronously. A new Play/Pause during resolution takes precedence.
       _viewerPaused = !autoPlay;
@@ -3262,6 +3285,8 @@ class PlaybackManager implements AudioOwnable {
     bool autoPlay = true,
     bool Function()? autoPlayIntent,
     bool withholdExternalPgs = false,
+    // A replacement item may start while this item's retry is in flight.
+    bool trackMatchRetried = false,
     // A stream of this item whose session the resolver can move to the new
     // one instead of starting another (see [StreamReplanner]), and why.
     StreamResolutionResult? replanFrom,
@@ -3697,6 +3722,7 @@ class PlaybackManager implements AudioOwnable {
             allowStartupRecovery: allowStartupRecovery,
             autoPlayIntent: autoPlayIntent,
             withholdExternalPgs: withholdExternalPgs,
+            trackMatchRetried: trackMatchRetried,
             replanFrom: resolution,
             reopening: true,
             replanReason: ReplanReason.failure,
@@ -3709,6 +3735,7 @@ class PlaybackManager implements AudioOwnable {
     }
 
     bool needsReResolve = false;
+    final requestedTracks = (_audioStreamIndex, _subtitleStreamIndex);
 
     final audioStreams = resolution.mediaStreams.where((s) => s['Type'] == 'Audio').toList();
     final subtitleStreams = resolution.mediaStreams.where((s) => s['Type'] == 'Subtitle').toList();
@@ -3773,6 +3800,21 @@ class PlaybackManager implements AudioOwnable {
       }
     }
 
+    // A remux, like a transcode, already has the server's tracks baked into
+    // its URL. Reopen the same version if the Shield selected different ones.
+    if (_germanAudioSmartSubs &&
+        resolution.liveStreamId == null &&
+        resolution.playMethod != StreamPlayMethod.directPlay &&
+        requestedTracks != (_audioStreamIndex, _subtitleStreamIndex) &&
+        _audioStreamIndex != null &&
+        audioStreams.any(
+          (s) => s['Index'] == _audioStreamIndex &&
+              useGermanAudioSmartSubs(s['Language']?.toString()),
+        )) {
+      _mediaSourceId ??= resolution.mediaSourceId;
+      needsReResolve = true;
+    }
+
     final pickedSubtitleIndex =
         _subtitleStreamIndex ?? resolution.selectedSubtitleStreamIndex;
     final pickedSubtitle = resolution.mediaStreams.firstWhere(
@@ -3788,8 +3830,7 @@ class PlaybackManager implements AudioOwnable {
       needsReResolve = true;
     }
 
-    if (needsReResolve && !_reResolvingForTrackMatch) {
-      _reResolvingForTrackMatch = true;
+    if (needsReResolve && !trackMatchRetried) {
       try {
         await _playCurrentItem(
           startPosition: startPosition,
@@ -3800,12 +3841,12 @@ class PlaybackManager implements AudioOwnable {
           autoPlay: autoPlay,
           autoPlayIntent: autoPlayIntent,
           withholdExternalPgs: pickedEmbeddedPgs,
+          trackMatchRetried: true,
           replanFrom: resolution,
           reopening: true,
         );
         return;
       } finally {
-        _reResolvingForTrackMatch = false;
         _closeLiveStreamOnce(resolution);
       }
     }
@@ -4139,6 +4180,7 @@ class PlaybackManager implements AudioOwnable {
           allowStartupRecovery: false,
           autoPlay: autoPlayIntent?.call() ?? autoPlay,
           autoPlayIntent: autoPlayIntent,
+          trackMatchRetried: trackMatchRetried,
           replanFrom: resolution,
           reopening: true,
           replanReason: ReplanReason.failure,
@@ -4867,6 +4909,7 @@ class PlaybackManager implements AudioOwnable {
     int streamIndex, {
     bool userInitiated = true,
   }) => _withProgressPaused(() async {
+    final previousAudioIndex = _audioStreamIndex;
     _audioStreamIndex = streamIndex;
     _audioSelectionExplicit = true;
 
@@ -4899,25 +4942,77 @@ class PlaybackManager implements AudioOwnable {
       } else {
         _waitAndApplyTrackSelections(_playbackSessionToken);
       }
-    } else if (_currentResolution?.playMethod == StreamPlayMethod.directPlay &&
+      return;
+    }
+
+    final switchInPlace =
+        _currentResolution?.playMethod == StreamPlayMethod.directPlay &&
         (_backend?.supportsDirectPlayAudioSwitch ?? false) &&
         !_videoWithholdsAudioCodec(
           _backend?.getDeviceProfile(),
           selectedCodec,
+        );
+    final ordinal = switchInPlace
+        ? _mpvTrackIdForStream(streamIndex, 'Audio')
+        : null;
+    // Reopening ends the rewind session. Restore the original choice (even
+    // explicit Off) before the temporary track can enter the new URL.
+    if (_germanAudioSmartSubs && ordinal == null && _briefSubtitle) {
+      _briefSubtitleSession = null;
+      _subtitleStreamIndex = _subtitleIndexBeforeBrief;
+    }
+    // Direct play skips startup selection. For a remux, request the new
+    // HLS rendition in the audio switch itself, not a second restart.
+    if (_germanAudioSmartSubs &&
+        (ordinal != null ||
+            (_currentResolution?.playMethod == StreamPlayMethod.directStream &&
+                _currentResolution?.liveStreamId == null)) &&
+        !_subtitleSelectionExplicit &&
+        _lastExplicitSubtitleEnabled == null &&
+        streams.any(
+          (s) =>
+              s['Type'] == 'Audio' &&
+              s['Index'] != null &&
+              (s['Index'] == streamIndex || s['Index'] == previousAudioIndex) &&
+              useGermanAudioSmartSubs(s['Language']?.toString()),
         )) {
-      // Every embedded track is already in a direct-played stream, so a
-      // re-resolve would tear the player down and rebuild it for a track it
-      // already has. The next progress report carries the new index anyway.
-      final ordinal = _mpvTrackIdForStream(streamIndex, 'Audio');
-      if (ordinal != null) {
-        await _backend?.setAudioTrack(ordinal);
+      if (_briefSubtitle) {
+        _reselectAfterBrief = true;
       } else {
-        await _reResolveAtCurrentPosition();
+        final target = _automaticSubtitleIndex();
+        if (target != null && target != _subtitleStreamIndex) {
+          return _applyAutomaticSubtitle(target, reopen: ordinal == null);
+        }
       }
+    }
+    if (ordinal != null) {
+      await _backend?.setAudioTrack(ordinal);
     } else {
       await _reResolveAtCurrentPosition();
     }
   });
+
+  int? _automaticSubtitleIndex() {
+    final streams = _currentMediaStreams;
+    return subtitleTrackSelector?.call(
+      streams.where((s) => s['Type'] == 'Subtitle').toList(),
+      streams.where((s) => s['Type'] == 'Audio').toList(),
+      null,
+    );
+  }
+
+  Future<void> _applyAutomaticSubtitle(int target, {bool reopen = false}) async {
+    // Reserve the primary before awaiting the secondary clear. A newer
+    // manual pick during that wait must win.
+    final sessionToken = _playbackSessionToken;
+    _subtitleStreamIndex = target;
+    if (target == _secondarySubtitleStreamIndex) {
+      await changeSecondarySubtitleTrack(null);
+      if (sessionToken != _playbackSessionToken) return;
+    }
+    if (reopen) return _reResolveAtCurrentPosition();
+    return _applyStoredTrackSelections(sessionToken);
+  }
 
   /// Whether [profile] keeps [codec] out of video direct play while music
   /// still direct plays it, which is how a codec the user has the server
@@ -5223,11 +5318,13 @@ class PlaybackManager implements AudioOwnable {
             : _currentMediaStreams
                 .where((s) => s['Type'] == 'Subtitle' && s['Index'] == selectedIndex)
                 .firstOrNull;
+        final sessionToken = _playbackSessionToken;
         await onSecondarySubtitleTrackSelected?.call(
           itemId,
           selectedIndex ?? -1,
           selectedStream,
         );
+        if (sessionToken != _playbackSessionToken) return;
       }
     }
     await _pushSecondarySubtitleSelection();
@@ -5307,7 +5404,8 @@ class PlaybackManager implements AudioOwnable {
   /// allows.
   Future<void> showSubtitleBriefly(int streamIndex) {
     _subtitleIndexBeforeBrief = _subtitleStreamIndex;
-    _briefSubtitle = true;
+    _briefSubtitleSession = _playbackSessionToken;
+    _reselectAfterBrief = false;
     return _withProgressPaused(
       () => _changeSubtitleTrackInner(streamIndex, brief: true),
     );
@@ -5317,8 +5415,13 @@ class PlaybackManager implements AudioOwnable {
   /// picked a track since.
   Future<void> endBriefSubtitle() {
     if (!_briefSubtitle) return Future<void>.value();
-    _briefSubtitle = false;
+    _briefSubtitleSession = null;
     return _withProgressPaused(() async {
+      if (_reselectAfterBrief) {
+        final target = _automaticSubtitleIndex();
+        if (target == _subtitleStreamIndex) return;
+        if (target != null) return _applyAutomaticSubtitle(target);
+      }
       _subtitleStreamIndex = _subtitleIndexBeforeBrief;
       await _resetSubtitleRendererMode();
       await _backend?.disableSubtitleTrack();
@@ -5339,7 +5442,7 @@ class PlaybackManager implements AudioOwnable {
     _subtitleStreamIndex = streamIndex;
 
     if (!brief) {
-      _briefSubtitle = false;
+      _briefSubtitleSession = null;
       final currentItem = queueService.currentItem;
       if (currentItem != null) {
         final itemId = MediaStreamResolver.extractItemId(currentItem);
@@ -5479,7 +5582,7 @@ class PlaybackManager implements AudioOwnable {
 
   Future<void> disableSubtitles() => _withProgressPaused(() async {
     final previousWasBurned = _subtitleIsBurnedIntoVideo(_subtitleStreamIndex);
-    _briefSubtitle = false;
+    _briefSubtitleSession = null;
     _subtitleStreamIndex = -1;
     _lastExplicitSubtitleEnabled = false;
     _lastExplicitSubtitleLanguage = null;

@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'package:playback_core/playback_core.dart' show useGermanAudioSmartSubs;
 import '../data/models/series_track_preference.dart';
 import '../preference/preference_constants.dart';
 import 'language_matching.dart';
@@ -111,6 +112,7 @@ int? computeEffectiveSubtitleIndex({
   required bool assDirectPlay,
   required String preferredAudioLanguage,
   required String? activeAudioLanguage,
+  bool hasSessionChoice = false,
 }) {
   bool matchLang(String? streamLang, String targetLang) {
     final targetNormalized = normalizeLanguage(targetLang);
@@ -126,6 +128,14 @@ int? computeEffectiveSubtitleIndex({
 
   if (subtitleMode == SubtitleMode.none) {
     return -1;
+  }
+
+  // A full default track is not a request from the viewer. Keep signs and
+  // foreign dialogue in German, using the existing forced-track ranking.
+  if (!hasSessionChoice && useGermanAudioSmartSubs(activeAudioLanguage)) {
+    subtitleMode = SubtitleMode.forced;
+    preferredLanguage = 'deu';
+    fallbackLanguage = '';
   }
 
   if (subtitleMode == SubtitleMode.foreign) {

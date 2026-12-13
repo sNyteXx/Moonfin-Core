@@ -1519,8 +1519,12 @@ class Media3PlayerBackend extends PlayerBackend
       if (payload['audioTrackOrdinal'] is int)
         'audioTrackOrdinal': payload['audioTrackOrdinal'],
       'selectUndeterminedTextLanguage': false,
+      // A selected HLS track needs text enabled at prepare time. Otherwise
+      // the manager can suppress defaults until it applies the exact track.
       'forceSubtitlesDisabledOnStart':
-          _prefs.get(UserPreferences.subtitleMode) == SubtitleMode.none,
+          mediaType == 'video' && payload['forceSubtitlesDisabledOnStart'] is bool
+          ? payload['forceSubtitlesDisabledOnStart']
+          : _prefs.get(UserPreferences.subtitleMode) == SubtitleMode.none,
       'audioDelayMs': (_audioDelaySeconds * 1000).round(),
       'audioDelayDecodedBaseMs': _prefs.get(UserPreferences.audioDelayDecoded),
       'audioDelayPassthroughBaseMs': _prefs.get(
