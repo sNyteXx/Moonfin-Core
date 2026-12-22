@@ -21,6 +21,7 @@ import 'package:playback_core/playback_core.dart';
 import 'package:server_core/server_core.dart' hide ImageType;
 import 'package:window_manager/window_manager.dart';
 
+import '../../../custom/tv/tv_tuning.dart';
 import '../../../data/models/aggregated_item.dart';
 import '../../../data/models/aggregated_library.dart';
 import '../../../data/models/home_row.dart';
@@ -1056,7 +1057,9 @@ class HomeRowListState extends State<HomeRowList>
   static const _previewScrollThreshold = 150.0;
   static const _previewOpenTimeout = Duration(seconds: 10);
   static const _pinTransitionDistance = 96.0;
-  static const _previewStartDelay = Duration(milliseconds: 1200);
+  // fork: longer on a TV.
+  static Duration get _previewStartDelay =>
+      cardPreviewDelay(const Duration(milliseconds: 1200));
   static Duration get _focusHandoffDuration => navigationAnimationDuration;
   // Ease out so the scroll starts moving as soon as the key is pressed.
   static const _focusHandoffCurve = Curves.easeOutSine;

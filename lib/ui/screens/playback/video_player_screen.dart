@@ -17,6 +17,7 @@ import 'package:screen_brightness_platform_interface/screen_brightness_platform_
 import 'package:volume_controller/volume_controller.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../../../custom/tv/tv_tuning.dart';
 import '../../../data/utils/chapter_markers.dart';
 import '../../../data/utils/episode_cast_utils.dart';
 import '../../../data/utils/server_trickplay.dart';
@@ -4634,7 +4635,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                           isMinimal:
                               _prefs.get(UserPreferences.nextUpBehavior) ==
                               NextUpBehavior.minimal,
-                          timeoutMs: _prefs.get(UserPreferences.nextUpTimeout),
+                          // fork: shorter, as nothing plays after it.
+                          timeoutMs: airDateCardTimeoutMs(
+                            _prefs.get(UserPreferences.nextUpTimeout),
+                          ),
                           // The episode has ended, so there's nothing to go
                           // back to.
                           onDismiss: _handleNextUpCancel,

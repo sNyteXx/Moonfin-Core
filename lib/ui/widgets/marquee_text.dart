@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../custom/tv/tv_tuning.dart';
+
 // About the pace subtitle guidelines allow, slow enough to read from across
 // the room.
 const double _readingCharsPerSecond = 17;
@@ -31,7 +33,8 @@ class MarqueeText extends StatefulWidget {
   final int pauseDurationMs;
 
   /// How many times the text runs through before it rests at the start, or
-  /// null to keep going for as long as it's shown.
+  /// null to keep going for as long as it's shown. fork: on a TV one line
+  /// rests by itself, see [scrollingLinePasses].
   final int? maxPasses;
   final bool showDotSeparator;
   final double dotSize;
@@ -172,7 +175,9 @@ class _MarqueeTextState extends State<MarqueeText>
 
   void _scheduleScroll() {
     if (!_overflows || _pauseTimer != null || _anim.isAnimating) return;
-    final maxPasses = widget.maxPasses;
+    final maxPasses = widget.maxLines > 1
+        ? widget.maxPasses
+        : scrollingLinePasses(widget.maxPasses); // fork
     if (maxPasses != null && _passes >= maxPasses) return;
     _pauseTimer = Timer(Duration(milliseconds: _holdMs), () {
       _pauseTimer = null;
@@ -450,6 +455,7 @@ class _MarqueeGroupState extends State<MarqueeGroup>
   Timer? _pauseTimer;
   double _period = 0;
   bool _overflows = false;
+  int _passes = 0;
 
   Listenable get animation => _anim;
   Listenable get layout => _layout;
@@ -466,6 +472,7 @@ class _MarqueeGroupState extends State<MarqueeGroup>
     _anim.addStatusListener((status) {
       if (status != AnimationStatus.completed) return;
       _anim.value = 0;
+      _passes++;
       _scheduleScroll();
     });
   }
@@ -512,6 +519,7 @@ class _MarqueeGroupState extends State<MarqueeGroup>
     _pauseTimer = null;
     _anim.stop();
     _anim.value = 0;
+    _passes = 0;
     _anim.duration = Duration(
       milliseconds: (period * widget.millisPerPixel).toInt(),
     );
@@ -521,6 +529,8 @@ class _MarqueeGroupState extends State<MarqueeGroup>
 
   void _scheduleScroll() {
     if (!_overflows || _pauseTimer != null || _anim.isAnimating) return;
+    final maxPasses = scrollingLinePasses(null); // fork
+    if (maxPasses != null && _passes >= maxPasses) return;
     _pauseTimer = Timer(Duration(milliseconds: widget.pauseDurationMs), () {
       _pauseTimer = null;
       if (mounted && _overflows) _anim.forward(from: 0);
