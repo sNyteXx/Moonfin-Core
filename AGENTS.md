@@ -62,10 +62,10 @@ Kommt ein Feature dazu oder fällt eins weg, diese Tabelle mitpflegen.
 6. Vault-Lecks suchen. Der Schutz hängt am gewrappten Client. Im Upstream-Diff achten auf:
    - neue Methoden in `ItemsApi`, `UserLibraryApi` oder `MediaServerClient`: im Decorator
      filtern, nicht nur durchreichen;
-   - neue Zusatz-Interfaces und Typprüfungen wie `api is ItemCollectionsApi` oder
-     `client is SiloMediaServerClient`: Der Decorator erfüllt sie nicht, die Funktion fällt
-     dann still weg. Im Decorator gefiltert anbieten; `onlineClientOf` nur für Zugriffe
-     ohne Item-Listen;
+   - neue Zusatz-Interfaces und Typprüfungen (`api is …Api`, `client is …Client`): Der
+     Decorator erfüllt sie nicht von selbst, die Funktion fällt dann still weg. Im Decorator
+     gefiltert anbieten, Vorbild ist `getItemCollections` in `VisibilityItemsApi`;
+     `onlineClientOf` nur für Zugriffe ohne Item-Listen;
    - Abfragen am Client vorbei: eigenes `Dio`, nativer Code, Widgets, Benachrichtigungen.
 7. Tests wie unten, dann auf der Shield prüfen: Vault öffnen und sperren, Suche und Home
    ohne versteckte Inhalte, Standby während der Wiedergabe, deutscher Ton ohne
@@ -74,10 +74,11 @@ Kommt ein Feature dazu oder fällt eins weg, diese Tabelle mitpflegen.
 ## Bauen und Testen
 
 Auf diesem Rechner ist weder Flutter noch `clang` im PATH und als System-Java ist 21
-aktiv. Das Projekt braucht Java 17, für Tests außerdem `clang` (kommt aus dem NDK):
+aktiv. Das Projekt braucht Java 17, für Tests außerdem `clang` (kommt aus dem NDK). Die
+Flutter-Version muss zu `FLUTTER_VERSION` in `.github/workflows/build.yml` passen:
 
 ```bash
-export PATH="$HOME/tools/flutter-3.47.2/bin:$PATH:$HOME/Android/Sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin"
+export PATH="$HOME/tools/flutter-3.47.9/bin:$PATH:$HOME/Android/Sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin"
 export JAVA_HOME="$HOME/.gradle/jdks/eclipse_adoptium-17-amd64-linux.2"
 flutter pub get --enforce-lockfile
 for p in custom_tv_text_field_fork design rar_fork server_core server_emby server_jellyfin server_plex playback_plex server_silo playback_silo; do (cd packages/$p && flutter pub get); done
@@ -92,9 +93,14 @@ Die Schleife ist nötig, sonst meldet der Analyzer tausende Scheinfehler in
 for d in lib test packages; do dart analyze --no-fatal-warnings $d | grep ' error - ' & done; wait
 
 scripts/ci/bundle_tests.py test/custom/hidden_vault/*_test.dart   # Vault, bei jeder Änderung
-scripts/ci/bundle_tests.py                                        # ganze App-Suite
+scripts/ci/bundle_tests.py                                        # ganze App-Suite, ca. 6 min
+flutter test --dart-define=MOONFIN_GERMAN_AUDIO_SMART_SUBS=true test/playback test/util/playback_track_selection_test.dart
 (cd packages/server_jellyfin && flutter test)                     # geändertes Paket
 ```
+
+Meldet `bundle_tests.py` Fehler im Sammellauf, zählt der anschließende Einzellauf (Exit 0 =
+bestanden). `flutter_tester` stürzt unter Last gelegentlich mit Segfault ab, danach kann der
+Lauf ohne Ausgabe hängen: abbrechen und die betroffene Datei einzeln starten.
 
 APK für die Shield: Befehl und Flags in Doku §9. Die installierte Variante heißt
 `org.moonfin.androidtv.vault` und ist mit `~/.android/debug.keystore` signiert. Diesen

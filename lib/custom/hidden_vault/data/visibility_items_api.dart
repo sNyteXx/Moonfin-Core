@@ -51,7 +51,7 @@ bool isHiddenContentRefusal(Object? error) => error is HiddenContentRefusal;
 /// vault's own items through, and only while that vault is unlocked and open.
 ///
 /// With no rules configured every call goes straight to the wrapped API.
-class VisibilityItemsApi implements ItemsApi {
+class VisibilityItemsApi implements ItemsApi, ItemCollectionsApi {
   final ItemsApi _inner;
   final VisibilityContext _context;
   final VirtualPager _pager = VirtualPager();
@@ -614,6 +614,27 @@ class VisibilityItemsApi implements ItemsApi {
       () => _inner.getLocalTrailers(itemId),
       allow: _anyEnteredVault(),
     );
+  }
+
+  /// The collections holding [itemId], without the hidden ones. Null, as the
+  /// interface asks, when the wrapped API can't list them, so the caller
+  /// falls back to scanning through the filtered lists above.
+  @override
+  Future<List<Map<String, dynamic>>?> getItemCollections(
+    String itemId, {
+    String? fields,
+  }) async {
+    final inner = _inner;
+    if (inner is! ItemCollectionsApi) return null;
+    final api = inner as ItemCollectionsApi;
+    final service = await _activeService();
+    if (service == null) return api.getItemCollections(itemId, fields: fields);
+    await service.ensureReady();
+    final collections = await api.getItemCollections(
+      itemId,
+      fields: _withTags(fields),
+    );
+    return collections == null ? null : service.visible(collections);
   }
 
   @override

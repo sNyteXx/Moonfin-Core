@@ -204,6 +204,40 @@ class AppLocalizationsCa extends AppLocalizations {
       'No s\'ha pogut actualitzar la imatge de perfil';
 
   @override
+  String get avatarPickerTitle => 'Tria un avatar';
+
+  @override
+  String get avatarPickerSubtitle =>
+      'Aquesta serà la teva imatge de perfil en aquest servidor.';
+
+  @override
+  String get avatarPickerPeople => 'Gent';
+
+  @override
+  String get avatarPickerAnimals => 'Animals';
+
+  @override
+  String get avatarPickerUse => 'Fes servir aquest avatar';
+
+  @override
+  String get avatarPickerUpdated => 'Imatge de perfil actualitzada';
+
+  @override
+  String get avatarPickerUploadPhoto => 'Puja una foto';
+
+  @override
+  String get avatarPickerNow => 'Ara';
+
+  @override
+  String get avatarPickerNew => 'Nova';
+
+  @override
+  String get avatarPickerYourPicture => 'La teva imatge actual';
+
+  @override
+  String get avatarPickerKeepCurrent => 'Conserva la teva imatge actual';
+
+  @override
   String get addUser => 'Afegeix usuari';
 
   @override
@@ -277,6 +311,11 @@ class AppLocalizationsCa extends AppLocalizations {
   @override
   String get detailScreenStyleSubtitle =>
       'Com es mostra una pel·lícula o una sèrie quan l\'obres.';
+
+  @override
+  String detailScreenStyleTreeDescription(String themeName) {
+    return 'S\'utilitza per a la música, els llibres i les llistes de reproducció mentre el disseny de $themeName està activat';
+  }
 
   @override
   String get detailScreenStyleMoonfin => 'Clàssic';
@@ -2293,6 +2332,12 @@ class AppLocalizationsCa extends AppLocalizations {
   String get unknown => 'Desconegut';
 
   @override
+  String get unknownSize => 'Mida desconeguda';
+
+  @override
+  String get unknownCodec => 'Còdec desconegut';
+
+  @override
   String get playbackInformation => 'Informació de reproducció';
 
   @override
@@ -3109,12 +3154,22 @@ class AppLocalizationsCa extends AppLocalizations {
 
   @override
   String seasonEpisodeLabel(int season, int episode) {
-    return 'T$season E$episode';
+    return 'T$season:E$episode';
+  }
+
+  @override
+  String seasonEpisodeRangeLabel(int season, int first, int last) {
+    return 'S$season E$first-$last';
   }
 
   @override
   String episodeNumber(int number) {
     return 'Episodi $number';
+  }
+
+  @override
+  String episodeRangeLabel(int first, int last) {
+    return 'Episodis $first-$last';
   }
 
   @override
@@ -5033,8 +5088,7 @@ class AppLocalizationsCa extends AppLocalizations {
   String get showDownloadsButton => 'Mostra el botó de baixades';
 
   @override
-  String get showLibrariesInToolbar =>
-      'Mostra les biblioteques a la barra d\'eines';
+  String get showLibrariesInButton => 'Mostra el botó de biblioteques';
 
   @override
   String get showLibrariesIndividually => 'Mostra les biblioteques per separat';
@@ -5057,10 +5111,10 @@ class AppLocalizationsCa extends AppLocalizations {
   String get navbarColor => 'Color de la barra de navegació';
 
   @override
-  String get mediaBarOverlayColor => 'Overlay Color';
+  String get mediaBarOverlayColor => 'Color de la superposició';
 
   @override
-  String get mediaBarOverlayOpacity => 'Overlay Opacity';
+  String get mediaBarOverlayOpacity => 'Opacitat de la superposició';
 
   @override
   String get gray => 'Gris';
@@ -12608,6 +12662,9 @@ class AppLocalizationsCa extends AppLocalizations {
   String get contextMenuRemoveFromFavorites => 'Elimina dels preferits';
 
   @override
+  String get contextMenuGoToSeason => 'Ves a la temporada';
+
+  @override
   String get contextMenuGoToSeries => 'Vés a Sèrie';
 
   @override
@@ -13217,7 +13274,7 @@ class AppLocalizationsCa extends AppLocalizations {
       'Mira contingut amb amics d\'aquest servidor, tots sincronitzats';
 
   @override
-  String get settingsSyncplayButton => 'Botó de Watch Parties';
+  String get settingsSyncplayButton => 'Mostra el botó de Watch Parties';
 
   @override
   String get settingsSyncplayButtonSubtitle =>
@@ -13490,22 +13547,22 @@ class AppLocalizationsCa extends AppLocalizations {
   String get themeLayoutRestore => 'Restaura el meu disseny anterior';
 
   @override
-  String get themeLayoutScreens => 'Details Page Layout';
+  String get themeLayoutScreens => 'Disposició de la pàgina de detalls';
 
   @override
-  String get themeLayoutMediaBar => 'Media Bar Layout';
+  String get themeLayoutMediaBar => 'Disposició de la barra multimèdia';
 
   @override
-  String get themeScreenLayouts => 'Use the Theme\'s Layout';
+  String get themeScreenLayouts => 'Utilitza la disposició del tema';
 
   @override
   String themeMediaBarLayoutSubtitle(String themeName) {
-    return '$themeName lays out the media bar its own way, in place of the mode above';
+    return '$themeName organitza la barra multimèdia a la seva manera, en lloc del mode de dalt';
   }
 
   @override
   String themeScreenLayoutsSubtitle(String themeName) {
-    return '$themeName lays out this page its own way, in place of the style above';
+    return '$themeName organitza aquesta pàgina a la seva manera, en lloc de l\'estil de dalt';
   }
 
   @override
@@ -16279,7 +16336,7 @@ class AppLocalizationsCa extends AppLocalizations {
 
   @override
   String get transcodeContainerBitrateExceedsLimit =>
-      'La taxa de bits del fitxer supera el límit de transmissió del reproductor.';
+      'La taxa de bits del fitxer supera el límit de transmissió.';
 
   @override
   String get transcodeVideoBitrateExceedsLimit =>
@@ -16346,12 +16403,12 @@ class AppLocalizationsCa extends AppLocalizations {
     String fileBitrate,
     String maxBitrate,
   ) {
-    return 'File bitrate ($fileBitrate) exceeds the streaming limit set on the server ($maxBitrate).';
+    return 'La taxa de bits del fitxer ($fileBitrate) supera el límit de transmissió definit al servidor ($maxBitrate).';
   }
 
   @override
   String get transcodeBitrateHint =>
-      'Consell: augmenta «Taxa de bits màxima» a la configuració de Reproducció per permetre la reproducció directa en línia.';
+      'Consell: augmenta «Taxa de bits de transmissió màxima» a la configuració de Reproducció per permetre la reproducció directa en línia.';
 
   @override
   String get transcodeResolutionHint =>
@@ -16436,6 +16493,16 @@ class AppLocalizationsCa extends AppLocalizations {
   @override
   String get playlistSortOptions =>
       'Opcions d\'ordenació de la llista de reproducció';
+
+  @override
+  String playlistSortPill(String sort) {
+    return 'Ordre: $sort';
+  }
+
+  @override
+  String playlistFilterPill(String filter) {
+    return 'Filtre: $filter';
+  }
 
   @override
   String get resetSort => 'Restableix l\'ordenació';
@@ -16902,11 +16969,11 @@ class AppLocalizationsCa extends AppLocalizations {
       'Substitueix totes les miniatures a la pàgina de detalls clàssica per la miniatura de la sèrie';
 
   @override
-  String get minimalistEpisodeDetails => 'Minimalist Episode Details';
+  String get minimalistEpisodeDetails => 'Detalls dels episodis a Minimalista';
 
   @override
   String get minimalistEpisodeDetailsSubtitle =>
-      'Show each episode\'s description, runtime and progress on Minimalist\'s episode cards.';
+      'Mostra la descripció, la durada i el progrés de cada episodi a les targetes d\'episodi de Minimalista.';
 
   @override
   String get hideHomeMediaDescription => 'Amaga la descripció dels mitjans';
@@ -17051,13 +17118,13 @@ class AppLocalizationsCa extends AppLocalizations {
   String get marqueePartOf => 'Forma part de';
 
   @override
-  String marqueeSeasonEpisode(int season, int episode) {
-    return 'T$season · E$episode';
+  String marqueeEpisodeNumber(int episode) {
+    return 'E$episode';
   }
 
   @override
-  String marqueeEpisodeNumber(int episode) {
-    return 'E$episode';
+  String marqueeEpisodeRange(int first, int last) {
+    return 'E$first-$last';
   }
 
   @override
@@ -17838,6 +17905,22 @@ class AppLocalizationsCa extends AppLocalizations {
       'Encaminament del reproductor, reproductors externs i mpv';
 
   @override
+  String get advancedPlaybackOpenInExternalPlayer =>
+      'Obre al reproductor extern';
+
+  @override
+  String get advancedPlaybackTranscodeHigh =>
+      'Flux de transcodificació: qualitat alta (1080p)';
+
+  @override
+  String get advancedPlaybackTranscodeMedium =>
+      'Flux de transcodificació: qualitat mitjana (720p)';
+
+  @override
+  String get advancedPlaybackTranscodeLow =>
+      'Flux de transcodificació: qualitat baixa (480p)';
+
+  @override
   String get settingsAccountSubtitle =>
       'Inici de sessió, codi PIN, mode infantil, controls parentals i sincronització de la configuració';
 
@@ -18252,19 +18335,19 @@ class AppLocalizationsCa extends AppLocalizations {
 
   @override
   String get playbackInfoNoteTranscodeVideoBitrate =>
-      'The server is converting the video to stay under the streaming limit.';
+      'El servidor està convertint el vídeo per no superar el límit de transmissió.';
 
   @override
   String get playbackInfoNoteTranscodeAudioBitrate =>
-      'The server is converting the audio to stay under the streaming limit.';
+      'El servidor està convertint l\'àudio per no superar el límit de transmissió.';
 
   @override
   String get playbackInfoNoteTranscodeBothBitrate =>
-      'The server is converting the video and audio to stay under the streaming limit.';
+      'El servidor està convertint el vídeo i l\'àudio per no superar el límit de transmissió.';
 
   @override
   String get playbackInfoNoteTranscodeUnknownBitrate =>
-      'The server is converting this file to stay under the streaming limit.';
+      'El servidor està convertint aquest fitxer per no superar el límit de transmissió.';
 
   @override
   String get playbackInfoNoteOffline => 'S\'està reproduint una còpia baixada.';
@@ -18407,10 +18490,6 @@ class AppLocalizationsCa extends AppLocalizations {
   String get settingsApplePlayerUi => 'Reproductor de vídeo';
 
   @override
-  String get settingsApplePlayerUiDescription =>
-      'El reproductor natiu d\'estil Apple no té enviament a altres dispositius ni botó de PiP, i el bloqueig de la rotació només hi és a TV en directe';
-
-  @override
   String get settingsApplePlayerUiStandard => 'Estàndard';
 
   @override
@@ -18511,7 +18590,7 @@ class AppLocalizationsCa extends AppLocalizations {
 
   @override
   String recordPromptSameEpisode(int season, int episode) {
-    return 'Mateix episodi (T${season}E$episode)';
+    return 'Mateix episodi (T$season:E$episode)';
   }
 
   @override
@@ -20619,4 +20698,28 @@ class AppLocalizationsCa extends AppLocalizations {
   @override
   String get subtitleSyncStillRunning =>
       'El servidor encara està sincronitzant. La nova temporització es mostrarà la pròxima vegada que es carreguin els subtítols.';
+
+  @override
+  String get favoriteMoviesRow => 'Pel·lícules preferides';
+
+  @override
+  String get favoriteSeriesRow => 'Sèries preferides';
+
+  @override
+  String get favoriteEpisodesRow => 'Episodis preferits';
+
+  @override
+  String get favoritePeopleRow => 'Persones preferides';
+
+  @override
+  String get favoriteArtistsRow => 'Artistes preferits';
+
+  @override
+  String get favoriteMusicVideosRow => 'Vídeos musicals preferits';
+
+  @override
+  String get favoriteAlbumsRow => 'Àlbums preferits';
+
+  @override
+  String get favoriteSongsRow => 'Cançons preferides';
 }

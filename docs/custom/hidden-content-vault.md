@@ -447,7 +447,7 @@ gleiche Tags außerhalb der Library (bleiben sichtbar) und wie viele Next-Up-
 Episoden über ihre Serie gefiltert würden. Die IDs oben sind nur die
 Entwicklungsreferenz und stehen nirgends im Code.
 
-Android: Für Moonfin 3.1.1 wurde lokal Flutter 3.47.2 verwendet. Der Android-Build
+Android: Für Moonfin 3.2.0 wird lokal Flutter 3.47.9 verwendet, wie in der CI. Der Android-Build
 läuft auf UbuntuDev mit **Java 17** wie im GitHub-Release-Workflow. Java 21
 verursacht mit `file_picker` einen JVM-Target-Konflikt (Java 17 vs. Kotlin 21).
 `./build-android.sh` baut eine gemeinsame APK für TV, Handy und Tablet.
@@ -514,7 +514,9 @@ die APK debug-signiert, mit wechselndem Schlüssel pro Build.
   bzw. den Serien-Batch sofort erkannt; Endpunkte ohne `Fields` (z. B.
   Similar) verlassen sich bis zum nächsten Refresh (≤ 10 min, plus
   App-Start) auf den Index. Playlist-Items unterstützen seit 3.1 `Fields`
-  und werden mit angeforderten `Tags` geprüft. Bei mehrteiligen Filmen prüft
+  und werden mit angeforderten `Tags` geprüft. Die Sammlungen eines Titels
+  (`getItemCollections`, ab Jellyfin 12) kommen seit 3.2 in einer Abfrage und
+  laufen durch denselben Filter. Bei mehrteiligen Filmen prüft
   der Decorator zusätzlich den Elternfilm, bevor er `AdditionalParts` lädt.
 * Collections (BoxSets) sitzen in keiner Library: sie verschwinden nur mit
   eigenem konfiguriertem Tag; ihr Inhalt wird immer gefiltert.

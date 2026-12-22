@@ -4,6 +4,7 @@ import 'package:moonfin/custom/hidden_vault/data/visibility_items_api.dart';
 import 'package:moonfin/custom/hidden_vault/data/vault_store.dart';
 import 'package:moonfin/custom/hidden_vault/model/vault_config.dart';
 
+import 'fake_server.dart';
 import 'harness.dart';
 
 void main() {
@@ -209,6 +210,40 @@ void main() {
         throwsA(isA<HiddenContentRefusal>()),
       );
       expect(h.server.count('getAdditionalParts'), 0);
+    });
+
+    test('collections holding an item leave out the hidden ones', () async {
+      final server = FakeJellyfinWithCollections()
+        ..collections = [
+          {
+            'Id': 'box-open',
+            'Name': 'Open',
+            'Type': 'BoxSet',
+            'Tags': <String>[],
+          },
+          {
+            'Id': 'box-hidden',
+            'Name': 'Hidden',
+            'Type': 'BoxSet',
+            'Tags': ['Ecchi'],
+          },
+        ];
+      final h = Harness(catalog: server)..seedStandard();
+      await h.configure();
+      final collections = await h.api.getItemCollections('f1', fields: 'Name');
+      expect(collections!.map((c) => c['Id']), ['box-open']);
+      final call = server.calls.lastWhere(
+        (c) => c.method == 'getItemCollections',
+      );
+      expect(call.params['fields'], 'Name,Tags');
+    });
+
+    test('collections fall back to a scan where unsupported', () async {
+      expect(await h.api.getItemCollections('f1'), isNull);
+      final server = FakeJellyfinWithCollections()..collections = null;
+      final old = Harness(catalog: server)..seedStandard();
+      await old.configure();
+      expect(await old.api.getItemCollections('f1'), isNull);
     });
 
     test('additional parts of a visible movie are filtered', () async {

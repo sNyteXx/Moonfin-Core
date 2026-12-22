@@ -516,3 +516,21 @@ class FakeJellyfin implements ItemsApi {
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError(invocation.memberName.toString());
 }
+
+/// A Jellyfin new enough to list the collections that hold an item.
+class FakeJellyfinWithCollections extends FakeJellyfin
+    implements ItemCollectionsApi {
+  /// What the endpoint answers. Null is a server without it.
+  List<Map<String, dynamic>>? collections = [];
+
+  @override
+  Future<List<Map<String, dynamic>>?> getItemCollections(
+    String itemId, {
+    String? fields,
+  }) async {
+    calls.add(
+      FakeCall('getItemCollections', {'id': itemId, 'fields': fields}),
+    );
+    return collections;
+  }
+}
