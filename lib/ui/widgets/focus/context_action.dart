@@ -235,6 +235,8 @@ List<ItemContextAction> contextActionsFor(
     return api is HomeDismissalsApi ? api as HomeDismissalsApi : null;
   }
   final actions = <ItemContextAction>[];
+  // fork: "Go to Series" sits right below the ways to play, not at the end.
+  var goToSeriesAt = 0;
   final type = item.type;
 
   final isMediaType = isContextMediaType(type);
@@ -298,6 +300,8 @@ List<ItemContextAction> contextActionsFor(
         },
       ));
     }
+
+    goToSeriesAt = actions.length;
 
     ItemContextAction markPlayed(bool played) => ItemContextAction(
       icon: played ? Icons.visibility_outlined : Icons.visibility_off_outlined,
@@ -594,14 +598,19 @@ List<ItemContextAction> contextActionsFor(
       // Opened from an episode card on that very page, it would only stack a
       // second copy of it.
       if (onScreen == Destinations.item(id)) continue;
-      actions.add(ItemContextAction(
+      final link = ItemContextAction(
         icon: icon,
         label: label,
         onSelect: () async {
           if (!context.mounted) return;
           context.push(Destinations.item(id, serverId: item.serverId));
         },
-      ));
+      );
+      if (id == item.seriesId) {
+        actions.insert(goToSeriesAt, link);
+      } else {
+        actions.add(link);
+      }
     }
   }
 

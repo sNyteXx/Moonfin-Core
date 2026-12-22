@@ -21,6 +21,8 @@ import '../../widgets/live_tv/incomplete_recording.dart';
 /// Ids are what gets stored, so renaming one drops whatever the user had
 /// arranged for it.
 enum DetailButton {
+  // fork: leads the row, or an episode page folds it into the More menu.
+  goToSeries('goToSeries'),
   // Declared first so they land beside the primary button for everyone who
   // already arranged this row.
   seerrRequest('seerrRequest'),
@@ -40,7 +42,6 @@ enum DetailButton {
   playlist('playlist'),
   download('download'),
   deleteFiles('deleteFiles'),
-  goToSeries('goToSeries'),
   seerrWatchlist('seerrWatchlist'),
   seerrReportIssue('seerrReportIssue'),
   seerrManage('seerrManage'),

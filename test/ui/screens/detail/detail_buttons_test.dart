@@ -53,7 +53,12 @@ void main() {
 
     test('the request buttons lead the row when nothing is arranged', () async {
       final prefs = await _prefs();
-      expect(_arrangedIds(prefs).take(2), ['seerrRequest', 'seerrRequest4k']);
+      // Behind Go to Series, which only episodes, seasons and books have.
+      expect(_arrangedIds(prefs).take(3), [
+        'goToSeries',
+        'seerrRequest',
+        'seerrRequest4k',
+      ]);
     });
 
     test('the request buttons still lead a row arranged before they existed',
@@ -64,7 +69,7 @@ void main() {
       final prefs = await _prefs(order: 'favorite,watched,shuffle');
       final ids = _arrangedIds(prefs);
 
-      expect(ids.take(2), ['seerrRequest', 'seerrRequest4k']);
+      expect(ids.take(3), ['goToSeries', 'seerrRequest', 'seerrRequest4k']);
       expect(
         ids.where((id) => ['favorite', 'watched', 'shuffle'].contains(id)),
         ['favorite', 'watched', 'shuffle'],
@@ -73,13 +78,13 @@ void main() {
 
     test('the trailing Seerr buttons follow the one they were declared after',
         () async {
-      final prefs = await _prefs(order: 'goToSeries,admin');
+      final prefs = await _prefs(order: 'deleteFiles,admin');
       final ids = _arrangedIds(prefs);
 
-      // Declared between goToSeries and admin, so they inherit goToSeries'
+      // Declared between deleteFiles and admin, so they inherit deleteFiles'
       // place rather than jumping to either end.
-      expect(ids.sublist(ids.indexOf('goToSeries')), [
-        'goToSeries',
+      expect(ids.sublist(ids.indexOf('deleteFiles')), [
+        'deleteFiles',
         'seerrWatchlist',
         'seerrReportIssue',
         'seerrManage',
@@ -87,6 +92,15 @@ void main() {
         'addToMyRecordings',
         'admin',
       ]);
+    });
+
+    test('Go to Series leads the row until the viewer moves it', () async {
+      expect(_arrangedIds(await _prefs()).first, 'goToSeries');
+
+      final moved = _arrangedIds(
+        await _prefs(order: 'restart,watched,goToSeries'),
+      );
+      expect(moved.indexOf('goToSeries'), greaterThan(moved.indexOf('watched')));
     });
 
     test('hiding a Seerr button is honoured like any other', () async {

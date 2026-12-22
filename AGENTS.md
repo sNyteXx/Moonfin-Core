@@ -15,6 +15,7 @@ zusammen: anhalten und nachfragen, nichts stillschweigend streichen.
 |---|---|---|
 | Hidden Content Vault (versteckte Inhalte per Tag, PIN, Biometrie, Sync) | `lib/custom/hidden_vault/`, `packages/vault_biometrics/`, Hooks `// hidden-vault:` | [docs/custom/hidden-content-vault.md](docs/custom/hidden-content-vault.md) |
 | „Ähnlich“ ohne gesehene Filme und Serien | `lib/custom/similar/`, `_loadSimilar` in `item_detail_view_model.dart` | Upstream zeigt Gesehenes dort an |
+| „Zur Serie“ direkt neben Abspielen und oben im Kontextmenü | `detail_buttons.dart` (Position im Enum), `context_action.dart` | Eigene Anordnung in den Einstellungen geht vor |
 | Bildschirmschoner zeigt nie Vault-Inhalte | `lib/ui/screensaver/`, `lib/custom/hidden_vault/data/screensaver_scope.dart` | Doku §5.1 |
 | Wiedergabe nach Shield-Standby an gleicher Folge und Stelle | `lib/playback/playback_lifecycle_handler.dart`, `packages/playback_core/lib/src/playback_manager.dart`, `video_player_screen.dart` | Auf TV ist allein der Lifecycle-Handler zuständig |
 | Keine Volluntertitel bei deutschem Ton (Build-Flag) | `playback_manager.dart`, `lib/util/subtitle_track_logic.dart`, `media3_player_backend.dart` | Doku §9 |

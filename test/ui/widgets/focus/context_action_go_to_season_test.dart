@@ -90,6 +90,12 @@ void main() {
     expect(labels, containsAll(['Go to Season', 'Go to Series']));
   });
 
+  testWidgets('Go to Series comes right after Play', (tester) async {
+    final labels = await labelsOn(tester, '/home');
+    expect(labels.take(2), ['Play', 'Go to Series']);
+    expect(labels.last, 'Go to Season');
+  });
+
   testWidgets('the season page leaves out Go to Season', (tester) async {
     final labels = await labelsOn(tester, '/item/season-1');
     expect(labels, isNot(contains('Go to Season')));
