@@ -61,6 +61,27 @@ abstract final class HiddenVault {
   static MediaServerClient unwrapClient(MediaServerClient client) =>
       client is VisibilityMediaServerClient ? client.unfilteredClient : client;
 
+  /// Whether [client]'s account has rules that hide anything.
+  static bool guards(MediaServerClient client) =>
+      client is VisibilityMediaServerClient &&
+      (client.visibilityService?.isActive ?? false);
+
+  /// [items] that Moonfin's server plugin picked, minus what the rules hide.
+  /// The plugin is asked directly rather than through the filtered client,
+  /// and it knows nothing of the vault. See
+  /// [VisibilityMediaServerClient.visibleForeign] for [allowEntered].
+  static Future<List<AggregatedItem>> visiblePluginItems(
+    MediaServerClient client,
+    List<AggregatedItem> items, {
+    bool allowEntered = false,
+  }) async => client is VisibilityMediaServerClient
+      ? client.visibleForeign(
+          items,
+          (item) => item.rawData,
+          allowEntered: allowEntered,
+        )
+      : items;
+
   // ---------------------------------------------------------------------------
   // Active account
   // ---------------------------------------------------------------------------

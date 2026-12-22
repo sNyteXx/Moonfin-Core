@@ -7,6 +7,7 @@ import 'package:server_core/server_core.dart';
 import 'package:server_plex/server_plex.dart'
     show plexItemToJellyfin, plexPersonToJellyfin;
 
+import '../../custom/hidden_vault/hidden_vault.dart';
 import '../../l10n/current_app_localizations.dart';
 import '../../preference/user_preferences.dart';
 import '../../util/accent_folding.dart';
@@ -570,11 +571,16 @@ class SearchViewModel extends ChangeNotifier {
           .fetchSmartSearch(_client, query)
           .timeout(_smartTimeout);
       if (data == null) return SmartSearchResults.empty;
-      return SmartSearchResults.fromJson(
+      final results = SmartSearchResults.fromJson(
         data,
         serverId: _client.baseUrl,
         plex: _client.serverType == ServerType.plex,
         includeSeerr: !_kidsMode && (_seerrRepository?.isAvailable ?? false),
+      );
+      // hidden-vault: the plugin answers past the filtered client.
+      return SmartSearchResults(
+        items: await HiddenVault.visiblePluginItems(_client, results.items),
+        seerr: results.seerr,
       );
     } catch (_) {
       return SmartSearchResults.empty;

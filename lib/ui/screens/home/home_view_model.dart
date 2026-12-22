@@ -3186,7 +3186,10 @@ class HomeViewModel extends ChangeNotifier implements HomeRowSource {
       // Suggestions are Seerr cards, so a device with Seerr switched off keeps
       // them out even though the server was happy to send them.
       final items = [
-        ...withoutBlockedItems(mapped.owned),
+        // hidden-vault: the plugin answers past the filtered client.
+        ...withoutBlockedItems(
+          await HiddenVault.visiblePluginItems(_client, mapped.owned),
+        ),
         if (sync.seerrAvailable) ...withoutUnratedOrBlockedItems(mapped.suggestions),
       ];
       if (items.isEmpty) return const [];

@@ -14,6 +14,7 @@ zusammen: anhalten und nachfragen, nichts stillschweigend streichen.
 | Eigenes Feature | Wo | Details |
 |---|---|---|
 | Hidden Content Vault (versteckte Inhalte per Tag, PIN, Biometrie, Sync) | `lib/custom/hidden_vault/`, `packages/vault_biometrics/`, Hooks `// hidden-vault:` | [docs/custom/hidden-content-vault.md](docs/custom/hidden-content-vault.md) |
+| „Ähnlich“ ohne gesehene Filme und Serien | `lib/custom/similar/`, `_loadSimilar` in `item_detail_view_model.dart` | Upstream zeigt Gesehenes dort an |
 | Bildschirmschoner zeigt nie Vault-Inhalte | `lib/ui/screensaver/`, `lib/custom/hidden_vault/data/screensaver_scope.dart` | Doku §5.1 |
 | Wiedergabe nach Shield-Standby an gleicher Folge und Stelle | `lib/playback/playback_lifecycle_handler.dart`, `packages/playback_core/lib/src/playback_manager.dart`, `video_player_screen.dart` | Auf TV ist allein der Lifecycle-Handler zuständig |
 | Keine Volluntertitel bei deutschem Ton (Build-Flag) | `playback_manager.dart`, `lib/util/subtitle_track_logic.dart`, `media3_player_backend.dart` | Doku §9 |
@@ -67,6 +68,7 @@ Kommt ein Feature dazu oder fällt eins weg, diese Tabelle mitpflegen.
      gefiltert anbieten, Vorbild ist `getItemCollections` in `VisibilityItemsApi`;
      `onlineClientOf` nur für Zugriffe ohne Item-Listen;
    - Abfragen am Client vorbei: eigenes `Dio`, nativer Code, Widgets, Benachrichtigungen.
+     Treffer aus `PluginSyncService` immer durch `HiddenVault.visiblePluginItems` schicken.
 7. Tests wie unten, dann auf der Shield prüfen: Vault öffnen und sperren, Suche und Home
    ohne versteckte Inhalte, Standby während der Wiedergabe, deutscher Ton ohne
    Volluntertitel.

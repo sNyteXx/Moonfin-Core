@@ -481,6 +481,11 @@ class SeerrMediaDetailViewModel extends ChangeNotifier {
   /// set off before any of them is thrown away when it lands.
   int _arrQueueGeneration = 0;
 
+  /// hidden-vault: set by a library page to leave out titles that are hidden
+  /// or watched there.
+  Future<List<SeerrDiscoverItem>> Function(List<SeerrDiscoverItem> titles)?
+  relatedFilter;
+
   SeerrMediaDetailViewModel(this._repo, this._prefs);
 
   @override
@@ -851,11 +856,17 @@ class SeerrMediaDetailViewModel extends ChangeNotifier {
             : _repo.getTvRecommendations(tmdbId),
       ]);
 
-      _state = _state.copyWith(
-        similar: futures[0].results.where((i) => !i.isBlacklisted).toList(),
-        recommendations:
-            futures[1].results.where((i) => !i.isBlacklisted).toList(),
-      );
+      // hidden-vault: see [relatedFilter].
+      final lists = await Future.wait([
+        for (final page in futures)
+          () async {
+            final titles = page.results.where((i) => !i.isBlacklisted).toList();
+            return await relatedFilter?.call(titles) ?? titles;
+          }(),
+      ]);
+      if (_isDisposed) return;
+
+      _state = _state.copyWith(similar: lists[0], recommendations: lists[1]);
     } catch (_) {
     } finally {
       _relatedLoadComplete = true;

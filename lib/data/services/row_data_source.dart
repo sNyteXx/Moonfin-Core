@@ -6,6 +6,8 @@ import 'package:server_core/server_core.dart';
 import 'package:dio/dio.dart';
 import 'package:collection/collection.dart';
 
+import '../../custom/hidden_vault/hidden_vault.dart';
+import '../../custom/similar/similar_titles.dart';
 import '../../preference/home_section_config.dart';
 import '../../preference/user_preferences.dart';
 import '../../preference/preference_constants.dart';
@@ -3223,8 +3225,12 @@ class RowDataSource {
               limit: 100,
             );
             if (data != null) {
+              // hidden-vault: the plugin answers past the filtered client.
               final filtered = _filterServerRecommendations(
-                _parseItems(data, serverId),
+                await HiddenVault.visiblePluginItems(
+                  _client,
+                  _parseItems(data, serverId),
+                ),
                 baseItem,
               );
 
@@ -3628,7 +3634,16 @@ class RowDataSource {
                 return true;
               }).toList();
 
-              recommendedItems = filtered.map((item) {
+              // hidden-vault: Seerr's picks can be hidden or watched in the
+              // library.
+              final shown = await visibleSeerrTitles(
+                _client,
+                filtered,
+                includeWatched:
+                    includeWatched ??
+                    prefs.get(UserPreferences.sinceYouWatchedIncludeWatched),
+              );
+              recommendedItems = shown.map((item) {
                 return AggregatedItem(
                   id: item.id.toString(),
                   serverId: 'seerr',

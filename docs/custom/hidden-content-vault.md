@@ -521,7 +521,17 @@ die APK debug-signiert, mit wechselndem Schlüssel pro Build.
 * Collections (BoxSets) sitzen in keiner Library: sie verschwinden nur mit
   eigenem konfiguriertem Tag; ihr Inhalt wird immer gefiltert.
 * Seerr/TMDB/IMDb-Rows zeigen externe Katalogdaten (keine lokalen Items) und
-  werden nicht gefiltert; im Vault gibt es sie nicht.
+  werden nicht gefiltert; im Vault gibt es sie nicht. Ausnahme sind Seerrs
+  *Ähnlich* und *Empfehlungen* auf Detailseiten sowie *Weil du gesehen hast*
+  mit Online-Quelle: Nennt Seerr dort das Bibliotheks-Item eines Titels, wird
+  es geprüft (`visibleSeerrTitles`). Kennt Seerr die Verknüpfung nicht, bleibt
+  der Titel als externer Vorschlag stehen.
+* Das Moonfin-Server-Plugin wird mit eigenem `Dio` gefragt, also am
+  gefilterten Client vorbei, und kennt den Vault nicht. *Ähnlich*, *Weil du
+  gesehen hast*, Smart Search und die Saison-Row laufen deshalb durch
+  `HiddenVault.visiblePluginItems`. Die Karten tragen keine Tags, das kostet
+  pro neuem Schwung einen Tag-Lookup. Episodenkarten ohne `SeriesId` werden
+  dafür nachgeschlagen; was sich nicht zuordnen lässt, bleibt verborgen.
 * Downloads: Hidden-Inhalte verschwinden aus den Listen, Dateien bleiben. Ein
   im Vault eingerichteter Auto-Download zeigt seine Download-Benachrichtigung.
 * Jellyfin selbst (Dashboard „Now playing“, andere Clients) ist außerhalb des
@@ -550,8 +560,11 @@ diese Zeilen wieder einsetzen:
 | `lib/di/modules/playback_module.dart` | Content-Refusal kombinieren |
 | `lib/di/modules/app_module.dart` | `HiddenVault.initForeground()` |
 | `lib/ui/navigation/app_router.dart` | Vault-Routen + Redirect |
-| `lib/data/viewmodels/item_detail_view_model.dart` | Refusal → blocked |
-| `lib/ui/screens/home/home_view_model.dart` | Cache-Key-Token + Hydrate-Filter |
+| `lib/data/viewmodels/item_detail_view_model.dart` | Refusal → blocked; Plugin-Treffer in *Ähnlich* filtern; `relatedFilter` für Seerr setzen |
+| `lib/data/viewmodels/seerr_media_detail_view_model.dart` | `relatedFilter` auf *Ähnlich*/*Empfehlungen* anwenden |
+| `lib/data/services/row_data_source.dart` | *Weil du gesehen hast*: Plugin- und Seerr-Treffer filtern |
+| `lib/data/viewmodels/search_view_model.dart` | Smart-Search-Treffer filtern |
+| `lib/ui/screens/home/home_view_model.dart` | Cache-Key-Token + Hydrate-Filter; Saison-Row filtern |
 | `lib/ui/screensaver/screensaver_content_service.dart`, `screensaver_view.dart` | Öffentliche Bilder prüfen und veraltete Diashow verwerfen |
 | `lib/util/pin_code_util.dart` | `PinCodeUtil.vault` |
 | `lib/data/providers/offline_providers.dart` | Downloads-Listen filtern |

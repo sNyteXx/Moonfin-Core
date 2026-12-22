@@ -65,6 +65,80 @@ class VisibilityMediaServerClient
     );
   }
 
+  static const _foreignLookupTimeout = Duration(seconds: 10);
+
+  /// The ones of [items] this account may see. For items that reached the app
+  /// past [itemsApi], such as the cards Moonfin's server plugin answers with.
+  ///
+  /// [allowEntered] lets the items of an unlocked and open vault through. Only
+  /// for a list about one particular item, never for a global one.
+  Future<List<T>> visibleForeign<T>(
+    List<T> items,
+    Map<String, dynamic> Function(T item) rawOf, {
+    bool allowEntered = false,
+  }) async {
+    final service = visibilityService;
+    if (service == null || items.isEmpty) return items;
+    await service.ensureReady();
+    if (!service.isActive) return items;
+
+    // The plugin's episode cards don't name their series, and only the series
+    // carries the tag. What can't be placed stays hidden.
+    final orphans = {
+      for (final item in items)
+        if (_isOrphan(rawOf(item))) rawOf(item)['Id'].toString(),
+    };
+    final placed = await _lookUp(orphans);
+    final candidates = <T>[];
+    final raws = <Map<String, dynamic>>[];
+    for (final item in items) {
+      final raw = rawOf(item);
+      final known = _isOrphan(raw) ? placed[raw['Id'].toString()] : raw;
+      if (known == null) continue;
+      candidates.add(item);
+      raws.add(known);
+    }
+
+    final verdicts = await service.settle(raws);
+    final entered = allowEntered ? _context.enteredVaults : const <String>{};
+    final visible = <T>[];
+    for (var i = 0; i < candidates.length; i++) {
+      final vaultId = verdicts[i].vaultId;
+      if (verdicts[i].isVisible) {
+        visible.add(candidates[i]);
+      } else if (vaultId != null && entered.contains(vaultId)) {
+        _context.noteVaultActivity(vaultId);
+        visible.add(candidates[i]);
+      }
+    }
+    return visible;
+  }
+
+  static bool _isOrphan(Map<String, dynamic> raw) =>
+      (raw['Type'] == 'Episode' || raw['Type'] == 'Season') &&
+      raw['SeriesId'] == null &&
+      raw['SeasonId'] == null;
+
+  Future<Map<String, Map<String, dynamic>>> _lookUp(Set<String> ids) async {
+    if (ids.isEmpty) return const {};
+    try {
+      final data = await _onlineItemsApi()
+          .getItems(
+            ids: ids.toList(),
+            fields: 'Tags',
+            imageTypeLimit: 0,
+            enableTotalRecordCount: false,
+          )
+          .timeout(_foreignLookupTimeout);
+      return {
+        for (final raw in (data['Items'] as List?) ?? const [])
+          if (raw is Map) raw['Id'].toString(): raw.cast<String, dynamic>(),
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
   @override
   UserLibraryApi get userLibraryApi {
     final inner = _inner.userLibraryApi;

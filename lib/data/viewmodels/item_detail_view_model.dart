@@ -10,6 +10,7 @@ import 'package:server_silo/server_silo.dart';
 import '../../auth/repositories/server_repository.dart';
 import '../../auth/services/silo_token_storage.dart';
 import '../../custom/hidden_vault/hidden_vault.dart';
+import '../../custom/similar/similar_titles.dart';
 import '../../l10n/current_app_localizations.dart';
 import '../../preference/detail_section_layout.dart';
 import '../../preference/preference_constants.dart';
@@ -908,6 +909,9 @@ class ItemDetailViewModel extends ChangeNotifier {
     // rather than wiring one into a dead view model.
     if (_isDisposed) return created;
     created.addListener(_onSeerrChanged);
+    // hidden-vault: Seerr's picks can be hidden or watched in the library.
+    created.relatedFilter = (titles) =>
+        visibleSeerrTitles(_client, titles, allowEntered: true);
     _seerr = created;
     return created;
   }
@@ -3175,7 +3179,7 @@ class ItemDetailViewModel extends ChangeNotifier {
                   baseItem: item,
                   isLocal: false,
                   limit: _similarLimit,
-                  includeWatched: true,
+                  includeWatched: false,
                 );
             // An empty list, such as the online source without Seerr set up,
             // falls through to the server's similar items below.
@@ -3193,10 +3197,10 @@ class ItemDetailViewModel extends ChangeNotifier {
       try {
         final data = await _client.itemsApi.getSimilarItems(
           similarId,
-          limit: _similarLimit,
+          limit: similarFetchLimit(_similarLimit),
         );
         final items = (data['Items'] as List?) ?? [];
-        _similar = _mapItems(items);
+        _similar = unwatchedTitles(_mapItems(items), _similarLimit);
         _similarSource = SimilarSource.jellyfin;
       } catch (_) {}
     } finally {
@@ -3209,10 +3213,13 @@ class ItemDetailViewModel extends ChangeNotifier {
   Future<List<AggregatedItem>> _serverSimilar(String id) async {
     final data = await _client.itemsApi.getSimilarItems(
       id,
-      limit: _similarLimit,
+      limit: similarFetchLimit(_similarLimit),
       bypass: 'moonfin',
     );
-    return _mapItems((data['Items'] as List?) ?? []);
+    return unwatchedTitles(
+      _mapItems((data['Items'] as List?) ?? []),
+      _similarLimit,
+    );
   }
 
   /// Moonfin Recommends: Moonbase scores the library when it says it can, and
@@ -3225,10 +3232,18 @@ class ItemDetailViewModel extends ChangeNotifier {
           final data = await pluginSync.fetchSimilarItems(
             _client,
             item.id,
-            limit: _similarLimit,
+            limit: similarFetchLimit(_similarLimit),
           );
-          final items = (data?['Items'] as List?) ?? [];
-          if (items.isNotEmpty) return _mapItems(items);
+          // hidden-vault: the plugin answers past the filtered client.
+          final items = unwatchedTitles(
+            await HiddenVault.visiblePluginItems(
+              _client,
+              _mapItems((data?['Items'] as List?) ?? []),
+              allowEntered: true,
+            ),
+            _similarLimit,
+          );
+          if (items.isNotEmpty) return items;
         } catch (e) {
           debugPrint('[ItemDetailViewModel] Moonbase server recommendation failed, falling back to local: $e');
         }
@@ -3239,7 +3254,7 @@ class ItemDetailViewModel extends ChangeNotifier {
       baseItem: item,
       isLocal: true,
       limit: _similarLimit,
-      includeWatched: true,
+      includeWatched: false,
     );
   }
 
