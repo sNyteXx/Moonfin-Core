@@ -84,8 +84,9 @@ class DetailPosterImage extends StatelessWidget {
                   value: item.playedPercentage! / 100.0,
                   minHeight: 6,
                   backgroundColor: Colors.black54,
+                  // fork: a show's bar isn't one to resume from
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    AppColorScheme.accent,
+                    progressColorFor(item.type, AppColorScheme.accent),
                   ),
                 ),
               ),
@@ -170,8 +171,9 @@ class _EpisodeThumbnail extends StatelessWidget {
                   value: item.playedPercentage! / 100.0,
                   minHeight: 6,
                   backgroundColor: Colors.black54,
+                  // fork: a show's bar isn't one to resume from
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    AppColorScheme.accent,
+                    progressColorFor(item.type, AppColorScheme.accent),
                   ),
                 ),
               ),

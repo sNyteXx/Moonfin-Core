@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:moonfin_design/moonfin_design.dart';
 
+import '../../../../../custom/series_progress/series_progress.dart';
 import '../../../../../util/platform_detection.dart';
 import '../../../../widgets/media_badge.dart';
 import '../../../../widgets/offline_aware_image.dart';
@@ -24,6 +25,9 @@ class NouveauPosterCard extends StatefulWidget {
   final bool isPlayed;
   final double progress;
 
+  /// What the card shows, which decides the color of its progress bar.
+  final String? itemType;
+
   final IconData placeholderIcon;
 
   final Widget? topRightOverlay;
@@ -42,6 +46,7 @@ class NouveauPosterCard extends StatefulWidget {
     this.isFavorite = false,
     this.isPlayed = false,
     this.progress = 0,
+    this.itemType,
     this.placeholderIcon = Icons.movie_outlined,
     this.topRightOverlay,
     required this.onTap,
@@ -387,7 +392,11 @@ class _NouveauPosterCardState extends State<NouveauPosterCard> {
                       value: progress,
                       minHeight: 3,
                       backgroundColor: foreground.withValues(alpha: 0.18),
-                      color: theme.colorScheme.primary,
+                      // fork: a show's bar isn't one to resume from
+                      color: progressColorFor(
+                        widget.itemType,
+                        theme.colorScheme.primary,
+                      ),
                     ),
                   ),
               ],

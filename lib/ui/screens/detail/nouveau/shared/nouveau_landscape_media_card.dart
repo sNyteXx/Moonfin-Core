@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:moonfin_design/moonfin_design.dart';
 
+import '../../../../../custom/series_progress/series_progress.dart';
 import '../../../../../data/models/aggregated_item.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../../util/focus/dpad_keys.dart';
@@ -623,7 +624,11 @@ class NouveauLandscapeMediaCardState
                       value: progress,
                       minHeight: compact ? 3.5 : 3,
                       backgroundColor: foreground.withValues(alpha: 0.18),
-                      color: theme.colorScheme.primary,
+                      // fork: a show's bar isn't one to resume from
+                      color: progressColorFor(
+                        item.type,
+                        theme.colorScheme.primary,
+                      ),
                     ),
                   ),
               ],

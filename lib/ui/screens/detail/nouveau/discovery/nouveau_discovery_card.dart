@@ -139,6 +139,7 @@ class NouveauDiscoveryCard extends StatelessWidget {
       isFavorite: item.isFavorite,
       isPlayed: _showPlayedIndicator(),
       progress: _progress,
+      itemType: item.type,
       placeholderIcon: Icons.movie_outlined,
       topRightOverlay: _buildSeerrBadge(context),
       onTap: () {

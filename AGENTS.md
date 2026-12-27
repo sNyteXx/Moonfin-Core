@@ -17,6 +17,7 @@ zusammen: anhalten und nachfragen, nichts stillschweigend streichen.
 | „Ähnlich“ ohne gesehene Filme und Serien | `lib/custom/similar/`, `_loadSimilar` in `item_detail_view_model.dart` | Upstream zeigt Gesehenes dort an |
 | „Zur Serie“ direkt neben Abspielen und oben im Kontextmenü | `detail_buttons.dart` (Position im Enum), `context_action.dart` | Eigene Anordnung in den Einstellungen geht vor |
 | TV-Box entlasten: Kartenvorschau erst nach 2,5 s, Lauftext ruht nach zwei Durchläufen, Sendetermin-Karte höchstens 4 s | `lib/custom/tv/tv_tuning.dart`, Hooks `// fork` in `home_screen.dart`, `marquee_text.dart`, `video_player_screen.dart` | Vorschau und Lauftext nur auf TV, die Karte überall |
+| Fortschritt von Serien und Staffeln in Lila statt in der Akzentfarbe | `lib/custom/series_progress/`, Hooks `progressColorFor` in `media_card.dart`, `detail_poster_metadata.dart` und den Nouveau-Karten | Der Balken zählt dort gesehene Folgen, Filme und einzelne Folgen behalten die Akzentfarbe |
 | Bildschirmschoner zeigt nie Vault-Inhalte | `lib/ui/screensaver/`, `lib/custom/hidden_vault/data/screensaver_scope.dart` | Doku §5.1 |
 | Wiedergabe nach Shield-Standby an gleicher Folge und Stelle | `lib/playback/playback_lifecycle_handler.dart`, `packages/playback_core/lib/src/playback_manager.dart`, `video_player_screen.dart` | Auf TV ist allein der Lifecycle-Handler zuständig |
 | Keine Volluntertitel bei deutschem Ton (Build-Flag) | `playback_manager.dart`, `lib/util/subtitle_track_logic.dart`, `media3_player_backend.dart` | Doku §9 |

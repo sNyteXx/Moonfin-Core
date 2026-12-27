@@ -6,6 +6,7 @@ import 'package:flutter_tvos/flutter_tvos.dart'
     show TvRemoteController, TvRemoteTouchEvent, TvRemoteTouchPhase;
 import 'package:moonfin_design/moonfin_design.dart';
 
+import '../../custom/series_progress/series_progress.dart';
 import 'seerr/seerr_media_type_badge.dart';
 import '../../preference/preference_constants.dart';
 import '../../util/artwork_request_size.dart';
@@ -1059,8 +1060,9 @@ class _CardImage extends StatelessWidget {
                         backgroundColor: AppColorScheme.scrim.withValues(
                           alpha: 0.54,
                         ),
+                        // fork: a show's bar isn't one to resume from
                         valueColor: AlwaysStoppedAnimation<Color>(
-                          AppColorScheme.accent,
+                          progressColorFor(itemType, AppColorScheme.accent),
                         ),
                       ),
                     ),

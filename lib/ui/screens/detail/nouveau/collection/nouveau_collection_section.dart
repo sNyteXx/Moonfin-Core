@@ -1245,6 +1245,7 @@ class NouveauCollectionSectionState
                             isFavorite: isSeerrItem ? false : item.isFavorite,
                             isPlayed: isSeerrItem ? false : item.isPlayed,
                             progress: isSeerrItem ? 0 : _progressFor(item),
+                            itemType: item.type,
                             placeholderIcon: _placeholderIconFor(item),
                             topRightOverlay: isSeerrItem
                                 ? const SeerrBadge(size: 18)

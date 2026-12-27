@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:moonfin_design/moonfin_design.dart';
 
+import '../../../../custom/series_progress/series_progress.dart';
 import '../../../../data/models/aggregated_item.dart';
 import '../../../../data/viewmodels/item_detail_view_model.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -707,7 +708,7 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
                   child: LinearProgressIndicator(
                     value: played / total,
                     minHeight: 3,
-                    color: AppColorScheme.accent,
+                    color: seriesProgressColor, // fork
                     backgroundColor: on.withValues(alpha: 0.15),
                   ),
                 ),
